@@ -8,7 +8,31 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-27)
+## Dernières actions réalisées (2026-11-28)
+- 77. **Intervention Hardware & Extinction Propre du Labo (Migration GPU & Accueil RTX 3060)** :
+    - **Procédure d'Arrêt Propre Ordonnée sur Dell PowerEdge R720 (`192.168.0.201`)** :
+      * Extinction séquentielle des conteneurs LXC (155 mailcow, 153 adguard, 150 dc, 141 executor, 110 ollama, 100 web).
+      * Extinction contrôlée des VMs applicatives (246 Prime Hub, 140 Cortex/Pilot).
+      * Extinction finale de l'Atelier 143 (`lbg-omarchy`) et du firewall 160 (`lbg-opnsense`).
+      * Commande `poweroff` exécutée sur l'hôte physique `lbgr720`.
+    - **Objectif Hardware Teome** :
+      * Installation de la nouvelle **NVIDIA GeForce RTX 3060 (12 Go VRAM)** sur le poste de travail `.10` (déblocage des pipelines vidéo rapides Wan2.1 / CogVideoX / ComfyUI sans swap CPU).
+      * Migration de la **GTX 1050 Ti (4 Go)** vers le serveur Dell PowerEdge R720 (accélération GPU transcodage / micro-modèles sur Proxmox).
+
+- 76. **Pipeline Vidéo Photoréaliste I2V 100% Local 0€ (Lia Suit-Up / SVD-XT sur Poste Teome .10)** :
+    - **Calcul 20/20 Steps KSampler Complet sur GTX 1050 Ti (4 Go VRAM)** :
+      * Modèle `svd_xt_1_1.safetensors` chargé avec `--lowvram` sur la GTX 1050 Ti du poste `.10`.
+      * Échantillonnage de 25 frames verticales (576x1024, 9:16) mené à son terme en 18h41m.
+      * Tenseur latent intégral (`[25, 4, 128, 72]`) sauvegardé dans `output/latents/Lia_Gynoid_SVD_Latent_00001_.latent` et rapatrié sur `.143`.
+    - **Résolution du Bug PyTorch Device Mismatch (VAE Décodeur Temporel)** :
+      * Décodage du VAE 3D temporel contourné et opéré directement en RAM système (32 Go) via le script autonome `decode_svd.py`.
+      * Élimination du conflit `torch.cuda.FloatTensor` vs `torch.FloatTensor` sans perte de calcul.
+    - **Livraison des Médias & Déploiement Réseau** :
+      * 25 frames individuelles extraites dans `output/lia_gynoid_frames/`.
+      * Vidéo animée produite en `.webp` et transcodée en `.mp4` (H.264).
+      * Médias déployés et accessibles sur le LAN : `http://192.168.0.140/lia_gynoid_assembly_final.mp4`.
+    - **Architecture Suivante (Golden Pipeline)** : Couplage de l'Atelier de Chorégraphie 3D (`choreographer.html`) et des shaders studio (`chrome_runway.html`) pour le guidage temporel ControlNet / pose infinie (inspiré des contextes glissants MiniMax H3 / Low VRAM).
+
 - 75. **Studio Vidéo Lia « Chrome Catwalk Runway » (Esthétique Sorayama / Haute Couture Pinterest)** :
     - **Keyframe Haute Définition IA Référence Lia** :
       * Génération réussie du keyframe maître ([lia_chrome_catwalk_keyframe.jpg](file:///home/lbg/Projets/LBG_Studios/packages/cortex/compagnon_ui/public/vrm/lia_chrome_catwalk_keyframe.jpg)) : Lia réincarnée en gynoïde haute couture (traits de visage fins en porcelaine synthétique, coupe au carré bleu glacier/cyan, yeux néon cyan `#00f5d4`, armure anatomique en chrome liquide poli miroir avec articulations titane/carbone noir mat, démarche de défilé dans le couloir blanc symétrique).
