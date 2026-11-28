@@ -786,7 +786,7 @@
         </div>
       </div>
 
-      <!-- Onglet Chant & Style -->
+      <!-- Onglet Chant & Style (Accessoires + Shaders Sorayama) -->
       <div id="tab-perfo" class="tab-content">
         <div class="control-group">
           <div class="section-title">Accessoires & Scénographie</div>
@@ -816,10 +816,36 @@
           <button class="btn btn-sm btn-primary" id="btn-add-expression" style="width: 100%; margin-top: 8px;">
             + Insérer Bloc Chant à la Tête de Lecture
           </button>
-          <div class="control-row" style="margin-top: 14px;">
-            <label>Ambiance Scène :</label>
+        </div>
+
+        <!-- Section Carrosserie & Shaders Sorayama Haute Couture -->
+        <div class="control-group" style="margin-top: 14px;">
+          <div class="section-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Carrosserie & Shaders Sorayama</span>
+            <span style="font-size: 10px; background: rgba(0, 245, 212, 0.15); border: 1px solid #00f5d4; color: #00f5d4; padding: 2px 6px; border-radius: 4px;">PBR Haute Couture</span>
+          </div>
+          <div class="control-row">
+            <label>Matière Carrosserie :</label>
+            <select id="material-preset-select" class="search-box" style="width: auto;">
+              <option value="chrome" selected>✨ Chrome Miroir Sorayama</option>
+              <option value="titanium">🛡️ Titane Satiné</option>
+              <option value="holographic">⚡ Cyberskin Holographique</option>
+              <option value="original">🌸 Modèle Original (Anime MToon)</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label>Yeux Cyan Émissifs :</label>
+            <button class="btn btn-sm btn-primary" id="btn-toggle-cyber-eyes">ACTIF [ON]</button>
+          </div>
+          <div class="control-row">
+            <label>Visage Porcelaine Studio :</label>
+            <button class="btn btn-sm btn-primary" id="btn-toggle-porcelain-face">ACTIF [ON]</button>
+          </div>
+          <div class="control-row" style="margin-top: 10px;">
+            <label>Ambiance Scénique :</label>
             <select id="stage-select" class="search-box" style="width: auto;">
-              <option value="cyber-concert">Concert Cyber (Cyan/Rose)</option>
+              <option value="sorayama-runway">✨ Défilé Sorayama 2001 (Couloir Miroir)</option>
+              <option value="cyber-concert" selected>Concert Cyber (Cyan/Rose)</option>
               <option value="dark-minimal">Studio Minimal Sombre</option>
               <option value="electric-blue">Electric Blue Neon</option>
             </select>
@@ -948,6 +974,7 @@
       </div>
 
       <div style="display: flex; align-items: center; gap: 8px;">
+        <button class="btn btn-sm" id="btn-capture-frame" style="background: rgba(0, 245, 212, 0.15); border: 1.5px solid #00f5d4; color: #00f5d4; font-weight: bold;" title="Capture la frame 3D actuelle en haute définition pour ComfyUI (ControlNet / Vid2Vid)">📸 Capturer Frame IA</button>
         <button class="btn btn-sm" id="btn-toggle-timeline-size" title="Agrandit ou réduit la hauteur de la timeline">⤢ Agrandir Timeline</button>
         <button class="btn btn-sm btn-primary" id="btn-render-clip">🎬 Exporter Clip Vidéo HD</button>
       </div>
@@ -1115,6 +1142,8 @@ function onAvatarReady() {
   // Jouer l'animation initiale
   playSelectedMotion("Dancing Maraschino Step.vrma");
   applyCamPreset("full");
+  // Initialiser Shaders Sorayama & Environnement Spéculaire
+  initSorayamaSystem();
 }
 
 // =========================================================================
@@ -1961,38 +1990,58 @@ function initStageCanvas() {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Fond dégradé studio concert
-    const grad = ctx.createRadialGradient(w/2, h*0.45, 40, w/2, h/2, Math.max(w, h)*0.75);
-    grad.addColorStop(0, "#0c152a");
-    grad.addColorStop(0.5, "#060914");
-    grad.addColorStop(1, "#020308");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+    // Fond adaptatif selon l'ambiance de scène
+    if (currentStageAmbiance === "sorayama-runway") {
+      const grad = ctx.createRadialGradient(w/2, h*0.4, 30, w/2, h/2, Math.max(w, h)*0.8);
+      grad.addColorStop(0, "#111827");
+      grad.addColorStop(0.6, "#080c14");
+      grad.addColorStop(1, "#020408");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    } else if (currentStageAmbiance === "dark-minimal") {
+      ctx.fillStyle = "#030407";
+      ctx.fillRect(0, 0, w, h);
+    } else if (currentStageAmbiance === "electric-blue") {
+      const grad = ctx.createRadialGradient(w/2, h*0.45, 40, w/2, h/2, Math.max(w, h)*0.75);
+      grad.addColorStop(0, "#031b33");
+      grad.addColorStop(0.7, "#020712");
+      grad.addColorStop(1, "#010206");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      // cyber-concert par défaut
+      const grad = ctx.createRadialGradient(w/2, h*0.45, 40, w/2, h/2, Math.max(w, h)*0.75);
+      grad.addColorStop(0, "#0c152a");
+      grad.addColorStop(0.5, "#060914");
+      grad.addColorStop(1, "#020308");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
 
-    // Projecteurs volumétriques
-    const t = now * 0.001;
-    ctx.save();
-    ctx.globalAlpha = 0.08;
-    const p1 = ctx.createLinearGradient(0, 0, w * 0.4, h);
-    p1.addColorStop(0, "#00f5d4");
-    p1.addColorStop(1, "transparent");
-    ctx.fillStyle = p1;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.15, 0);
-    ctx.lineTo(w * 0.45 + Math.sin(t) * 40, h);
-    ctx.lineTo(w * 0.25, h);
-    ctx.fill();
+      // Projecteurs volumétriques
+      const t = now * 0.001;
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      const p1 = ctx.createLinearGradient(0, 0, w * 0.4, h);
+      p1.addColorStop(0, "#00f5d4");
+      p1.addColorStop(1, "transparent");
+      ctx.fillStyle = p1;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.15, 0);
+      ctx.lineTo(w * 0.45 + Math.sin(t) * 40, h);
+      ctx.lineTo(w * 0.25, h);
+      ctx.fill();
 
-    const p2 = ctx.createLinearGradient(w, 0, w * 0.6, h);
-    p2.addColorStop(0, "#f43f5e");
-    p2.addColorStop(1, "transparent");
-    ctx.fillStyle = p2;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.85, 0);
-    ctx.lineTo(w * 0.55 + Math.cos(t) * 40, h);
-    ctx.lineTo(w * 0.75, h);
-    ctx.fill();
-    ctx.restore();
+      const p2 = ctx.createLinearGradient(w, 0, w * 0.6, h);
+      p2.addColorStop(0, "#f43f5e");
+      p2.addColorStop(1, "transparent");
+      ctx.fillStyle = p2;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.85, 0);
+      ctx.lineTo(w * 0.55 + Math.cos(t) * 40, h);
+      ctx.lineTo(w * 0.75, h);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Animation fluide à 60 FPS du drone et de la caméra pendant la lecture
     if (isPlaying && audio && !audio.paused) {
@@ -2443,6 +2492,301 @@ function setupEvents() {
 }
 
 // --- 9. Module Créateur Musical & Vocal IA ---
+// =========================================================================
+// Module Carrosserie Sorayama, Décor Sci-Fi Runway & Export Frame ControlNet
+// =========================================================================
+let currentMaterialPreset = "chrome";
+let cyberEyesActive = true;
+let porcelainFaceActive = true;
+let currentStageAmbiance = "cyber-concert";
+let originalMaterials = new Map();
+let sorayamaCorridorGroup = null;
+let sorayamaEnvMap = null;
+
+function saveOriginalMaterials() {
+  if (!petInstance || !petInstance.vrm) return;
+  if (originalMaterials.size > 0) return;
+  petInstance.vrm.scene.traverse((child) => {
+    if (child.isMesh && child.material) {
+      originalMaterials.set(child, Array.isArray(child.material) ? [...child.material] : child.material);
+    }
+  });
+}
+
+function restoreOriginalMaterials() {
+  if (!petInstance || !petInstance.vrm) return;
+  petInstance.vrm.scene.traverse((child) => {
+    if (child.isMesh && originalMaterials.has(child)) {
+      child.material = originalMaterials.get(child);
+    }
+  });
+}
+
+function applySorayamaShaders(preset = currentMaterialPreset) {
+  if (!petInstance || !petInstance.vrm) return;
+  const THREE = window.THREE || petInstance.THREE;
+  if (!THREE) return;
+
+  saveOriginalMaterials();
+  currentMaterialPreset = preset;
+
+  if (preset === "original") {
+    restoreOriginalMaterials();
+    setupSorayamaLighting(currentStageAmbiance === "sorayama-runway");
+    return;
+  }
+
+  const isTitanium = (preset === "titanium");
+  const isHolo = (preset === "holographic");
+
+  const chromeBodyMat = new THREE.MeshPhysicalMaterial({
+    color: isHolo ? 0x00f5d4 : (isTitanium ? 0xd0d8e2 : 0xffffff),
+    metalness: isTitanium ? 0.85 : 1.0,
+    roughness: isTitanium ? 0.18 : (isHolo ? 0.05 : 0.025),
+    clearcoat: isTitanium ? 0.4 : 1.0,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 2.8,
+    reflectivity: 1.0,
+  });
+
+  const chromeHairMat = new THREE.MeshPhysicalMaterial({
+    color: isHolo ? 0x7928ca : (isTitanium ? 0xb0bec5 : 0xdff9fb),
+    metalness: 0.95,
+    roughness: 0.08,
+    clearcoat: 0.8,
+    envMapIntensity: 2.2,
+  });
+
+  const porcelainFaceMat = new THREE.MeshStandardMaterial({
+    color: 0xfcfdff,
+    metalness: 0.25,
+    roughness: 0.35,
+    envMapIntensity: 1.2,
+  });
+
+  const cyberEyeMat = new THREE.MeshStandardMaterial({
+    color: 0x00f5d4,
+    emissive: 0x00f5d4,
+    emissiveIntensity: 3.5,
+    roughness: 0.1,
+  });
+
+  const jointMat = new THREE.MeshStandardMaterial({
+    color: 0x121418,
+    metalness: 0.4,
+    roughness: 0.65,
+  });
+
+  petInstance.vrm.scene.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+
+      const newMats = mats.map((m) => {
+        const name = (m.name || "").toLowerCase();
+        if (name.includes("iris") || name.includes("eyeiris") || name.includes("eyehighlight")) {
+          return cyberEyesActive ? cyberEyeMat : m;
+        } else if (name.includes("face") || (name.includes("skin") && !name.includes("body"))) {
+          return porcelainFaceActive ? porcelainFaceMat : m;
+        } else if (name.includes("hair")) {
+          return chromeHairMat;
+        } else if (name.includes("joint") || name.includes("eyeline") || name.includes("eyelash")) {
+          return jointMat;
+        } else {
+          return chromeBodyMat;
+        }
+      });
+      child.material = Array.isArray(child.material) ? newMats : newMats[0];
+    }
+  });
+
+  setupSorayamaLighting(true);
+}
+
+function setupSorayamaLighting(enableEnvironment = true) {
+  if (!petInstance || !petInstance.scene || !petInstance.renderer) return;
+  const THREE = window.THREE || petInstance.THREE;
+  if (!THREE) return;
+
+  const scene = petInstance.scene;
+  const renderer = petInstance.renderer;
+
+  if (!sorayamaEnvMap) {
+    try {
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xdce5ec);
+      for (let i = -10; i <= 10; i += 2) {
+        const stripe = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.4, 0.4),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        stripe.position.set(0, 3, i);
+        stripe.rotation.x = Math.PI / 2;
+        envScene.add(stripe);
+      }
+      sorayamaEnvMap = pmremGenerator.fromScene(envScene, 0.04).texture;
+    } catch (e) {
+      console.warn("[Sorayama] PMREM Generator:", e);
+    }
+  }
+
+  if (sorayamaEnvMap) {
+    scene.environment = enableEnvironment ? sorayamaEnvMap : null;
+  }
+}
+
+function setupSorayamaCorridor(visible) {
+  if (!petInstance || !petInstance.scene) return;
+  const THREE = window.THREE || petInstance.THREE;
+  if (!THREE) return;
+  const scene = petInstance.scene;
+
+  if (!sorayamaCorridorGroup) {
+    sorayamaCorridorGroup = new THREE.Group();
+    sorayamaCorridorGroup.name = "SorayamaCorridorGroup";
+
+    // Sol miroir laqué blanc
+    const floorGeo = new THREE.PlaneGeometry(8, 40, 1, 1);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0xf5f7fa,
+      roughness: 0.12,
+      metalness: 0.65,
+      envMapIntensity: 1.5,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0;
+    floor.receiveShadow = true;
+    sorayamaCorridorGroup.add(floor);
+
+    // Arches et néons du couloir Sci-Fi 2001
+    const archMat = new THREE.MeshStandardMaterial({
+      color: 0xe8ecf1,
+      roughness: 0.35,
+      metalness: 0.15,
+    });
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    for (let z = -18; z <= 10; z += 2.2) {
+      const arch = new THREE.Group();
+      arch.position.z = z;
+
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 0.6), archMat);
+      postL.position.set(-1.8, 1.6, 0);
+      arch.add(postL);
+
+      const postR = postL.clone();
+      postR.position.x = 1.8;
+      arch.add(postR);
+
+      const neon = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.45), neonMat);
+      neon.position.set(0, 3.1, 0);
+      arch.add(neon);
+
+      const floorLineL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.01, 2.0), new THREE.MeshBasicMaterial({ color: 0x00f5d4 }));
+      floorLineL.position.set(-1.5, 0.005, 0);
+      arch.add(floorLineL);
+
+      const floorLineR = floorLineL.clone();
+      floorLineR.position.x = 1.5;
+      arch.add(floorLineR);
+
+      sorayamaCorridorGroup.add(arch);
+    }
+
+    scene.add(sorayamaCorridorGroup);
+  }
+
+  sorayamaCorridorGroup.visible = visible;
+}
+
+function setStageAmbiance(ambiance) {
+  currentStageAmbiance = ambiance;
+  const isSorayama = (ambiance === "sorayama-runway");
+  setupSorayamaCorridor(isSorayama);
+  setupSorayamaLighting(isSorayama || currentMaterialPreset !== "original");
+}
+
+function captureFrame3D() {
+  if (!petInstance) return;
+  const renderer = petInstance.renderer;
+  const scene = petInstance.scene;
+  const camera = petInstance.camera;
+
+  if (renderer && scene && camera) {
+    renderer.render(scene, camera);
+    const dataUrl = renderer.domElement.toDataURL("image/png");
+    const link = document.createElement("a");
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    link.download = `lia_frame_controlnet_${timestamp}.png`;
+    link.href = dataUrl;
+    link.click();
+
+    const hudMotion = document.getElementById("hud-motion");
+    if (hudMotion) {
+      const prev = hudMotion.innerText;
+      hudMotion.innerText = "📸 FRAME CAPTURÉE (PNG HD)";
+      hudMotion.style.color = "#00f5d4";
+      setTimeout(() => {
+        hudMotion.innerText = prev;
+        hudMotion.style.color = "";
+      }, 2000);
+    }
+  }
+}
+
+function initSorayamaSystem() {
+  // Appliquer le preset chrome miroir par défaut
+  applySorayamaShaders("chrome");
+
+  // Sélecteur de matière
+  const matSelect = document.getElementById("material-preset-select");
+  if (matSelect) {
+    matSelect.onchange = () => {
+      applySorayamaShaders(matSelect.value);
+    };
+  }
+
+  // Toggle yeux cyber
+  const btnEyes = document.getElementById("btn-toggle-cyber-eyes");
+  if (btnEyes) {
+    btnEyes.onclick = () => {
+      cyberEyesActive = !cyberEyesActive;
+      btnEyes.innerText = cyberEyesActive ? "ACTIF [ON]" : "INACTIF [OFF]";
+      btnEyes.classList.toggle("btn-primary", cyberEyesActive);
+      applySorayamaShaders();
+    };
+  }
+
+  // Toggle visage porcelaine
+  const btnFace = document.getElementById("btn-toggle-porcelain-face");
+  if (btnFace) {
+    btnFace.onclick = () => {
+      porcelainFaceActive = !porcelainFaceActive;
+      btnFace.innerText = porcelainFaceActive ? "ACTIF [ON]" : "INACTIF [OFF]";
+      btnFace.classList.toggle("btn-primary", porcelainFaceActive);
+      applySorayamaShaders();
+    };
+  }
+
+  // Sélecteur d'ambiance
+  const stageSelect = document.getElementById("stage-select");
+  if (stageSelect) {
+    stageSelect.onchange = () => {
+      setStageAmbiance(stageSelect.value);
+    };
+  }
+
+  // Bouton Capture Frame IA
+  const btnCap = document.getElementById("btn-capture-frame");
+  if (btnCap) {
+    btnCap.onclick = captureFrame3D;
+  }
+}
+
 function initMusicCreator() {
   const styleSelect = document.getElementById("music-style-select");
   const voiceSelect = document.getElementById("music-voice-select");

@@ -1,11 +1,29 @@
-(() => {
+var VrmPetMod = (() => {
   var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
   };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // packages/compagnon-desktop/node_modules/three/build/three.module.js
+  // overlay/vrm/vrm_pet.js
+  var vrm_pet_exports = {};
+  __export(vrm_pet_exports, {
+    createVrmPet: () => createVrmPet
+  });
+
+  // node_modules/three/build/three.module.js
   var three_module_exports = {};
   __export(three_module_exports, {
     ACESFilmicToneMapping: () => ACESFilmicToneMapping,
@@ -432,7 +450,7 @@
     createCanvasElement: () => createCanvasElement
   });
 
-  // packages/compagnon-desktop/node_modules/three/build/three.core.js
+  // node_modules/three/build/three.core.js
   var REVISION = "180";
   var MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
   var TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
@@ -31778,7 +31796,7 @@
     }
   }
 
-  // packages/compagnon-desktop/node_modules/three/build/three.module.js
+  // node_modules/three/build/three.module.js
   function WebGLAnimation() {
     let context = null;
     let isAnimating = false;
@@ -41884,7 +41902,7 @@ void main() {
     }
   };
 
-  // packages/compagnon-desktop/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function toTrianglesDrawMode(geometry, drawMode) {
     if (drawMode === TrianglesDrawMode) {
       console.warn("THREE.BufferGeometryUtils.toTrianglesDrawMode(): Geometry already defined as triangles.");
@@ -41940,7 +41958,7 @@ void main() {
     }
   }
 
-  // packages/compagnon-desktop/node_modules/three/examples/jsm/loaders/GLTFLoader.js
+  // node_modules/three/examples/jsm/loaders/GLTFLoader.js
   var GLTFLoader = class extends Loader {
     /**
      * Constructs a new glTF loader.
@@ -44507,7 +44525,7 @@ void main() {
     });
   }
 
-  // packages/compagnon-desktop/node_modules/@pixiv/three-vrm/lib/three-vrm.module.js
+  // node_modules/@pixiv/three-vrm/lib/three-vrm.module.js
   var __async = (__this, __arguments, generator) => {
     return new Promise((resolve, reject) => {
       var fulfilled = (value) => {
@@ -47583,12 +47601,12 @@ void main() {
   };
   var __defProp2 = Object.defineProperty;
   var __getOwnPropSymbols = Object.getOwnPropertySymbols;
-  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __hasOwnProp2 = Object.prototype.hasOwnProperty;
   var __propIsEnum = Object.prototype.propertyIsEnumerable;
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __spreadValues = (a, b) => {
     for (var prop in b || (b = {}))
-      if (__hasOwnProp.call(b, prop))
+      if (__hasOwnProp2.call(b, prop))
         __defNormalProp(a, prop, b[prop]);
     if (__getOwnPropSymbols)
       for (var prop of __getOwnPropSymbols(b)) {
@@ -48433,12 +48451,12 @@ void main() {
   var __defProps = Object.defineProperties;
   var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
   var __getOwnPropSymbols2 = Object.getOwnPropertySymbols;
-  var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+  var __hasOwnProp22 = Object.prototype.hasOwnProperty;
   var __propIsEnum2 = Object.prototype.propertyIsEnumerable;
   var __defNormalProp2 = (obj, key, value) => key in obj ? __defProp22(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __spreadValues2 = (a, b) => {
     for (var prop in b || (b = {}))
-      if (__hasOwnProp2.call(b, prop))
+      if (__hasOwnProp22.call(b, prop))
         __defNormalProp2(a, prop, b[prop]);
     if (__getOwnPropSymbols2)
       for (var prop of __getOwnPropSymbols2(b)) {
@@ -51049,7 +51067,7 @@ void main() {
   VRMUtils.removeUnnecessaryVertices = removeUnnecessaryVertices;
   VRMUtils.rotateVRM0 = rotateVRM0;
 
-  // packages/compagnon-desktop/node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js
+  // node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js
   var __async8 = (__this, __arguments, generator) => {
     return new Promise((resolve, reject) => {
       var fulfilled = (value) => {
@@ -53026,7 +53044,7 @@ void main() {
     }
   };
 
-  // packages/compagnon-desktop/overlay/vrm/vrm_pet.js
+  // overlay/vrm/vrm_pet.js
   function installColorSpaceGuard(THREE) {
     try {
       const desc = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, "colorSpace");
@@ -53196,6 +53214,43 @@ void main() {
       rightLowerLeg: [0.25, 0, 0],
       leftFoot: [-0.12, -0.25, 0],
       rightFoot: [0.04, 0.25, 0]
+    },
+    /** Aeysa Singing : Performance subtile & intimiste de chanteuse virtuelle cyber (@aeysamusic) */
+    aeysaSinging: {
+      rightShoulder: [0.05, 0.03, -0.05],
+      rightUpperArm: [0.32, 0.35, 0.85],
+      rightLowerArm: [-0.22, -0.16, -2.12],
+      rightHand: [0.18, -0.14, 0.32],
+      rightThumbProximal: [0.55, 0.3, 0],
+      rightThumbDistal: [0.45, 0, 0],
+      rightIndexProximal: [1.4, 0, 0],
+      rightIndexIntermediate: [1.3, 0, 0],
+      rightMiddleProximal: [1.45, 0, 0],
+      rightMiddleIntermediate: [1.35, 0, 0],
+      rightRingProximal: [1.45, 0, 0],
+      rightRingIntermediate: [1.35, 0, 0],
+      rightLittleProximal: [1.4, 0, 0],
+      rightLittleIntermediate: [1.25, 0, 0],
+      leftShoulder: [0.03, 0.01, 0.02],
+      leftUpperArm: [0.24, 0.12, -0.85],
+      leftLowerArm: [0.18, 0.15, -1.05],
+      leftHand: [0.12, 0.08, 0.04],
+      leftThumbProximal: [0.25, 0.1, 0],
+      leftIndexProximal: [0.22, 0, 0],
+      leftMiddleProximal: [0.25, 0, 0],
+      leftRingProximal: [0.25, 0, 0],
+      leftLittleProximal: [0.2, 0, 0],
+      hips: [-0.06, 0.08, -0.05],
+      spine: [0.04, -0.05, 0.04],
+      chest: [0.08, -0.03, 0.03],
+      neck: [-0.04, 0.02, 0.02],
+      head: [-0.08, -0.02, 0.03],
+      leftUpperLeg: [-0.12, -0.08, -0.18],
+      rightUpperLeg: [0.04, 0.08, 0.18],
+      leftLowerLeg: [0.25, 0, 0],
+      rightLowerLeg: [0.2, 0, 0],
+      leftFoot: [0.02, -0.18, 0],
+      rightFoot: [0.02, 0.18, 0]
     },
     /** Pointer vers la gauche (geste doux et courtois de la main, coude souple vers l'avant). */
     pointLeft: {
@@ -53566,7 +53621,8 @@ void main() {
   function createVrmPet(hostEl, opts = {}) {
     installColorSpaceGuard(three_module_exports);
     const modelUrl = opts.modelUrl || "./vrm/default.vrm";
-    let framing = String(opts.framing || opts.vrmFraming || "bust").toLowerCase() === "bust" ? "bust" : "full";
+    const rawFraming = String(opts.framing || opts.vrmFraming || "bust").toLowerCase();
+    let framing = rawFraming === "mid" || rawFraming === "aeysa" ? "mid" : rawFraming === "bust" ? "bust" : "full";
     let baseFraming = framing;
     let isDanceFraming = false;
     const clock = new Clock();
@@ -54432,6 +54488,7 @@ void main() {
       else if (n === "wave" || n === "hello" || n === "salute" || n === "coucou") key2 = "wave";
       else if (n === "dance" || n === "danse") key2 = "dance";
       else if (n === "cybergroove" || n === "groove" || n === "concert" || n === "darksynth") key2 = "cyberGroove";
+      else if (n === "aeysasinging" || n === "aeysa" || n === "aeysamusic" || n === "singer" || n === "chanteuse" || n === "livesinger") key2 = "aeysaSinging";
       else if (n === "samba" || n === "salsa" || n === "latina") key2 = "samba";
       else if (n === "hiphop" || n === "bboy" || n === "street" || n === "bounce") key2 = "hiphop";
       else if (n === "robot" || n === "popping" || n === "wavedance") key2 = "robot";
@@ -54521,9 +54578,14 @@ void main() {
         isDanceFraming = true;
         if (vrm) frameVrm(vrm);
       }
-      const vrmaFile = resolveVrmaFile(key2) || resolveVrmaFile(n);
+      const vrmaFile = resolveVrmaFile(raw) || resolveVrmaFile(n) || resolveVrmaFile(key2);
+      if (vrmaFile && vrmaFile !== "Idle.vrma" && key2 === "idle") {
+        key2 = "dance";
+        setMood("happy");
+      }
       if (vrmaFile) {
-        playVRMA(vrmaFile, { loop: !(hold > 0) }).then((ok) => {
+        const shouldLoop = hold === 0 || hold === void 0 || hold > 15e3;
+        playVRMA(vrmaFile, { loop: shouldLoop }).then((ok) => {
           if (!ok) stopVRMA(0);
         }).catch((err) => {
           console.warn(`[vrm_pet] playVRMA failed for "${key2}":`, err);
@@ -55057,6 +55119,142 @@ void main() {
           animated.leftLittleProximal = [0.3, 0, 0];
         }
       }
+      if (poseTo === "aeysaSinging") {
+        const tempo = t * 13.404;
+        const tempoHalf2 = tempo * 0.5;
+        const breathe = Math.sin(t * 1.8);
+        const phaseHips = tempoHalf2;
+        const phaseSpine = tempoHalf2 - 0.22;
+        const phaseChest = tempoHalf2 - 0.4;
+        const phaseHead = tempo - 0.45;
+        const kickCurve = Math.pow(Math.max(0, Math.sin(tempo)), 2.2);
+        const kickPop = kickCurve * 0.08;
+        const rawRoll = Math.sin(phaseHips);
+        const hipRoll = rawRoll * 0.32 + (rawRoll > 0 ? kickPop : -kickPop);
+        const hipSway = Math.cos(phaseHips) * 0.26;
+        const hipPitch = -0.15 + Math.abs(Math.sin(phaseHips)) * 0.06;
+        if (animated.hips) {
+          animated.hips = [hipPitch, hipSway, hipRoll];
+        }
+        if (animated.spine) {
+          animated.spine = [
+            0.06 + breathe * 0.015,
+            -hipSway * 0.65,
+            -hipRoll * 0.85
+          ];
+        }
+        if (animated.chest) {
+          animated.chest = [
+            0.08 + breathe * 0.025,
+            -hipSway * 0.35,
+            -hipRoll * 0.45
+          ];
+        }
+        const headNod = Math.sin(phaseHead) * 0.04;
+        const headTilt = Math.cos(tempoHalf2) * 0.05;
+        if (animated.head) {
+          animated.head = [
+            -0.1 + headNod,
+            hipSway * 0.2,
+            headTilt - hipRoll * 0.15
+          ];
+        }
+        if (animated.neck) {
+          animated.neck = [-0.04, 0.01, 0.01];
+        }
+        const isLeftBearing = hipRoll > 0;
+        const bearingKnee = 0.12 + kickCurve * 0.04;
+        const freeKnee = 0.46 + kickCurve * 0.08;
+        if (animated.leftUpperLeg) {
+          animated.leftUpperLeg = [
+            isLeftBearing ? 0.04 : -0.18,
+            // cuisse libre avancée
+            -0.14,
+            // hanche ouverte en éventail
+            -0.24
+            // stance large et stable
+          ];
+        }
+        if (animated.leftLowerLeg) {
+          animated.leftLowerLeg = [isLeftBearing ? bearingKnee : freeKnee, 0, 0];
+        }
+        if (animated.leftFoot) {
+          animated.leftFoot = [isLeftBearing ? 0.02 : 0.08, -0.22, 0];
+        }
+        if (animated.rightUpperLeg) {
+          animated.rightUpperLeg = [
+            !isLeftBearing ? 0.04 : -0.18,
+            0.14,
+            0.24
+          ];
+        }
+        if (animated.rightLowerLeg) {
+          animated.rightLowerLeg = [!isLeftBearing ? bearingKnee : freeKnee, 0, 0];
+        }
+        if (animated.rightFoot) {
+          animated.rightFoot = [!isLeftBearing ? 0.02 : 0.08, 0.22, 0];
+        }
+        const micBob = Math.sin(tempo) * 8e-3;
+        if (animated.rightShoulder) {
+          animated.rightShoulder = [0.04, 0.02, -0.04];
+        }
+        if (animated.rightUpperArm) {
+          animated.rightUpperArm = [0.32 + micBob * 0.1, 0.35, 0.85];
+        }
+        if (animated.rightLowerArm) {
+          animated.rightLowerArm = [-0.21, -0.15, -2.12 + micBob * 0.15];
+        }
+        if (animated.rightHand) {
+          animated.rightHand = [0.18, -0.14, 0.32];
+        }
+        animated.rightThumbProximal = [0.55, 0.3, 0];
+        animated.rightThumbDistal = [0.45, 0, 0];
+        animated.rightIndexProximal = [1.4, 0, 0];
+        animated.rightIndexIntermediate = [1.3, 0, 0];
+        animated.rightMiddleProximal = [1.45, 0, 0];
+        animated.rightMiddleIntermediate = [1.35, 0, 0];
+        animated.rightRingProximal = [1.45, 0, 0];
+        animated.rightRingIntermediate = [1.35, 0, 0];
+        animated.rightLittleProximal = [1.4, 0, 0];
+        animated.rightLittleIntermediate = [1.25, 0, 0];
+        const gestureCycle = Math.sin(t * 0.35);
+        const isChestHand = gestureCycle > 0;
+        if (isChestHand) {
+          const handBreath = breathe * 0.03;
+          if (animated.leftShoulder) animated.leftShoulder = [0.02, 0.01, 0.02];
+          if (animated.leftUpperArm) {
+            animated.leftUpperArm = [0.26 + handBreath, 0.18, -0.85];
+          }
+          if (animated.leftLowerArm) {
+            animated.leftLowerArm = [0.22, 0.16, -1.35];
+          }
+          if (animated.leftHand) {
+            animated.leftHand = [0.15, 0.12, 0.1];
+          }
+          animated.leftThumbProximal = [0.2, 0.08, 0];
+          animated.leftIndexProximal = [0.22, 0, 0];
+          animated.leftMiddleProximal = [0.25, 0, 0];
+          animated.leftRingProximal = [0.26, 0, 0];
+          animated.leftLittleProximal = [0.22, 0, 0];
+        } else {
+          const openReach = Math.sin(tempoHalf2) * 0.04;
+          if (animated.leftShoulder) animated.leftShoulder = [0.03, 0.01, 0.02];
+          if (animated.leftUpperArm) {
+            animated.leftUpperArm = [0.32 + openReach, 0.12, -0.9];
+          }
+          if (animated.leftLowerArm) {
+            animated.leftLowerArm = [0.18, 0.14, -0.95];
+          }
+          if (animated.leftHand) {
+            animated.leftHand = [0.2, 0.08, 0.1];
+          }
+          animated.leftThumbProximal = [0.15, 0, 0];
+          animated.leftIndexProximal = [0.18, 0, 0];
+          animated.leftMiddleProximal = [0.2, 0, 0];
+          animated.leftRingProximal = [0.2, 0, 0];
+          animated.leftLittleProximal = [0.18, 0, 0];
+        }
+      }
       const poseObj = {};
       for (const name of BONE_NAMES) {
         const e = animated[name];
@@ -55140,6 +55338,37 @@ void main() {
     function frameVrm(v) {
       updateHeadScale(v);
       v.scene.updateMatrixWorld(true);
+      if (manualCameraMode) return;
+      if (framing === "mid" || framing === "aeysa") {
+        let headPos = new Vector3(0, 1.4, 0);
+        try {
+          const head = v.humanoid?.getNormalizedBoneNode?.("head");
+          const hips = v.humanoid?.getNormalizedBoneNode?.("hips");
+          if (head) {
+            head.getWorldPosition(headPos);
+          } else if (hips) {
+            hips.getWorldPosition(headPos);
+            headPos.y += 0.5;
+          }
+        } catch (_) {
+        }
+        const lookY2 = headPos.y - 0.58;
+        const dist2 = 3.45;
+        targetCamPos.set(headPos.x, lookY2, headPos.z + dist2);
+        targetLookAt.set(headPos.x, lookY2, headPos.z);
+        targetFov = 26;
+        if (!cameraInitialized) {
+          currentCamPos.copy(targetCamPos);
+          currentLookAt.copy(targetLookAt);
+          currentFov = targetFov;
+          camera.fov = currentFov;
+          camera.position.copy(currentCamPos);
+          camera.lookAt(currentLookAt);
+          camera.updateProjectionMatrix();
+          cameraInitialized = true;
+        }
+        return;
+      }
       if (framing === "bust") {
         let headPos = new Vector3(0, 1.4, 0);
         try {
@@ -55206,13 +55435,85 @@ void main() {
       v.scene.updateMatrixWorld(true);
     }
     function setFraming(next) {
-      baseFraming = String(next || "").toLowerCase() === "bust" ? "bust" : "full";
+      const raw = String(next || "").toLowerCase();
+      baseFraming = raw === "mid" || raw === "aeysa" ? "mid" : raw === "bust" ? "bust" : "full";
       framing = baseFraming;
       isDanceFraming = false;
       if (vrm) {
         updateHeadScale(vrm);
         frameVrm(vrm);
       }
+    }
+    let manualCameraMode = false;
+    function setCamera(opts2) {
+      if (!opts2) {
+        manualCameraMode = false;
+        return;
+      }
+      manualCameraMode = true;
+      cameraInitialized = true;
+      if (opts2.dist !== void 0) {
+        const dist = Number(opts2.dist);
+        const angle = Number(opts2.angle ?? 0);
+        const lookY = Number(opts2.lookY ?? targetLookAt.y);
+        const height = Number(opts2.height ?? lookY + 0.1);
+        targetCamPos.set(Math.sin(angle) * dist, height, Math.cos(angle) * dist);
+        targetLookAt.set(0, lookY, 0);
+      } else if (opts2.x !== void 0 && opts2.y !== void 0 && opts2.z !== void 0) {
+        targetCamPos.set(Number(opts2.x), Number(opts2.y), Number(opts2.z));
+        if (opts2.lookY !== void 0) {
+          targetLookAt.set(Number(opts2.lookX ?? 0), Number(opts2.lookY), Number(opts2.lookZ ?? 0));
+        }
+      }
+      if (opts2.fov !== void 0) {
+        targetFov = Math.max(10, Math.min(80, Number(opts2.fov)));
+      }
+      if (opts2.immediate || !currentCamPos.lengthSq()) {
+        currentCamPos.copy(targetCamPos);
+        currentLookAt.copy(targetLookAt);
+        currentFov = targetFov;
+        camera.fov = currentFov;
+        camera.position.copy(currentCamPos);
+        camera.lookAt(currentLookAt);
+        camera.updateProjectionMatrix();
+      }
+    }
+    let liveSingingActive = false;
+    const liveSingingWeights = { aa: 0, oh: 0, ee: 0, ih: 0, ou: 0, blink: 0, relaxed: 0, happy: 0, surprised: 0 };
+    function setLiveSinging(active, weights) {
+      liveSingingActive = !!active;
+      if (weights) {
+        Object.assign(liveSingingWeights, weights);
+      }
+      if (!liveSingingActive) {
+        for (const k in liveSingingWeights) liveSingingWeights[k] = 0;
+        if (vrm?.expressionManager) {
+          try {
+            vrm.expressionManager.setValue("aa", 0);
+            vrm.expressionManager.setValue("oh", 0);
+            vrm.expressionManager.setValue("ee", 0);
+            vrm.expressionManager.setValue("ih", 0);
+            vrm.expressionManager.setValue("relaxed", 0);
+            vrm.expressionManager.setValue("blink", 0);
+          } catch (_) {
+          }
+        }
+      }
+    }
+    function setFacialExpression(name, val) {
+      if (!vrm?.expressionManager) return;
+      try {
+        vrm.expressionManager.setValue(name, Math.max(0, Math.min(1, Number(val || 0))));
+      } catch (_) {
+      }
+    }
+    function setMicVisible(vis) {
+      if (vrm) ensureMicAttached(vrm);
+      cyberMicGroup.visible = !!vis;
+    }
+    function setSpeed(speed) {
+      const s = Math.max(0.1, Math.min(4, Number(speed)));
+      if (activeVrmaAction) activeVrmaAction.timeScale = s;
     }
     function makeSolidColorTexture(hexColor) {
       const canvas = document.createElement("canvas");
@@ -55614,7 +55915,7 @@ void main() {
             setMood("serene");
           }
         }
-        const isSingingScene = poseTo === "cyberGroove" || poseTo === "bellydance" || poseTo === "popdance" || poseTo === "femaledance" || poseTo === "dancing";
+        const isSingingScene = poseTo === "cyberGroove" || poseTo === "aeysaSinging" || poseTo === "bellydance" || poseTo === "popdance" || poseTo === "femaledance" || poseTo === "dancing";
         if (isSingingScene && vrm) {
           wasInCyberGroove = true;
           ensureMicAttached(vrm);
@@ -55677,6 +55978,12 @@ void main() {
           vrm.scene.position.x = Math.sin(tempoHalf2) * 0.048 * divaFactor;
           const kickDrop = Math.pow(Math.max(0, Math.sin(tempo)), 1.8) * 0.032;
           vrm.scene.position.y = walkYOffset - 0.075 * dropFactor - kickDrop;
+        } else if (poseTo === "aeysaSinging") {
+          const tempo = t * 13.404;
+          const tempoHalf2 = tempo * 0.5;
+          vrm.scene.position.x = Math.sin(tempoHalf2) * 0.032;
+          const kickSoft = Math.pow(Math.max(0, Math.sin(tempo)), 2) * 6e-3;
+          vrm.scene.position.y = walkYOffset - kickSoft;
         } else if (poseTo === "dance") {
           const danceBounce = Math.abs(Math.sin(t * 6.5)) * 0.012;
           vrm.scene.position.y = walkYOffset + danceBounce;
@@ -55744,17 +56051,38 @@ void main() {
           mouthAmp *= 0.85;
           if (mouthAmp < 0.02) mouthAmp = 0;
         }
-        const vLerp = Math.min(1, dt * 18);
-        for (const vk of VISEME_KEYS) {
-          currentVisemeWeights[vk] += (targetWeights[vk] - currentVisemeWeights[vk]) * vLerp;
-          if (currentVisemeWeights[vk] < 0.01) currentVisemeWeights[vk] = 0;
-        }
-        if (vrm.expressionManager && typeof vrm.expressionManager.setValue === "function") {
-          if (poseTo === "fingerHeart") {
-            vrm.expressionManager.setValue("aa", Math.max(currentVisemeWeights.aa, 0.14));
-          } else {
+        if (liveSingingActive) {
+          for (const vk of VISEME_KEYS) {
+            const targetW = liveSingingWeights[vk] || 0;
+            currentVisemeWeights[vk] += (targetW - currentVisemeWeights[vk]) * Math.min(1, dt * 25);
+          }
+          if (vrm.expressionManager && typeof vrm.expressionManager.setValue === "function") {
             for (const vk of VISEME_KEYS) {
               vrm.expressionManager.setValue(vk, currentVisemeWeights[vk]);
+            }
+            if (liveSingingWeights.relaxed !== void 0) {
+              vrm.expressionManager.setValue("relaxed", liveSingingWeights.relaxed);
+            }
+            if (liveSingingWeights.happy !== void 0) {
+              vrm.expressionManager.setValue("happy", liveSingingWeights.happy);
+            }
+            if (liveSingingWeights.blink !== void 0 && liveSingingWeights.blink > 0) {
+              vrm.expressionManager.setValue("blink", liveSingingWeights.blink);
+            }
+          }
+        } else {
+          const vLerp = Math.min(1, dt * 18);
+          for (const vk of VISEME_KEYS) {
+            currentVisemeWeights[vk] += (targetWeights[vk] - currentVisemeWeights[vk]) * vLerp;
+            if (currentVisemeWeights[vk] < 0.01) currentVisemeWeights[vk] = 0;
+          }
+          if (vrm.expressionManager && typeof vrm.expressionManager.setValue === "function") {
+            if (poseTo === "fingerHeart") {
+              vrm.expressionManager.setValue("aa", Math.max(currentVisemeWeights.aa, 0.14));
+            } else {
+              for (const vk of VISEME_KEYS) {
+                vrm.expressionManager.setValue(vk, currentVisemeWeights[vk]);
+              }
             }
           }
         }
@@ -55782,6 +56110,34 @@ void main() {
     let showStepTimer = null;
     let preShowFraming = null;
     const SHOW_ROUTINES = {
+      nexura: {
+        name: "Concert Nexura Domina (~2m37)",
+        steps: [
+          { pose: "Female Dance Pose1.vrma", duration: 3400, mood: "serene", speech: "Nexura Domina... Place au spectacle !" },
+          { pose: "Idle.vrma", duration: 5900, mood: "serene" },
+          { pose: "Samba Dancing1.vrma", duration: 3100, mood: "happy" },
+          { pose: "Jazz Dancing3.vrma", duration: 2e3, mood: "happy" },
+          { pose: "Bellydancing.vrma", duration: 10800, mood: "happy" },
+          { pose: "samba.vrma", duration: 45e3, mood: "happy", speech: "Acc\xE9l\xE9ration du rythme !" },
+          { pose: "jump.vrma", duration: 1800, mood: "happy" },
+          { pose: "Pro_Magic_Pack_Standing 2H Cast Spell 01.vrma", duration: 2300, mood: "serene" },
+          { pose: "Pro_Magic_Pack_Standing 2H Magic Area Attack 01.vrma", duration: 2100, mood: "serene" },
+          { pose: "Dwarf Idle.vrma", duration: 4700, mood: "serene" },
+          { pose: "Pro_Magic_Pack_standing 1H cast spell 01.vrma", duration: 1700, mood: "serene" },
+          { pose: "Air Squat Bent Arms.vrma", duration: 3700, mood: "happy" },
+          { pose: "Crazy Gesture.vrma", duration: 5700, mood: "happy" },
+          { pose: "Hip Hop Dancing3.vrma", duration: 18e3, mood: "happy", speech: "Solo Hip-Hop Cyber !" },
+          { pose: "Bellydancing.vrma", duration: 19300, mood: "happy" },
+          { pose: "Female Dance Pose.vrma", duration: 1100, mood: "happy" },
+          { pose: "Female Dance Pose1.vrma", duration: 1e3, mood: "happy" },
+          { pose: "Female Dance Pose.vrma", duration: 1100, mood: "happy" },
+          { pose: "Hip Hop Dancing3.vrma", duration: 11e3, mood: "happy" },
+          { pose: "Taunt.vrma", duration: 4e3, mood: "happy" },
+          { pose: "Pro_Magic_Pack_Standing 2H Magic Area Attack 02.vrma", duration: 2600, mood: "serene" },
+          { pose: "Dwarf Idle.vrma", duration: 6900, mood: "serene" },
+          { pose: "bow", duration: 3500, mood: "happy", speech: "Merci d'avoir regard\xE9 mon show !" }
+        ]
+      },
       idol: {
         name: "Show K-Pop Idol",
         steps: [
@@ -55911,6 +56267,11 @@ void main() {
       pulse,
       flip,
       setFraming,
+      setCamera,
+      setLiveSinging,
+      setFacialExpression,
+      setMicVisible,
+      setSpeed,
       setPose,
       setHeading,
       equipAccessory,
@@ -55924,6 +56285,27 @@ void main() {
       startShow,
       stopShow,
       isShowing,
+      get renderer() {
+        return renderer;
+      },
+      get THREE() {
+        return THREE;
+      },
+      get camera() {
+        return camera;
+      },
+      get scene() {
+        return scene;
+      },
+      get vrm() {
+        return vrm;
+      },
+      get mixer() {
+        return mixer;
+      },
+      get activeAction() {
+        return activeVrmaAction;
+      },
       get activeVRMA() {
         return activeVrmaName;
       },
@@ -55994,7 +56376,9 @@ void main() {
   }
   if (typeof window !== "undefined") {
     window.__createVrmPet = createVrmPet;
+    window.THREE = THREE;
   }
+  return __toCommonJS(vrm_pet_exports);
 })();
 /*! Bundled license information:
 

@@ -18,6 +18,18 @@
       * Vidéo animée disponible sur le LAN : `http://192.168.0.140/Lia_Assembly_RTX3060_Fast.mp4`.
       * Qualité augmentée (25 steps, compression WEBP qualité 95, 4.2 Mo).
 
+- 78. **Déblocage Complet des Publications YouTube Shorts & TikTok Studio + Pérennisation de l'Agent Windows (.10)** :
+    - **Chaîne YouTube « La Boite à Geek » (@LBG-p8k)** :
+      * Résolution de l'expiration OAuth (`invalid_grant`) via flux interactif piloté par Gladys.
+      * Token officiel régénéré et validé en direct (`youtube_token.json`) : appel API `channels.list` testé avec succès (chaîne officielle reconnue).
+    - **Compte TikTok Studio** :
+      * Reconnexion interactive en 1 clic déclenchée à distance sur le poste `.10` via Gladys (`auth_tiktok`).
+      * 31 cookies de session capturés et synchronisés en miroir sur `.143` (`tiktok_cookies.txt` avec `sessionid` actif).
+    - **Stabilisation & Démarrage Permanent Agent IA Windows (.10:5005)** :
+      * Correction du `SyntaxError: unicodeescape` dans `executor.py` (antislashs de chemins non échappés).
+      * Triple ancrage de persistance configuré : clé de registre `HKCU:\...\Run`, raccourci silencieux `shell:startup` et tâche planifiée interactive `LBG-AgentIA-logon` avec relance quotidienne (08h00 et 20h00).
+      * Port `5005` vérifié opérationnel en session 1 interactive.
+
 - 77. **Intervention Hardware & Activation GPU sur l'Atelier 143 (GTX 1050 Ti Passthrough)** :
     - **PCI Passthrough Proxmox R720 -> VM 143 Validé** :
       * Périphérique `0000:42:00` lié en root via `qm set 143 -hostpci0 0000:42:00,pcie=1`.
@@ -1461,3 +1473,26 @@ En fin de session : mets à jour docs/SESSION_EN_COURS.md.
       * Outil CLI souverain permettant à Gladys ou aux agents de transformer automatiquement n'importe quelle doc/consigne en Skill LBG normalisée (`SKILL.md` + frontmatter YAML strict + `run.sh`).
       * Intégration directe avec notre modèle local Ollama `.110` (`qwen3-coder-abliterated:30b`).
       * Première skill auto-générée avec succès : `packages/cortex/skills/gladys-blender-mcp/`.
+- 77. **Migration Hardware & Révolution Vitesse Vidéo IA SVD-XT (RTX 3060 vs GTX 1050 Ti)** :
+    - Installation de la **RTX 3060 (12 Go VRAM)** sur le poste Windows `.10` et migration de la **GTX 1050 Ti (4 Go VRAM)** sur le Dell PowerEdge R720 (`192.168.0.201`).
+    - Benchmark vidéo SVD-XT (assemblage gynoïde Lia) : temps de rendu écrasé de **18h 41m** sur GTX 1050 Ti (lowvram, swap RAM CPU) à **4m 42s** sur RTX 3060 (normal vram, 9.7s/step) -> **gain x240**.
+    - Livraison des vidéos calibrées : `Lia_Assembly_RTX3060_Fast.mp4` et `Lia_Assembly_Sharp_MB85.mp4` (motion bucket 85, chrome ultra-net sans bavure de matière).
+- 78. **PCI Passthrough Proxmox & Activation CUDA 1050 Ti sur VM 143 (`lbg-omarchy`)** :
+    - Assignation du GPU Pascal `01:00.0 GP107 [GeForce GTX 1050 Ti]` via `qm set 143 -hostpci0 0000:42:00,pcie=1`.
+    - Résolution du blacklistage `nouveau` et installation du pilote `omarchy/nvidia-580xx-dkms` + `cuda 13.0`.
+    - `nvidia-smi` actif et opérationnel sur l'atelier `.143` (4 Go VRAM active, `nvidia-persistenced` activé).
+- 79. **Pérennisation du Studio Musical & Vocal IA (Port 8099)** :
+    - Création du service systemd persistant `~/.config/systemd/user/lbg-studio-music.service` sur la VM `.143`.
+    - Écoute active sur `0.0.0.0:8099` via `.venv_audio/bin/python tools/studio_music_api.py`.
+    - Résolution complète de l'alerte d'injoignabilité dans `choreographer.html`.
+- 80. **Fusion Atelier Chorégraphie 3D & Shaders Sorayama Haute Couture (`choreographer.html`)** :
+    - Exposition de `renderer` et `window.THREE` dans `vrm_pet.bundle.js` sur `.140` et localement.
+    - Intégration dans `packages/cortex/pilot_web/choreographer.html` du panneau **Carrosserie & Shaders Sorayama** :
+      * *Chrome Miroir Sorayama* (`MeshPhysicalMaterial`, metalness 1.0, roughness 0.025, clearcoat 1.0).
+      * *Titane Satiné* (`#d0d8e2`, metalness 0.85, roughness 0.18).
+      * *Cyberskin Holographique* (`#00f5d4` / irisé).
+      * *Modèle d'Origine (Anime MToon)* avec sauvegarde/restauration dynamique des textures d'origine.
+      * Toggles *Yeux Cyan Émissifs (#00f5d4)* et *Visage Porcelaine Studio*.
+    - Ambiance scénique dynamique : Couloir Sci-Fi 2001 Blanc Miroir (arches néon, sol laqué spéculaire, PMREM CubeMap de studio).
+    - Bouton `📸 Capturer Frame IA` dans la barre de transport : export PNG haute définition instantané pour pipelines ComfyUI (ControlNet / Vid2Vid).
+    - Déploiement vérifié sur `http://192.168.0.140/choreographer.html`. Validé 154/154 tests pytest backend.

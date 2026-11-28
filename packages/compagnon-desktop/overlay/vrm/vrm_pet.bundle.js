@@ -56285,6 +56285,12 @@ void main() {
       startShow,
       stopShow,
       isShowing,
+      get renderer() {
+        return renderer;
+      },
+      get THREE() {
+        return THREE;
+      },
       get camera() {
         return camera;
       },
@@ -56370,6 +56376,7 @@ void main() {
   }
   if (typeof window !== "undefined") {
     window.__createVrmPet = createVrmPet;
+    window.THREE = THREE;
   }
   return __toCommonJS(vrm_pet_exports);
 })();
