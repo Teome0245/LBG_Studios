@@ -1481,10 +1481,11 @@ En fin de session : mets à jour docs/SESSION_EN_COURS.md.
     - Assignation du GPU Pascal `01:00.0 GP107 [GeForce GTX 1050 Ti]` via `qm set 143 -hostpci0 0000:42:00,pcie=1`.
     - Résolution du blacklistage `nouveau` et installation du pilote `omarchy/nvidia-580xx-dkms` + `cuda 13.0`.
     - `nvidia-smi` actif et opérationnel sur l'atelier `.143` (4 Go VRAM active, `nvidia-persistenced` activé).
-- 79. **Pérennisation du Studio Musical & Vocal IA (Port 8099)** :
+- 79. **Pérennisation du Studio Musical & Vocal IA (Port 8099) & Pare-feu UFW** :
     - Création du service systemd persistant `~/.config/systemd/user/lbg-studio-music.service` sur la VM `.143`.
     - Écoute active sur `0.0.0.0:8099` via `.venv_audio/bin/python tools/studio_music_api.py`.
-    - Résolution complète de l'alerte d'injoignabilité dans `choreographer.html`.
+    - **Déblocage Pare-feu UFW** : ajout de la règle `sudo ufw allow from 192.168.0.0/16 to any port 8099 proto tcp comment "lbg-studio-music-ia"`.
+    - Test de connectivité validé en direct depuis les autres nœuds LAN (`.140`, poste Windows `.10`) : HTTP 200 immédiat sur `/styles` et `/status`. L'alerte d'injoignabilité est levée.
 - 80. **Fusion Atelier Chorégraphie 3D & Shaders Sorayama Haute Couture (`choreographer.html`)** :
     - Exposition de `renderer` et `window.THREE` dans `vrm_pet.bundle.js` sur `.140` et localement.
     - Intégration dans `packages/cortex/pilot_web/choreographer.html` du panneau **Carrosserie & Shaders Sorayama** :
