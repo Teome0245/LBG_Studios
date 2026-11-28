@@ -9,15 +9,17 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28)
-- 77. **Intervention Hardware & Extinction Propre du Labo (Migration GPU & Accueil RTX 3060)** :
-    - **Procédure d'Arrêt Propre Ordonnée sur Dell PowerEdge R720 (`192.168.0.201`)** :
-      * Extinction séquentielle des conteneurs LXC (155 mailcow, 153 adguard, 150 dc, 141 executor, 110 ollama, 100 web).
-      * Extinction contrôlée des VMs applicatives (246 Prime Hub, 140 Cortex/Pilot).
-      * Extinction finale de l'Atelier 143 (`lbg-omarchy`) et du firewall 160 (`lbg-opnsense`).
-      * Commande `poweroff` exécutée sur l'hôte physique `lbgr720`.
-    - **Objectif Hardware Teome** :
-      * Installation de la nouvelle **NVIDIA GeForce RTX 3060 (12 Go VRAM)** sur le poste de travail `.10` (déblocage des pipelines vidéo rapides Wan2.1 / CogVideoX / ComfyUI sans swap CPU).
-      * Migration de la **GTX 1050 Ti (4 Go)** vers le serveur Dell PowerEdge R720 (accélération GPU transcodage / micro-modèles sur Proxmox).
+- 77. **Intervention Hardware & Activation GPU sur l'Atelier 143 (GTX 1050 Ti Passthrough)** :
+    - **PCI Passthrough Proxmox R720 -> VM 143 Validé** :
+      * Périphérique `0000:42:00` lié en root via `qm set 143 -hostpci0 0000:42:00,pcie=1`.
+      * Carte reconnue sur le bus invité : `01:00.0 GP107 [GeForce GTX 1050 Ti] (rev a1)`.
+    - **Installation & Activation Driver NVIDIA Omarchy** :
+      * Paquets installés : `omarchy/nvidia-580xx-dkms`, `nvidia-580xx-utils`, `opencl-nvidia-580xx`.
+      * Module noyau `nvidia` et `nvidia_uvm` compilés par DKMS pour `7.2.5-3-omarchy`.
+      * Pilote open-source `nouveau` blacklisté (`/etc/modprobe.d/nouveau.conf`).
+      * Démon de persistance activé (`nvidia-persistenced.service`).
+      * **`nvidia-smi` opérationnel** : Driver 580.178.04, CUDA 13.0, 4096 MiB VRAM disponible à 15°C.
+    - **Poste Windows .10** : Accueil de la **RTX 3060 (12 Go)** pour les rendus vidéo IA haute vitesse.
 
 - 76. **Pipeline Vidéo Photoréaliste I2V 100% Local 0€ (Lia Suit-Up / SVD-XT sur Poste Teome .10)** :
     - **Calcul 20/20 Steps KSampler Complet sur GTX 1050 Ti (4 Go VRAM)** :
