@@ -122,3 +122,12 @@ packages/compagnon-desktop/overlay/audio/*_instru*.wav
 *.env
 ovh.env
 /etc/lbg/
+
+# Craft Anything session & runtime temporaries
+packages/swg-client/craft.json
+packages/swg-client/feed.json
+packages/swg-client/transcript.json
+packages/swg-client/usage.json
+packages/swg-client/inbox/
+packages/swg-client/capture/
+packages/swg-client/investigation.cany/

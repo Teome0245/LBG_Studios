@@ -613,35 +613,50 @@
     "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA",
     "category": "Homelab & Hardware",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-27T17:55:35.962716",
+    "youtube_url": null,
+    "tiktok_status": "needs_auth"
   },
   {
     "id": 75,
     "topic": "Comment nos 10 joueurs IA vivent et commercent dans notre MMO 3D sans tricher",
     "category": "Pilier O3 Joueurs IA",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-27T20:55:16.703788",
+    "youtube_url": null,
+    "tiktok_status": "needs_auth"
   },
   {
     "id": 76,
     "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native",
     "category": "Pilier O1 Compagnon & Bureau",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-28T11:48:05.121763",
+    "youtube_url": null,
+    "tiktok_status": "needs_auth"
   },
   {
     "id": 77,
     "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout",
     "category": "Pilier O2 MMO Prime",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-28T14:38:36.584710",
+    "youtube_url": null,
+    "tiktok_status": "needs_auth"
   },
   {
     "id": 78,
     "topic": "Faire tourner un modèle MoE 30B sur processeur Xeon sans aucune carte graphique",
     "category": "IA Locale & Benchmarks",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-28T17:54:31.802105",
+    "youtube_url": null,
+    "tiktok_status": "needs_auth"
   },
   {
     "id": 79,
