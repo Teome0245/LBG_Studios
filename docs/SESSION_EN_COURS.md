@@ -9,6 +9,15 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28)
+- 78. **Benchmark Révolutionnaire RTX 3060 (12 Go) vs GTX 1050 Ti sur ComfyUI Vidéo SVD** :
+    - **Gain de Vitesse Spectaculaire (240x plus rapide)** :
+      * Sur GTX 1050 Ti (4 Go lowvram) : 20 steps en **18 heures 41 minutes** (3509 s/step en swap RAM).
+      * Sur RTX 3060 (12 Go normal vram) : 25 steps en **4 minutes 42 secondes** (9.7 s/step en VRAM pure).
+      * Décodage VAE haute fidélité exécuté directement sur le GPU en 20s (zéro erreur PyTorch, zéro swap CPU).
+    - **Livraison & Déploiement** :
+      * Vidéo animée disponible sur le LAN : `http://192.168.0.140/Lia_Assembly_RTX3060_Fast.mp4`.
+      * Qualité augmentée (25 steps, compression WEBP qualité 95, 4.2 Mo).
+
 - 77. **Intervention Hardware & Activation GPU sur l'Atelier 143 (GTX 1050 Ti Passthrough)** :
     - **PCI Passthrough Proxmox R720 -> VM 143 Validé** :
       * Périphérique `0000:42:00` lié en root via `qm set 143 -hostpci0 0000:42:00,pcie=1`.
