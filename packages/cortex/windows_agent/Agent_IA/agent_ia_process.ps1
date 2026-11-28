@@ -11,10 +11,10 @@ $script:EnvFile = Join-Path $AgentDir "desktop.env"
 $script:AgentPort = 5005
 
 function Get-AgentPython {
-    $venvPy = Join-Path $AgentDir ".venv\Scripts\pythonw.exe"
+    $venvPy = Join-Path $AgentDir ".venv\Scripts\python.exe"
     if (Test-Path $venvPy) { return $venvPy }
-    $venvPy2 = Join-Path $AgentDir ".venv\Scripts\python.exe"
-    if (Test-Path $venvPy2) { return $venvPy2 }
+    $venvPyW = Join-Path $AgentDir ".venv\Scripts\pythonw.exe"
+    if (Test-Path $venvPyW) { return $venvPyW }
     # Installs silencieux typiques (eviter le stub Microsoft Store "python")
     foreach ($candidate in @(
             "C:\Python\Python314\python.exe",

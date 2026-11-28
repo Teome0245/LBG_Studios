@@ -593,70 +593,70 @@
     "topic": "Découper le cerveau d'un agent IA en silos de connaissances JSON légers",
     "category": "Architecture RAG & LLM",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-27T11:54:34.977438",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 73,
     "topic": "Synchroniser vue 2D tactique et monde Full 3D en temps réel sous Godot 4",
     "category": "Architecture MMO 3D",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-27T14:35:45.561834",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 74,
     "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA",
     "category": "Homelab & Hardware",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-27T17:55:35.962716",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 75,
     "topic": "Comment nos 10 joueurs IA vivent et commercent dans notre MMO 3D sans tricher",
     "category": "Pilier O3 Joueurs IA",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-27T20:55:16.703788",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 76,
     "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native",
     "category": "Pilier O1 Compagnon & Bureau",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-28T11:48:05.121763",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 77,
     "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout",
     "category": "Pilier O2 MMO Prime",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-28T14:38:36.584710",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 78,
     "topic": "Faire tourner un modèle MoE 30B sur processeur Xeon sans aucune carte graphique",
     "category": "IA Locale & Benchmarks",
     "format": "stage3d",
-    "status": "published",
-    "published_at": "2026-11-28T17:54:31.802105",
+    "status": "pending",
+    "published_at": null,
     "youtube_url": null,
-    "tiktok_status": "needs_auth"
+    "tiktok_status": null
   },
   {
     "id": 79,

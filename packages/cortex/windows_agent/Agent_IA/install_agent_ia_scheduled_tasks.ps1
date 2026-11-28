@@ -27,6 +27,16 @@ Get-ChildItem -Path $agentDir -Include *.cmd,*.ps1 -Recurse -ErrorAction Silentl
     ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue }
 
 $psHidden = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$startPs1`""
+$comfyPs1 = Join-Path $agentDir "start_comfyui.ps1"
+$psComfyHidden = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$comfyPs1`""
+
+# 1. Cle de Registre Run Utilisateur (infaillible a chaque ouverture de session)
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+Set-ItemProperty -Path $runKey -Name "LBG_Agent_IA" -Value "powershell.exe $psHidden"
+Set-ItemProperty -Path $runKey -Name "LBG_ComfyUI" -Value "powershell.exe $psComfyHidden"
+Write-Host "OK cle de registre Run: $runKey -> LBG_Agent_IA + LBG_ComfyUI"
+
+# 2. Raccourci dans le dossier de Demarrage (shell:startup)
 $startup = [Environment]::GetFolderPath("Startup")
 $lnkPath = Join-Path $startup "LBG Agent_IA.lnk"
 $wsh = New-Object -ComObject WScript.Shell
@@ -64,7 +74,7 @@ function Register-LbgUserTask {
         -StartWhenAvailable `
         -ExecutionTimeLimit ([TimeSpan]::Zero) `
         -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $Trigger -Principal $principal -Settings $settings | Out-Null
+    Register-ScheduledTask -TaskName $Name -Action $action -Trigger $Trigger -Principal $principal -Settings $settings -Force | Out-Null
     Write-Host "OK task $Name user=$domainUser Interactive Limited"
 }
 
@@ -73,6 +83,7 @@ $morningTrigger = New-ScheduledTaskTrigger -Daily -At 08:00
 $eveningTrigger = New-ScheduledTaskTrigger -Daily -At 20:00
 
 Register-LbgUserTask -Name "LBG-AgentIA-logon" -ScriptPath $startPs1 -Trigger $logonTrigger
+Register-LbgUserTask -Name "LBG-ComfyUI-logon" -ScriptPath $comfyPs1 -Trigger $logonTrigger
 Register-LbgUserTask -Name "LBG-AgentIA-restart-morning" -ScriptPath $restartPs1 -Trigger $morningTrigger
 Register-LbgUserTask -Name "LBG-AgentIA-restart-evening" -ScriptPath $restartPs1 -Trigger $eveningTrigger
 
