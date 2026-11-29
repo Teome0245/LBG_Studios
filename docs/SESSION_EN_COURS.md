@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-11-27  
+**Mis à jour** : 2026-11-29  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -9,6 +9,18 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 88. **Correction Troncature Vocale TTS & Synchronisation Lip-Sync 3D VRM (`tts.js`)** :
+    - **Identification du Problème** : La synthèse vocale TTS s'arrêtait nette au milieu des longs messages (notamment au point 3 du brief du matin) et l'animation faciale s'arrêtait à 12 secondes.
+    - **Causes** :
+      1. Plafond `TTS_MAX_CHARS` historique bridé à 480 caractères dans le frontend, provoquant la coupure du texte après le point 3.
+      2. Durée du lipsync bridée artificiellement par `Math.min(12000, ...)` (12s max) dans `speakText`.
+    - **Corrections & Améliorations Déployées** :
+      1. Augmentation de `TTS_MAX_CHARS` à **3000 caractères** pour lire l'intégralité des réponses et briefs du matin sans coupure.
+      2. Écoute de l'événement `loadedmetadata` sur l'élément audio pour ajuster précisément la durée du lipsync (`duration * 1000`) au fichier réel décodé.
+      3. Écoute de l'événement `ended` pour réinitialiser proprement la bouche de l'avatar 3D VRM à la fin exacte de la parole.
+      4. Rebuild Vite (`npm run build`) et déploiement immédiat dans `lbg-frontend` sur CT 100 (`192.168.0.100:5174`).
+      5. Consigne interlocuteur intégrée : Stève (Teome = pseudo créateur).
+
 - 87. **Pipeline de Fine-Tuning Souverain PNJ Scrapaltaï (Unsloth + Colab/RTX 3060 ➔ Ollama .111)** :
     - **Dataset Spécialisé Multivers & Diégétique (`tools/unsloth_finetuning/dataset/`)** :
       * Compilation de 602 dialogues immersifs uniques issus des 71 PNJ réels du catalogue (`catalog_npcs.json`), des PNJ emblématiques (Jax Moro, Capitaine Vael, Soren, Miran, Talen, Scribe), des répliques de cantina, quêtes, rumeurs, transmission d'héritage et réminiscences de Ghost Core.
