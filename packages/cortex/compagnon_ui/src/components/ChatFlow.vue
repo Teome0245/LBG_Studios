@@ -345,7 +345,7 @@ function triggerCtrlK() {
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-extrabold font-outfit text-white tracking-tight mb-2">
-          Bonjour Teome
+          Bonjour Stève
         </h1>
         <p class="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed mb-8">
           Je suis Lia. Comment puis-je t'aider aujourd'hui sur le Studio ou le MMO ?
