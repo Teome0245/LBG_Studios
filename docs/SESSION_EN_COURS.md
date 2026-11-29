@@ -9,6 +9,19 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 89. **Fine-Tuning QLoRA PNJ sur RTX 3060 (.10), Fusion Safetensors & Déploiement Ollama (`prime-npc:custom`)** :
+    - **Entraînement Automatisé via Gladys sur RTX 3060 12 Go** :
+      * Exécution distante via l'agent Gladys Windows (`http://192.168.0.10:5005/execute`).
+      * Modèle de base : `Qwen/Qwen2.5-1.5B-Instruct` (338 tenseurs) en 4-bit NF4 (`bitsandbytes`) avec précision native `bf16` sur architecture NVIDIA Ampere.
+      * Adaptateurs LoRA (rank=16, alpha=16 sur `q, k, v, o, gate, up, down_proj`, 18,46M paramètres entraînables soit 1,18%).
+      * Entraînement de 3 époques complètes sur le dataset des 602 dialogues immersifs de Scrapaltai (71 PNJ, cycle de vie, mortalité, cantina, rumeurs) réalisé en **11,76 minutes** (charge GPU stable à 98%, VRAM 6,0 Go / 12 Go, 62°C).
+    - **Fusion LoRA & Conversion GGUF** :
+      * Fusion des poids LoRA et du modèle de base (`merge_and_unload`) sous format Safetensors complet dans `C:\Agent_IA\prime_npc_merged`.
+      * Quantification GGUF Q8_0 (1,64 Go) via `convert_hf_to_gguf.py` de llama.cpp avec préservation intégrale de la fidélité des répliques.
+    - **Déploiement & Validation Diégétique sur Ollama (`192.168.0.110:11434`)** :
+      * Modèle importé avec succès sous le tag **`prime-npc:custom`**.
+      * Test d'inférence direct validé avec succès : répliques brèves, dures et poétiques ancrées dans le désert de Scrapaltai (ex. Jax Moro : *« Une gorgée d'eau fraîche, c'est bon pour la santé. Bois toujours autant que tu as de l'humidité dans la gorge. »* / Capitaine Vael : *« Il n'y a jamais de périmètre pour les Maraudeurs. Ils viennent chercher ce qu'ils veulent, ils s'en fichent des gardes. »*).
+
 - 88. **Correction Troncature Vocale TTS & Synchronisation Lip-Sync 3D VRM (`tts.js`)** :
     - **Identification du Problème** : La synthèse vocale TTS s'arrêtait nette au milieu des longs messages (notamment au point 3 du brief du matin) et l'animation faciale s'arrêtait à 12 secondes.
     - **Causes** :
