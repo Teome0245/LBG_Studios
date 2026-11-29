@@ -663,7 +663,7 @@ function onPilotageAsk(prompt) {
           v-model="input"
           rows="1"
           class="flex-1 bg-transparent border-none focus:ring-0 text-slate-100 placeholder-slate-500 text-sm py-2 px-3 resize-none overflow-hidden max-h-48 scrollbar-custom"
-          placeholder="Échanger… colle ou joins une image"
+          placeholder="Demande, planifie, code ou agis… (Entrée pour envoyer)"
           @keydown.enter.exact.prevent="send"
           @paste="onPaste"
           @input="$event.target.style.height = 'auto'; $event.target.style.height = $event.target.scrollHeight + 'px'"
@@ -671,26 +671,12 @@ function onPilotageAsk(prompt) {
 
         <button
           type="button"
-          title="Proposer une action sous validation (dry-run puis réel)"
-          @click="propose"
-          :disabled="!input.trim() || loading || proposing"
-          class="h-9 px-3 flex-shrink-0 flex items-center justify-center rounded-xl border border-cyan-500/40 text-cyan-300 text-[11px] font-bold uppercase tracking-wider hover:bg-cyan-500/15 disabled:opacity-30 disabled:grayscale transition-all active:scale-95 cursor-pointer"
-        >
-          <span v-if="!proposing">Agir</span>
-          <svg v-else class="animate-spin h-3.5 w-3.5 text-cyan-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-        </button>
-
-        <button
-          type="button"
           @click="send"
           :disabled="!canSend()"
-          class="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:grayscale transition-all shadow-md active:scale-90 cursor-pointer"
-          title="Envoyer (Entrée)"
+          class="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-30 disabled:grayscale transition-all shadow-md shadow-sky-950/40 active:scale-90 cursor-pointer"
+          title="Envoyer / Exécuter (Entrée)"
         >
-          <svg v-if="!loading" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-white" viewBox="0 0 20 20" fill="currentColor">
+          <svg v-if="!loading && !proposing" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
             <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
           </svg>
           <svg v-else class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

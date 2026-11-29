@@ -9,6 +9,20 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 91. **Unification du Contrôle Compagnon (1 Seul Bouton) & Détection d'Intention d'Action (`ChatInput.vue`, `realizeSuggestions.js`, `router_prompts.py`)** :
+    - **Alignement Ergonomique Style Antigravity / Cursor** :
+      * Suppression du double bouton historique concurrent (`Agir` vs `Envoyer`).
+      * Unification sur un **seul et unique bouton d'envoi** moderne bleu/ciel (`bg-sky-600`) avec icône flèche d'envoi / exécution directe.
+      * Placeholder unifié : *« Demande, planifie, code ou agis… (Entrée pour envoyer) »*.
+    - **Détection des Ordres d'Action & Enchaînement Direct** :
+      * Enrichissement de `realizeSuggestions.js` : prise en charge des confirmations naturelles (*« ok, on fait ça »*, *« planifie et réalise »*, *« lance l'action »*, *« fais-le »*).
+      * Élargissement du périmètre technique (`cline`, `mandat`, `code`, `godot`, `mmo`, `hook`, `script`, `mission`).
+      * Extraction automatique des propositions d'actions formulées par Lia dans les tours précédents pour générer directement l'`ActionCard` ou le mandat d'exécution au lieu de boucler sur du texte passif.
+    - **Cadrage Anti-Hallucination & Mandat Cline Formel (`router_prompts.py`)** :
+      * Interdiction formelle des déclarations passives vides (*« Je lance l'action pour que Cline développe... »*).
+      * Obligation pour Lia d'émettre un **Mandat de Réalisation structuré** (Objectif, Exécutant Cline `.110`, Fichiers cibles, Validation CI) dès qu'une action est validée.
+      * Rebuild Vite et déploiement en direct dans `lbg-frontend` et `orchestrateur-backend` sur CT 100 (`192.168.0.100:5174`).
+
 - 90. **Activation In-Game `prime-npc:custom` & Pipeline d'Apprentissage Continu (`continuous_learning_pipeline.py`)** :
     - **Activation Live sur le Hub MMO Godot (`.246:8787`)** :
       * Routage des PNJ Tier 1 (Jax Moro, Capitaine Vael, Soren, Nadir, Maîtres artisans) dans `hub_dialogue.gd` vers le modèle fine-tuné `prime-npc:custom` hébergé sur `192.168.0.10:11434` (RTX 3060, vitesse fulgurante de **266 ms / 128 tok/s**, avec fallback cluster `.110`).

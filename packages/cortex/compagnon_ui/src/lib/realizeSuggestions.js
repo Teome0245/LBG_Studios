@@ -4,10 +4,10 @@
  */
 
 const REALIZE_RE =
-  /\b(r[eé]alis[ee]?r?|fais|faites|ex[eé]cut[ee]?r?|lance|applique|encha[iî]ne|go)\b[\s\S]{0,48}\b(points?|sugg[eé]r\w*|suite|propos[eé]\w*|actions?)\b|\b(fais[- ]?le|vas[- ]?y|on\s+y\s+va|prends[- ]?les)\b/i
+  /\b(r[eé]alis[ee]?r?|fais|faites|ex[eé]cut[ee]?r?|lance|applique|encha[iî]ne|go)\b[\s\S]{0,48}\b(points?|sugg[eé]r\w*|suite|propos[eé]\w*|actions?|mandat)\b|\b(fais[- ]?le|fais[- ]?ça|vas[- ]?y|on\s+y\s+va|on\s+fait\s+ça|ok,?\s*on\s+fait\s+ça|planifie\s+et\s+r[eé]alise|prends[- ]?les|lance\s+l['\u2019]action)\b/i
 
 const DESKTOP_RE =
-  /\b(ouvre|lance|d[eé]marre|ferme|notepad|firefox|chrome|cursor|explorateur|terminal|pilot\s*jobs?)\b/i
+  /\b(ouvre|lance|d[eé]marre|ferme|notepad|firefox|chrome|cursor|cline|mandat|code|godot|mmo|hook|hooks|d[eé]veloppe|impl[eé]mente|git|script|mission|campus|t[aâ]che|explorateur|terminal|pilot\s*jobs?)\b/i
 
 /**
  * @param {string} text
@@ -30,6 +30,18 @@ export function extractSuggestions(content) {
   const quoted = raw.matchAll(/[-•*]\s*[«"“']([^»"”']{8,160})[»"”']/g)
   for (const m of quoted) {
     push(out, seen, m[1])
+  }
+
+  // Phrases de proposition d'action directe formulées par Lia (ex: "On lance l'action pour...", "confier le mandat à Cline pour...")
+  const proposalPatterns = [
+    /(?:on lance l['\u2019]action pour|lance l['\u2019]action pour)\s+([^.!?\n]{10,160})/gi,
+    /(?:je propose de confier le mandat [àa] cline pour|confier le mandat [àa] cline pour)\s+([^.!?\n]{10,160})/gi,
+    /(?:je propose d[e']|on pourrait lancer|on propose de)\s+([^.!?\n]{12,160})/gi,
+  ]
+  for (const pat of proposalPatterns) {
+    for (const m of raw.matchAll(pat)) {
+      push(out, seen, m[1])
+    }
   }
 
   // Lignes « Suite : » / suggestions en fin de message
