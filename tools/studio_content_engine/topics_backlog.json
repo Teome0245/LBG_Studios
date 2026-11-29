@@ -613,10 +613,10 @@
     "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA",
     "category": "Homelab & Hardware",
     "format": "stage3d",
-    "status": "pending",
-    "published_at": null,
-    "youtube_url": null,
-    "tiktok_status": null
+    "status": "published",
+    "published_at": "2026-11-29T15:55:27.464573",
+    "youtube_url": "https://www.youtube.com/shorts/rY5W4utNXWY",
+    "tiktok_status": "error"
   },
   {
     "id": 75,

@@ -33,9 +33,11 @@
     "topic": "« Ne développe JAMAIS un MMO seul »... Pourquoi 95 % des indés abandonnent et notre méthode pour réussir",
     "minutes": 8.0,
     "category": "Game Design & Devlog MMO Prime",
-    "status": "pending",
+    "status": "published",
     "reference_url": "https://www.youtube.com/watch?v=mgdEWu264WA",
-    "notes": "Inspiré de la vidéo de Taku (@Taku_GD). Les 4 piliers LBG : Core loop SWG/T4C, serveur Godot 4.6 headless à 800 Mo de RAM, 10 Joueurs IA (O3) pour que le monde ne soit jamais vide, et Gladys (O1) en co-dév."
+    "notes": "Inspiré de la vidéo de Taku (@Taku_GD). Les 4 piliers LBG : Core loop SWG/T4C, serveur Godot 4.6 headless à 800 Mo de RAM, 10 Joueurs IA (O3) pour que le monde ne soit jamais vide, et Gladys (O1) en co-dév.",
+    "updated_at": "2026-11-29T17:23:56.159202",
+    "youtube_url": "https://www.youtube.com/watch?v=PhoD6Di-JMA"
   },
   {
     "id": 3,

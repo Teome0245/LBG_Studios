@@ -28,6 +28,7 @@
     - **Outillage d'Entraînement 0€ (`tools/unsloth_finetuning/`)** :
       * `finetune_prime_npc_colab.ipynb` : Notebook interactif pour Google Colab (GPU T4 gratuit, 10 à 15 minutes d'entraînement).
       * `finetune_prime_npc.py` : Script CLI autonome pour entraînement sur GPU local (RTX 3060 12 Go sur `.10`).
+      * `upload_and_train.py` : Dispatcher autonome pour transférer le dataset et exécuter le fine-tuning QLoRA directement sur la station RTX 3060 Windows (.10).
       * Modèle cible : `unsloth/Qwen2.5-1.5B-Instruct` ou `Llama-3.2-1B-Instruct` (ultra-rapide, bilingue, <1.1 Go de RAM).
     - **Export GGUF Quantifié & Ingestion Ollama** :
       * Export direct Q4_K_M via Unsloth `model.save_pretrained_gguf`.
