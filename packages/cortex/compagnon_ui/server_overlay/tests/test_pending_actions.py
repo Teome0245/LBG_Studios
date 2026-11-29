@@ -226,6 +226,15 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(act2)
         self.assertEqual(act2.context.get("action_key"), "cline_godot_hooks")
 
+        lia_crafting = (
+            "On est en pause sur le set de La Perle, ça donne une bonne respiration. "
+            "Pour les priorités, je pense qu'on devrait solidifier l'intégration des mécaniques de *crafting* dans le loop de jeu principal. "
+            "On pourrait pousser l'implémentation des recettes dans Godot MMO avant de trop se focaliser sur les ajustements cosmétiques des avatars VRM."
+        )
+        act3 = pa.extract_pending_action_from_assistant_message(lia_crafting, "conv_craft")
+        self.assertIsNotNone(act3)
+        self.assertEqual(act3.context.get("action_key"), "godot_crafting_recipes")
+
     def test_direct_action_intent(self) -> None:
         direct_cheer = "Peux-tu envoyer un cheer sur le show de La Perle ?"
         act_cheer = pa.detect_direct_action_intent(direct_cheer, "conv_direct")

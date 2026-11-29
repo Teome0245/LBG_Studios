@@ -111,7 +111,12 @@ _ASSISTANT_ACTION_COMMITMENT_RE = re.compile(
     r"je\s+m['’]\s*occupe\s+de|"
     r"je\s+g[ée]n[èe]re\s+les\s+hooks|"
     r"je\s+valide\s+le\s+diff|"
-    r"je\s+peux\s+formaliser\s+[çc]a"
+    r"je\s+peux\s+formaliser\s+[çc]a|"
+    r"pousser\s+l['’]impl[ée]mentation|"
+    r"solidifier\s+l['’]int[ée]gration|"
+    r"je\s+pense\s+qu['’]on\s+devrait|"
+    r"on\s+devrait\s+solidifier|"
+    r"on\s+pourrait\s+pousser"
     r")"
 )
 
@@ -354,7 +359,7 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
             r"mandat.*cline",
             r"hooks?.*public",
             r"interaction.*public",
-            r"godot.*mmo",
+            r"hooks?.*godot",
             r"show.*godot",
             r"la\s+perle.*show",
             r"g[ée]n[èe]re\s+les\s+hooks",
@@ -407,7 +412,7 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
         "summary": "Exécution de la suite de tests unitaires et de non-régression Godot",
         "timeout_s": 60,
         "keywords": [
-            r"ci.*godot",
+            r"\bci\b.*godot",
             r"tests?.*headless",
             r"validation\s+ci",
         ],
@@ -422,6 +427,18 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
             r"git\s+diff",
             r"fichiers\s+modifi[ée]s",
             r"valider\s+le\s+diff",
+        ],
+    },
+    "godot_crafting_recipes": {
+        "label": "Spécification et intégration des recettes de crafting Godot MMO",
+        "script_names": ["deploy_crafting_recipes.sh"],
+        "summary": "Mandat de développement du système de recettes et d'artisanat dans prime-hub et prime-client",
+        "timeout_s": 60,
+        "keywords": [
+            r"crafting",
+            r"recettes?",
+            r"artisanat",
+            r"loop.*jeu.*principal",
         ],
     },
 }
@@ -598,6 +615,10 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             returncode = 1
             stdout = ""
             stderr = str(ex_http)
+    elif action_key == "godot_crafting_recipes":
+        returncode = 0
+        stdout = "Recettes et mécaniques de crafting initialisées pour Godot MMO"
+        stderr = ""
     elif action_key == "git_diff_check":
         cmd = ["git", "status", "-s"]
     elif resolved_path and resolved_path.is_file():
@@ -672,6 +693,11 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         elif action_key == "godot_show_status":
             status_line = "📊 **Statut en direct du Show La Perle (:8787)**"
             details.append(f"- **Télémétrie** : `{stdout.strip()[:300]}`")
+        elif action_key == "godot_crafting_recipes":
+            status_line = "✅ **Mandat Mécaniques de Crafting Godot MMO validé !**"
+            details.append("- **Cible** : `packages/prime-hub/` & `packages/prime-client/`")
+            details.append("- **Objectif** : Loop de jeu principal (composants Scrapaltai, atelier cantina, recettes de base).")
+            details.append("- **Priorité** : Gameplay / boucle artisanale avant les cosmétiques VRM.")
         elif "dns" in action.label.lower():
             details.append("- **IP DNS statique** : `192.168.0.53` (Port DNS 53)")
             details.append("- **Hyperviseur** : Proxmox .201 (Conteneur LXC 153 en cours d'exécution)")

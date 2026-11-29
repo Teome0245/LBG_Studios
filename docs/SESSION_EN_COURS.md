@@ -9,6 +9,18 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 95. **Résolution du Court-Circuit Conversationnel (« OK. Je t'écoute. ») & Prise en Charge du Crafting Godot MMO** :
+    - **Problème Identifié** :
+      * Lorsque Lia proposait une orientation stratégique (ex : *"solidifier l'intégration du crafting dans le loop principal de Godot MMO"*), une réponse simple de Stève comme *"ok"* ou *"d'accord"* était interceptée par `short_social_reply` dans `router_prompts.py`, qui coupait court avec un *"OK. Je t'écoute."* froid (badge `AI - SHORT_SOCIAL`), anéantissant la dynamique de travail.
+    - **Correction Architecturale (`router_prompts.py` & `pending_actions.py`)** :
+      * `short_social_reply` : Si `short_ctx` contient un message assistant substantiel (>20 caractères), un *"ok"* ou affirmation n'est plus traité comme une formule sociale isolée, mais comme un assentiment au propos précédent. Le court-circuit est neutralisé (`return None`) pour laisser la réflexion ou le LLM enchaîner sur le sujet.
+      * Correction du piège regex dans `ci_godot_headless` : remplacement de `r"ci.*godot"` par `r"\bci\b.*godot"` pour éviter les faux positifs sur des mots comme `"prin**cip**al ... **godot**"`.
+      * Ajout de l'action canonique `godot_crafting_recipes` dans `CANONICAL_ACTIONS` et enrichissement de `_ASSISTANT_ACTION_COMMITMENT_RE` (*« pousser l'implémentation »*, *« solidifier l'intégration »*, *« loop de jeu principal »*).
+    - **Validation & Déploiement Live sur CT `.100`** :
+      * 14 tests unitaires `test_pending_actions.py` et 16 tests `test_chat_intent.py` 100% PASS.
+      * Fichiers déployés sur `/opt/orchestrateur/backend/src/services/` sur `.100` et conteneur `orchestrateur-backend` redémarré.
+      * Test réel validé en direct : suite à la proposition sur le Crafting, un simple *"ok"* fait enchaîner Lia sur la stratégie concrète d'artisanat dans le loop de jeu au lieu de couper court.
+
 - 94. **Câblage du Tool Execution Engine Souverain Compagnon (Fin des Boucles Passives de Lia)** :
     - **Transformation Gladys en Agent d'Action (Antigravity Local)** :
       * Résolution définitive du blocage où Lia tournait en boucle sur des promesses d'action textuelles sans jamais rien exécuter.

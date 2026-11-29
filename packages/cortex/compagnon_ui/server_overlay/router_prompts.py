@@ -454,6 +454,16 @@ def short_social_reply(prompt: str, short_ctx: list | None = None) -> str | None
             except Exception:
                 pass
         return "Salut — ça va de mon côté. Je t'écoute, collègue studio."
+    # Si short_ctx contient un message assistant substantiel (> 20 car.),
+    # un simple "ok" / "d'accord" / "vas-y" est une approbation du propos précédent :
+    # ne JAMAIS court-circuiter avec un "OK. Je t'écoute." froid qui brise le fil de discussion !
+    if short_ctx:
+        for item in reversed(short_ctx):
+            if isinstance(item, dict) and str(item.get("role") or "").lower() in ("assistant", "ai", "compagnon"):
+                c = str(item.get("content") or "").strip()
+                if len(c) > 20:
+                    return None
+
     # Si short_ctx indique une causerie sticky ou travail en cours, ne pas court-circuiter avec un "OK. Je t'écoute." froid
     try:
         from src.services.chat_intent import wants_sticky_causerie
