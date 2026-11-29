@@ -39,6 +39,38 @@ var _last_line_idx: int = -1
 var _trained: Dictionary = {}  # player -> unix last train
 var _attended: Dictionary = {}  # player -> true (arrived / tipped this session)
 
+# --- Hooks d'Interactions Publiques en Direct (Twitch, YouTube, Show La Perle) ---
+var public_hype: float = 120.0
+var public_cheers: int = 0
+var public_events_log: Array = []
+
+const PUBLIC_EFFECTS := {
+	"drink_round": {
+		"id": "drink_round",
+		"name": "Tournée Générale",
+		"hype_gain": 40.0,
+		"broadcast": "Tournée générale offerte par le public à La Perle !"
+	},
+	"lia_dance": {
+		"id": "lia_dance",
+		"name": "Show Cyber Groove de Lia",
+		"hype_gain": 70.0,
+		"broadcast": "Lia entre en scène pour une démonstration Cyber Groove live !"
+	},
+	"holo_fireworks": {
+		"id": "holo_fireworks",
+		"name": "Feux d'Artifice Holographiques",
+		"hype_gain": 80.0,
+		"broadcast": "Le dôme de Lost Heaven s'embrase de feux d'artifice holographiques !"
+	},
+	"encore_bis": {
+		"id": "encore_bis",
+		"name": "Rappel / Bis d'Honneur",
+		"hype_gain": 50.0,
+		"broadcast": "Le public réclame un rappel ! L'artiste reprend la scène pour un bis !"
+	}
+}
+
 
 func clear() -> void:
 	phase = "idle"
@@ -81,6 +113,89 @@ func mark_attended(player: String) -> void:
 
 func is_live() -> bool:
 	return phase == "live" or phase == "encore"
+
+
+func cheer_from_public(sim, viewer_name: String, amount: int = 1) -> Dictionary:
+	## Hook public : acclamation en direct (stream / pilot / public)
+	var v_name := viewer_name.strip_edges()
+	if v_name.is_empty():
+		v_name = "Spectateur"
+	var amt := clampi(amount, 1, 100)
+	public_cheers += amt
+	public_hype = minf(1000.0, public_hype + float(amt) * 15.0)
+
+	var now := Time.get_unix_time_from_system()
+	# Si le show dort (idle), un grand élan d'acclamation lance le show en avance
+	if phase == "idle" and public_hype >= 200.0:
+		_advance_phase(sim, now)
+
+	var msg := "Merci à %s et au public pour le soutien en direct ! Le show s'enflamme !" % v_name
+	_stream(sim, "show_cheer", msg, ARTISTE_NAME)
+
+	var record := {
+		"kind": "cheer",
+		"viewer": v_name,
+		"amount": amt,
+		"ts": now
+	}
+	public_events_log.append(record)
+	if public_events_log.size() > 10:
+		public_events_log.pop_front()
+
+	return {
+		"ok": true,
+		"public_cheers": public_cheers,
+		"public_hype": round(public_hype),
+		"show": snapshot(),
+		"message": msg
+	}
+
+
+func trigger_public_event(sim, effect_id: String, viewer_name: String = "Public") -> Dictionary:
+	## Hook public : déclenche un événement spécial interactif à La Perle
+	if not PUBLIC_EFFECTS.has(effect_id):
+		return {"ok": false, "error": "unknown_public_effect", "available": PUBLIC_EFFECTS.keys()}
+
+	var eff: Dictionary = PUBLIC_EFFECTS[effect_id]
+	var gain: float = float(eff.get("hype_gain", 30.0))
+	public_hype = minf(1000.0, public_hype + gain)
+
+	var now := Time.get_unix_time_from_system()
+	if effect_id == "encore_bis" and phase != "encore":
+		phase = "encore"
+		phase_until = now + ENCORE_S
+		_ensure_artiste(sim, true)
+
+	var b_msg: String = str(eff.get("broadcast", "Événement public en cours"))
+	_stream(sim, "public_show_event", b_msg, viewer_name)
+
+	var record := {
+		"kind": effect_id,
+		"name": eff.get("name", effect_id),
+		"viewer": viewer_name,
+		"ts": now
+	}
+	public_events_log.append(record)
+	if public_events_log.size() > 10:
+		public_events_log.pop_front()
+
+	return {
+		"ok": true,
+		"effect": eff,
+		"public_hype": round(public_hype),
+		"broadcast": b_msg,
+		"show": snapshot()
+	}
+
+
+func get_public_interaction_status() -> Dictionary:
+	return {
+		"ok": true,
+		"public_hype": round(public_hype),
+		"public_cheers": public_cheers,
+		"show": snapshot(),
+		"recent_public_events": public_events_log
+	}
 
 
 func snapshot() -> Dictionary:

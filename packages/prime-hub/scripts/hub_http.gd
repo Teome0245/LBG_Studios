@@ -439,6 +439,26 @@ func _dispatch(method: String, path: String, query: String, req_body: String) ->
 		return _ok(_attach_tick_flags(qo4, path), 200 if bool(qo4.get("ok")) else 400)
 	if method == "GET" and path in ["/v1/show", "/v1/show/status"]:
 		return _ok(_show_snapshot())
+	if method == "GET" and path == "/v1/show/public/status":
+		var sh_svc = sim.show if (sim != null and "show" in sim) else null
+		if sh_svc == null: return _ok({"ok": false, "error": "show_unavailable"}, 501)
+		return _ok(sh_svc.get_public_interaction_status())
+	if method == "POST" and path == "/v1/show/public/cheer":
+		var sh_svc = sim.show if (sim != null and "show" in sim) else null
+		if sh_svc == null: return _ok({"ok": false, "error": "show_unavailable"}, 501)
+		var pb := _json_body(req_body)
+		var v_name := str(pb.get("viewer", pb.get("from", "Spectateur")))
+		var amt := int(pb.get("amount", 1))
+		var ch_res: Dictionary = sh_svc.cheer_from_public(sim, v_name, amt)
+		return _ok(_attach_tick_flags(ch_res, path), 200 if bool(ch_res.get("ok")) else 400)
+	if method == "POST" and path == "/v1/show/public/event":
+		var sh_svc = sim.show if (sim != null and "show" in sim) else null
+		if sh_svc == null: return _ok({"ok": false, "error": "show_unavailable"}, 501)
+		var eb := _json_body(req_body)
+		var eff_id := str(eb.get("effect_id", eb.get("effect", "")))
+		var v_name := str(eb.get("viewer", eb.get("from", "Public")))
+		var ev_res: Dictionary = sh_svc.trigger_public_event(sim, eff_id, v_name)
+		return _ok(_attach_tick_flags(ev_res, path), 200 if bool(ev_res.get("ok")) else 400)
 	if method == "POST" and path == "/v1/show/train":
 		var tb := _json_body(req_body)
 		var train_out := _show_train(str(tb.get("player", "Voyageur")))

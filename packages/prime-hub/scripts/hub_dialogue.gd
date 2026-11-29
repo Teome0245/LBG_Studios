@@ -474,10 +474,10 @@ func _llm_line(
 	var model := ""
 
 	if is_tier1:
-		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Piliers, Quêtes) : modèle fine-tuné prime-npc:custom sur RTX 3060 (.10, 260ms) ou cluster .110
+		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Piliers, Quêtes) : modèle fine-tuné prime-npc:custom sur cluster 24/7 (.110)
 		base = OS.get_environment("LBG_HUB_LLM_TIER1_BASE_URL").strip_edges()
 		if base.is_empty():
-			base = "http://192.168.0.10:11434"
+			base = "http://192.168.0.110:11434"
 		model = OS.get_environment("LBG_HUB_LLM_TIER1_MODEL").strip_edges()
 		if model.is_empty():
 			model = "prime-npc:custom"
@@ -518,7 +518,7 @@ func _llm_line(
 		"messages": messages,
 		"stream": false,
 		"think": false,
-		"options": {"num_predict": 80, "temperature": 0.7},
+		"options": {"num_predict": 45 if is_tier1 else 80, "temperature": 0.7},
 	})
 	var http := HTTPClient.new()
 	var host := base.replace("http://", "").replace("https://", "").split("/")[0]
@@ -533,8 +533,8 @@ func _llm_line(
 		port = 11434 if port == 80 else port
 	if http.connect_to_host(host, port) != OK:
 		return ""
-	# Budget d'inférence : 4500ms pour Tier 1 (1.5B prime-npc:custom), 900ms pour Tier 2 (25M prime-npc:25m)
-	var budget_ms := 4500 if is_tier1 else 900
+	# Budget d'inférence : 5500ms pour Tier 1 (1.5B prime-npc:custom sur .110), 900ms pour Tier 2 (25M prime-npc:25m sur .111)
+	var budget_ms := 5500 if is_tier1 else 900
 	var env_budget := OS.get_environment("LBG_HUB_LLM_TIMEOUT_MS").strip_edges()
 	if not env_budget.is_empty():
 		budget_ms = int(env_budget)

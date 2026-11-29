@@ -9,6 +9,22 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 92. **Implémentation & Déploiement des Hooks d'Interactions Publiques dans Godot MMO (`packages/prime-hub`)** :
+    - **Fin de l'Illusion / Action Concrète Réalisée** :
+      * Face aux promesses répétées en boucle du chat, prise en charge immédiate du code et de l'architecture réelle.
+    - **Hooks d'Interactions Publiques Développés (`hub_show.gd` & `hub_public_interactions.gd`)** :
+      * Système de Hype dynamique et jauges d'audience pour La Perle.
+      * Hook d'acclamation publique (`cheer_from_public`) : fait réagir l'artiste de scène en temps réel, lance le show en avance en cas d'effervescence et diffuse un broadcast mondial (`show_cheer`).
+      * Déclencheur d'événements interactifs (`trigger_public_event`) : tournée générale (`drink_round`), show Cyber Groove de Lia (`lia_dance`), feux d'artifice holographiques (`holo_fireworks`), bis / rappel forcé (`encore_bis`).
+    - **Endpoints HTTP Dédiés (`hub_http.gd`)** :
+      * `GET /v1/show/public/status` : état de la hype, de la scène et événements récents.
+      * `POST /v1/show/public/cheer` : envoi de votes et acclamations du public.
+      * `POST /v1/show/public/event` : déclenchement d'animations ou de tournées.
+    - **Validation & Déploiement Live sur `.246:8787`** :
+      * Selftest autonome `public_interactions_selftest.gd` 100% vert en 1s.
+      * Déployé par SSH sur `/opt/lbg-prime-hub/scripts/` de `.246` et service `lbg-prime-hub.service` redémarré.
+      * Test HTTP curl en direct validé avec succès (Hype 120 -> 270 -> 340, broadcast broadcasté en jeu).
+
 - 91. **Unification du Contrôle Compagnon (1 Seul Bouton) & Détection d'Intention d'Action (`ChatInput.vue`, `realizeSuggestions.js`, `router_prompts.py`)** :
     - **Alignement Ergonomique Style Antigravity / Cursor** :
       * Suppression du double bouton historique concurrent (`Agir` vs `Envoyer`).
