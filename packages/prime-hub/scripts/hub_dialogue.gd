@@ -474,13 +474,13 @@ func _llm_line(
 	var model := ""
 
 	if is_tier1:
-		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Quêtes) : LFM3 sur .111
+		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Piliers, Quêtes) : modèle fine-tuné prime-npc:custom sur RTX 3060 (.10, 260ms) ou cluster .110
 		base = OS.get_environment("LBG_HUB_LLM_TIER1_BASE_URL").strip_edges()
 		if base.is_empty():
-			base = "http://192.168.0.111:11434"
+			base = "http://192.168.0.10:11434"
 		model = OS.get_environment("LBG_HUB_LLM_TIER1_MODEL").strip_edges()
 		if model.is_empty():
-			model = "lfm3"
+			model = "prime-npc:custom"
 	else:
 		# Tier 2/3 (2/3 des PNJ — Ambiance, Ouvriers, Foule) : micro-modèle local frugal (prime-npc:25m)
 		base = OS.get_environment("LBG_HUB_LLM_BASE_URL").strip_edges()
@@ -533,8 +533,12 @@ func _llm_line(
 		port = 11434 if port == 80 else port
 	if http.connect_to_host(host, port) != OK:
 		return ""
-	# Budget court : même process que la sim WS — un LLM bloquant = saccades jeu.
-	var deadline := Time.get_ticks_msec() + 600
+	# Budget d'inférence : 4500ms pour Tier 1 (1.5B prime-npc:custom), 900ms pour Tier 2 (25M prime-npc:25m)
+	var budget_ms := 4500 if is_tier1 else 900
+	var env_budget := OS.get_environment("LBG_HUB_LLM_TIMEOUT_MS").strip_edges()
+	if not env_budget.is_empty():
+		budget_ms = int(env_budget)
+	var deadline := Time.get_ticks_msec() + budget_ms
 	while http.get_status() == HTTPClient.STATUS_CONNECTING or http.get_status() == HTTPClient.STATUS_RESOLVING:
 		http.poll()
 		if Time.get_ticks_msec() > deadline:

@@ -9,6 +9,17 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 90. **Activation In-Game `prime-npc:custom` & Pipeline d'Apprentissage Continu (`continuous_learning_pipeline.py`)** :
+    - **Activation Live sur le Hub MMO Godot (`.246:8787`)** :
+      * Routage des PNJ Tier 1 (Jax Moro, Capitaine Vael, Soren, Nadir, Maîtres artisans) dans `hub_dialogue.gd` vers le modèle fine-tuné `prime-npc:custom` hébergé sur `192.168.0.10:11434` (RTX 3060, vitesse fulgurante de **266 ms / 128 tok/s**, avec fallback cluster `.110`).
+      * Déployé en direct sur `/opt/lbg-prime-hub/scripts/hub_dialogue.gd` et redémarré avec succès.
+      * Validation en jeu d'une réplique en direct de Jax Moro intégrant ses réflexions réelles de cantina en moins de 2 secondes.
+    - **Pipeline d'Apprentissage Continu (Feedback Loop)** :
+      * Implémentation de `tools/unsloth_finetuning/continuous_learning_pipeline.py`.
+      * Récolte automatisée via SSH sur la base de données du Hub (`/opt/lbg-prime-hub/data/prime_hub.sqlite3`) des événements de vie récents (`npc_lifecycle` : décès, causes, héritiers) et des mémoires génératives (`npc_memories`).
+      * Synthèse diégétique en dialogues ChatML / ShareGPT avec déduplication stricte SHA256.
+      * Option `--retrain` autonome : déclenche automatiquement la forge SFT sur la RTX 3060 via Gladys, la fusion LoRA, la conversion GGUF et le rafraîchissement d'Ollama.
+
 - 89. **Fine-Tuning QLoRA PNJ sur RTX 3060 (.10), Fusion Safetensors & Déploiement Ollama (`prime-npc:custom`)** :
     - **Entraînement Automatisé via Gladys sur RTX 3060 12 Go** :
       * Exécution distante via l'agent Gladys Windows (`http://192.168.0.10:5005/execute`).
