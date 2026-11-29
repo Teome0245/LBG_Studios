@@ -10,7 +10,7 @@
 
 export const TTS_ENABLED_KEY = 'lbg_compagnon_tts_enabled_v1'
 export const TTS_VOICE_KEY = 'lbg_compagnon_tts_voice_v1'
-export const TTS_MAX_CHARS = 480
+export const TTS_MAX_CHARS = 3000
 
 /** @type {HTMLAudioElement | null} */
 let globalCurrentAudio = null
@@ -393,22 +393,57 @@ export async function speakText(text, opts = {}) {
   const audio = new Audio(url)
   globalCurrentAudio = audio
 
-  const estMs = Math.min(12000, Math.max(900, 55 * spoken.length))
+  // Durée estimée initiale (au moins 65ms par caractère, max 3 minutes sans cap artificiel de 12s)
+  const estMs = Math.min(180000, Math.max(1000, Math.round(65 * spoken.length)))
   const visemes = generateClientVisemes(spoken, opts.speed || 1.0)
-  try {
-    const pet = typeof window !== 'undefined' ? (window.__vrmPetInstance || window.vrmPet) : null
-    if (pet && typeof pet.playVisemes === 'function') {
-      pet.playVisemes(visemes, estMs)
-    } else if (pet && typeof pet.setTalking === 'function') {
-      pet.setTalking(estMs)
-    } else if (typeof window !== 'undefined' && window.FaceRig?.setTalking) {
-      window.FaceRig.setTalking(estMs)
-    } else if (typeof window !== 'undefined' && window.FaceRig?.say) {
-      window.FaceRig.say(spoken.slice(0, 80))
+
+  const getPet = () => (typeof window !== 'undefined' ? (window.__vrmPetInstance || window.vrmPet) : null)
+
+  const applyTalkingState = (durationMs) => {
+    try {
+      const pet = getPet()
+      if (pet && typeof pet.playVisemes === 'function') {
+        pet.playVisemes(visemes, durationMs)
+      } else if (pet && typeof pet.setTalking === 'function') {
+        pet.setTalking(durationMs)
+      } else if (typeof window !== 'undefined' && window.FaceRig?.setTalking) {
+        window.FaceRig.setTalking(durationMs)
+      } else if (typeof window !== 'undefined' && window.FaceRig?.say) {
+        window.FaceRig.say(spoken.slice(0, 80))
+      }
+    } catch {
+      /* ignore */
     }
-  } catch {
-    /* ignore */
   }
+
+  applyTalkingState(estMs)
+
+  // Ajuste avec la durée réelle exacte de l'audio dès qu'il est décodé
+  if (typeof audio.addEventListener === 'function') {
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+        const realMs = Math.round(audio.duration * 1000)
+        applyTalkingState(realMs)
+      }
+    }, { once: true })
+
+    // Dès la fin naturelle de l'audio, réinitialise la bouche et l'état
+    audio.addEventListener('ended', () => {
+      try {
+        const pet = getPet()
+        if (pet && typeof pet.setTalking === 'function') {
+          pet.setTalking(false)
+        }
+      } catch {
+        /* ignore */
+      }
+      notifyDesktopPresence({
+        kind: 'idle',
+        talking: false,
+      })
+    }, { once: true })
+  }
+
   notifyDesktopPresence({
     kind: 'talking',
     talking: true,
