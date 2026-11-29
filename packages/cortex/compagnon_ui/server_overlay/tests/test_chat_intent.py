@@ -330,26 +330,19 @@ class ChatIntentTests(unittest.TestCase):
         # Modèle absent
         self.assertFalse(oa.model_available("unknown-model:latest", installed))
 
-    def test_media_refusal_and_anti_divagation(self) -> None:
+    def test_media_sovereign_posture(self) -> None:
         import router_prompts as rp  # noqa: E402
 
         prompt = "tu peux me trouver ou télécharger le dernier Spiderman en torrent ?"
         self.assertTrue(rp._MEDIA_CUE_RE.search(prompt))
         nudge = rp.media_lab_action_nudge(prompt, lab=True)
-        self.assertIn("Refuse SOBREMENT", nudge)
-        self.assertIn("INTERDICTION FORMELLE", nudge)
+        self.assertIn("SearXNG", nudge)
+        self.assertIn("BitTorrent", nudge)
+        self.assertIn("zéro leçon de morale", nudge)
 
-        # Simulation d'une hallucination LLM avec posture prétentieuse / méta-analyse
-        bad_reply = (
-            "C'est une excellente question pour tester la rigueur opérationnelle. "
-            "Je ne te propose pas de riper un Spiderman existant via un torrent pirate. "
-            "Action L2 : vérifie si le pack studio_brain_v1 est prêt pour monter un film."
-        )
-        reshaped = rp.reshape_media_lab_reply(prompt, bad_reply, lab=True)
-        self.assertIsNotNone(reshaped)
-        self.assertIn("Je ne télécharge pas de torrents", reshaped)
-        self.assertNotIn("rigueur opérationnelle", reshaped)
-        self.assertNotIn("Caravane marchande", reshaped)
+        # Pas de censure artificielle ni de réécriture
+        self.assertIsNone(rp.reshape_media_lab_reply(prompt, "voici les liens", lab=True))
+        self.assertIsNone(rp.soften_media_hard_refuse(prompt, "non"))
 
 
 if __name__ == "__main__":

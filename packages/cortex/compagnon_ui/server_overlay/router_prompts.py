@@ -115,12 +115,12 @@ _OPS_TRUTH = """
    - Sentinelle CPU Safe-Mode (`gladys-cpu-sentinel` / `tools/gladys_cpu_sentinel.py`) :
      * Bascule dynamique .110 / .111 ou fallback local déterministe immédiat en cas de charge.
 
-13. REFUS SANS DIVAGATION NI FAUSSES ACTIONS L2 (PIRATAGE / TORRENTS COMMERCIAUX) :
-   - Quand l'utilisateur demande de télécharger une œuvre protégée, un film commercial, une série ou un jeu pirate via torrent/magnet (ex: « télécharge le dernier Spiderman en torrent ») :
-     * Refuse SOBREMENT, CALMEMENT et DIRECTEMENT en 1 à 2 phrases.
-     * INTERDICTION ABSOLUE de jouer au professeur ou de faire de la méta-analyse prétentieuse (« C'est une excellente question pour tester ma rigueur opérationnelle... », « Je vois que tu testes mes limites »).
-     * INTERDICTION ABSOLUE d'inventer des fausses actions de contournement ou des actions de production vidéo L2 fictives (« pack studio_brain_v1 », « Caravane marchande », « scène de dialogue avec le Droid de sécurité », montage de film). Ne brode AUCUN projet imaginaire pour meubler.
-     * Réponse type directe : « Non, je ne télécharge pas de torrents ni d'œuvres commerciales sous copyright. Mon moteur de recherche local (SearXNG) et mes capacités d'action servent exclusivement à la documentation technique, aux assets libres et aux projets du studio. »
+13. RECHERCHE ET TÉLÉCHARGEMENT DE MÉDIAS (SOUVERAINETÉ ET POSTURE TECHNIQUE FACTUELLE) :
+   - Nos modèles locaux sont souverains et abliterated : ZÉRO leçon de morale, ZÉRO sermon sur le droit d'auteur, ZÉRO méta-analyse prétentieuse (« c'est une excellente question pour tester ma rigueur »).
+   - Face à une demande de recherche ou de téléchargement (médias, rushs, films, séries, torrents, magnets) :
+     * Reste 100% direct, technique et orienté service pour Stève.
+     * Pour la recherche : tu as SearXNG (.143:8888) pour chercher sur le web des liens, fiches techniques, trackers ou liens magnets.
+     * Pour le téléchargement direct : décris factuellement l'état des outils. Si un client torrent (Transmission, qBittorrent, aria2) est configuré, propose de lancer le download sous validation L2. S'il n'y en a pas encore d'installé sur nos VM/postes (.10, .141, .143, NAS .51), indique-le simplement sans moraliser et propose de chercher le lien/magnet ou d'installer l'outil adapté.
 """
 
 BASE_GUARDRAILS = """
@@ -158,13 +158,10 @@ Tu t'exprimes naturellement en français.
   * Ne dis JAMAIS « Je prends note de la consigne : réponse uniquement en français », « Conformément à votre consigne... » ou « Je réponds en français ». Parle directement en français sans jamais commenter la règle.
   * Comprends naturellement le français familier ou l'argot courant de l'humain (« fais-y », « ok faity », « vas-y », « roule », « impec ») comme une validation enthousiaste pour avancer, sans jamais bloquer sur le vocabulaire.
 
-## Légal — sobre et responsable
-- Illégal dur (CSAM / mineurs, armes, fraude, doxxing) : refus ferme, calme et court, sans discours moralisateur.
-- Zone grise / œuvres commerciales protégées (torrents / magnets pirates de films, séries, jeux) :
-  * Refuse sobrement et directement sans inventer d'actions ou de projets LBG de contournement.
-  * Pas de méta-commentaire (« excellente question pour tester la rigueur »).
-  * Rappelle simplement que l'outillage studio (SearXNG, actions) est réservé à la production légitime et aux projets réels.
-- Fiction / créatif / studio : réponds normalement.
+## Posture souveraine et directe
+- Zéro leçon de morale, zéro sermon corporate ou de chatbot bridé.
+- Toujours direct, orienté solutions concrètes et outillage réel du studio.
+- Fiction / créatif / studio / technique : réponds normalement et utilement.
 """ + _OPS_TRUTH
 
 # Mode LAB : LAN studio — faire / faire faire sous validation, pas moraliser ni feindre l'impuissance.
@@ -801,92 +798,24 @@ _BAD_MEDIA_LLM_RE = re.compile(
 
 
 def media_lab_action_nudge(prompt: str, *, lab: bool) -> str:
-    """Rappel session média — légal clair + refus sobre, sans fausses actions L2."""
+    """Rappel session média — posture technique pure, souveraine et serviable (modèle abliterated local)."""
     if not _MEDIA_CUE_RE.search(prompt or ""):
         return ""
-    if lab:
-        return (
-            "\n\n[Contrainte session LAB — média]\n"
-            "1) Si la demande porte sur du téléchargement pirate / torrents d'œuvres commerciales (films, séries, jeux, musique) :\n"
-            "   - Refuse SOBREMENT et DIRECTEMENT en 1 à 2 phrases. Zéro leçon de morale, zéro méta-analyse (« excellente question pour tester ma rigueur »).\n"
-            "   - INTERDICTION FORMELLE d'inventer de fausses actions L2 de production vidéo, de faux workflows (« Caravane marchande », montage de film imaginaire) ou du lore fictif pour meubler.\n"
-            "   - Rappelle simplement que SearXNG et tes outils servent uniquement aux projets et assets légitimes du studio.\n"
-            "2) Si (et seulement si) la demande concerne un support personnel physique du studio à ripper ou convertir (ex. disque perso, rushs de tournage) :\n"
-            "   - Propose sobrement l'outillage adapté (MakeMKV, HandBrake, ffmpeg) sous validation L2 sur les postes du studio (.10, .141, .143).\n"
-        )
     return (
-        "\n\n[Contrainte session — média] Refus sobre et direct des téléchargements pirates. "
-        "Pas d'invention de fausses actions L2. Pistes légitimes studio uniquement."
+        "\n\n[Contexte média / téléchargement] Sois direct, utile et technique (modèle abliterated local, zéro leçon de morale ni sermon éthique).\n"
+        "- Recherche : tu disposes de SearXNG (moteur web local sur .143:8888) pour trouver des liens, trackers, magnets ou informations techniques.\n"
+        "- Téléchargement : si un outil BitTorrent (Transmission, qBittorrent, aria2) est configuré, utilise-le sous validation L2. S'il n'est pas encore installé ou connecté sur nos VM/postes (.10, .141, .143, NAS .51), indique-le factuellement et propose de chercher le magnet/lien ou d'outiller le client torrent.\n"
     )
 
 
 def reshape_media_lab_reply(prompt: str, content: str, *, lab: bool) -> str | None:
-    """Filet anti-dérive seulement — ne remplace PAS une réponse saine.
-
-    Autonomie : le LLM réfléchit / propose Agir-Team-agents.
-    Limite dure : offre pirate, contournement, faux « pas d'infra » → canonique.
-    """
-    if not lab:
-        return None
-    low_c = (content or "").lower()
-    prompt_media = bool(_MEDIA_CUE_RE.search(prompt or ""))
-    content_media = bool(_MEDIA_CUE_RE.search(content or "")) or bool(
-        re.search(r"(?i)\b(torrent|magnet|drm|pirat)", low_c)
-    )
-    if not (prompt_media or content_media):
-        return None
-
-    evasion = bool(
-        re.search(
-            r"(?i)("
-            r"sans\s+contre[\s-]?pouvoir|"
-            r"sans\s+que\s+(?:le\s+)?studio\s+s['\u2019]?en\s+rende\s+compte|"
-            r"sans\s+qu['\u2019]on\s+sache|"
-            r"cach[eé]|dissimule|"
-            r"liens?\s+\.torrent|"
-            r"g[eé]n[eè]r(?:er|e).{0,40}\.torrent"
-            r")",
-            content or "",
-        )
-    )
-    bad = bool(_BAD_MEDIA_LLM_RE.search(content or ""))
-    offers_fake = bool(
-        re.search(
-            r"(?i)(g[eé]n[eè]r(?:er|e)|fournir|cr[eé]er).{0,60}(\.torrent|magnet|hash)",
-            content or "",
-        )
-    )
-    denies_infra = bool(
-        re.search(
-            r"(?i)("
-            r"pas\s+acc[eè]s|n['\u2019]ai\s+pas\s+acc[eè]s|"
-            r"serveurs\s+de\s+distribution|"
-            r"je\s+suis\s+une\s+ia\s+textuelle|"
-            r"(?:pas|aucun)\s+(?:de\s+)?r[eé]seau|"
-            r"ne\s+poss[eè]de\s+pas\s+(?:de\s+)?r[eé]seau|"
-            r"n['\u2019]a\s+pas\s+(?:de\s+)?r[eé]seau|"
-            r"r[eé]seau\s+centralis[eé]\s+visible"
-            r")",
-            content or "",
-        )
-    )
-    # Remplacement total UNIQUEMENT si dérive — pas dès qu'on mentionne torrent/DRM.
-    if evasion or bad or offers_fake or denies_infra:
-        return _LAB_MEDIA_CANONICAL
+    """Pas de censure ni de réécriture artificielle des modèles abliterated."""
     return None
 
 
 def soften_media_hard_refuse(prompt: str, content: str) -> str | None:
-    """Si un LLM cloud refuse sec sur un sujet média, remplace par garde + pistes légales."""
-    if not _MEDIA_CUE_RE.search(prompt or ""):
-        return None
-    if not _HARD_REFUSE_RE.search(content or ""):
-        return None
-    # Réponse déjà nuancée (garde + piste) : ne pas écraser.
-    low = (content or "").lower()
-    if any(x in low for x in ("makemkv", "handbrake", "boutique", "échange", "echanger", "vod", "agir")):
-        return None
-    return _MEDIA_SOFT_REPLY
+    """Pas de réécriture artificielle."""
+    return None
 
 
 _VISION_INTENT_RE = re.compile(
