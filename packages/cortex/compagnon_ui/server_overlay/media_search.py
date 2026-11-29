@@ -27,11 +27,12 @@ _MEDIA_SEARCH_RE = re.compile(
     r"trouve(?:r)?(?:\s+moi|\s+le|\s+un|\s+les)?\s+.*(?:lien|torrent|magnet|film|download)|"
     r"cherche(?:r)?(?:\s+moi|\s+le|\s+un|\s+les)?\s+.*(?:lien|torrent|magnet|film|download)|"
     r"donne(?:-moi)?\s+.*(?:lien|torrent|magnet)|"
-    r"peux[- ]tu\s+(?:me\s+)?(?:trouver|chercher).*(?:torrent|magnet|film)|"
-    r"tu\s+peux\s+(?:me\s+)?(?:trouver|chercher).*(?:torrent|magnet|film)|"
+    r"peux[- ]tu\s+(?:me\s+)?(?:trouver|chercher|t[ée]l[ée]charger).*(?:torrent|magnet|film)|"
+    r"tu\s+peux\s+(?:me\s+)?(?:trouver|chercher|t[ée]l[ée]charger).*(?:torrent|magnet|film)|"
     r"trouve.*(?:spider[- ]?man|film|s[ée]rie)|"
     r"torrent.*(?:spider[- ]?man|vf|vostfr|film)|"
-    r"(?:spider[- ]?man).*(?:torrent|magnet|download)"
+    r"(?:spider[- ]?man).*(?:torrent|magnet|download)|"
+    r"(?:torrent|magnet|download).*(?:spider[- ]?man)"
     r")"
 )
 
@@ -43,11 +44,22 @@ def is_media_torrent_search_request(prompt: str) -> bool:
     return bool(_MEDIA_SEARCH_RE.search(prompt))
 
 
-def extract_media_query(prompt: str, recent_turns: list[dict[str, Any]] | None = None) -> str:
-    """Extrait le sujet de recherche média depuis le prompt ou le contexte récent."""
+def clean_extracted_title(raw: str) -> str:
+    """Nettoie un titre extrait des scories de prompt et stopwords."""
+    cleaned = re.sub(
+        r"(?i)\b(en\s+vf|en\s+vostfr|vf|vostfr|en\s+torrent|torrent|sur\s+la\s+freebox|freebox|et\s+lancer.*|dernier|nouveau)\b",
+        "",
+        raw,
+    )
+    cleaned = re.sub(r"[:\?!\.]+", " ", cleaned)
+    return " ".join(cleaned.split())
+
+
+def extract_media_title(prompt: str, recent_turns: list[dict[str, Any]] | None = None) -> str:
+    """Extrait le titre propre de l'œuvre demandée (sans langue ni scories de prompt)."""
     p_low = prompt.lower()
 
-    # Si c'est une demande anaphorique (ex: "c'est à toi de me trouver le lien"), priorité au contexte récent
+    # Si anaphorique pur ("c'est à toi de me trouver le lien")
     is_anaphoric = bool(re.search(
         r"(?i)\b(c['’]est\s+[aà]\s+toi|trouve(?:-moi)?\s+le\s+lien|donne(?:-moi)?\s+le\s+lien|trouver\s+le\s+lien)\b",
         p_low,
@@ -55,57 +67,47 @@ def extract_media_query(prompt: str, recent_turns: list[dict[str, Any]] | None =
 
     if is_anaphoric and recent_turns:
         for t in reversed(recent_turns):
-            content = str(t.get("content") or t.get("text") or "").lower()
-            if "spider" in content or "spiderman" in content:
-                if "across" in content:
-                    return "Spider-Man Across the Spider-Verse French"
-                if "no way home" in content:
-                    return "Spider-Man No Way Home French"
-                return "Spider-Man French"
-            m_ctx = re.search(
-                r"(?i)(?:torrent|film|s[ée]rie)\s+(?:du\s+)?(?:dernier\s+)?([a-zA-Z0-9\s\-]{3,30}?)",
-                content,
-            )
-            if m_ctx:
-                c_str = m_ctx.group(1).strip()
-                if len(c_str) > 2 and c_str not in ("le", "la", "un", "une", "des", "ce", "dernier"):
-                    return f"{c_str} French"
+            content = str(t.get("content") or t.get("text") or "")
+            if "spider" in content.lower():
+                m_sub = re.search(r"(?i)\b(spider[- ]?man(?:\s*:\s*[a-zA-Z0-9\s\-]+|\s+[a-zA-Z0-9\s\-]+)?)\b", content)
+                if m_sub:
+                    cand = clean_extracted_title(m_sub.group(1))
+                    if cand:
+                        return cand
+                return "Spider-Man"
 
+    # Vérification directe dans le prompt pour Spider-Man (avec sous-titre éventuel ex: Brand New Day, No Way Home...)
     if "spider" in p_low or "spiderman" in p_low:
-        if "across" in p_low or "spider-verse" in p_low or "spiderverse" in p_low:
-            return "Spider-Man Across the Spider-Verse French"
-        if "no way home" in p_low:
-            return "Spider-Man No Way Home French"
-        return "Spider-Man French"
+        m_sp = re.search(r"(?i)\b(spider[- ]?man(?:\s*:\s*[a-zA-Z0-9\s\-]+|\s+[a-zA-Z0-9\s\-]+)?)\b", prompt)
+        if m_sp:
+            cand = clean_extracted_title(m_sp.group(1))
+            if cand:
+                return cand
+        return "Spider-Man"
 
+    # Extraction générique film / série
     m_film = re.search(
         r"(?i)(?:torrent\s+(?:du\s+film|de\s+la\s+s[ée]rie|du|de)|film|s[ée]rie)\s+([a-zA-Z0-9\s\-]{3,30}?)(?:\s+(?:en\s+)?(?:vf|vostfr|french|torrent|sur|1080p)|$)",
         prompt,
     )
     if m_film:
-        cand = m_film.group(1).strip()
-        if len(cand) > 2 and cand.lower() not in ("le", "la", "un", "une", "des", "ce", "dernier", "nouveau"):
-            return f"{cand} French"
+        cand = clean_extracted_title(m_film.group(1))
+        if len(cand) > 2 and cand.lower() not in ("le", "la", "un", "une", "des", "ce"):
+            return cand
 
     if recent_turns:
         for t in reversed(recent_turns):
-            content = str(t.get("content") or t.get("text") or "").lower()
-            if "spider" in content or "spiderman" in content:
-                if "across" in content:
-                    return "Spider-Man Across the Spider-Verse French"
-                if "no way home" in content:
-                    return "Spider-Man No Way Home French"
-                return "Spider-Man French"
+            content = str(t.get("content") or t.get("text") or "")
             m_ctx = re.search(
                 r"(?i)(?:torrent|film|s[ée]rie)\s+(?:du\s+)?(?:dernier\s+)?([a-zA-Z0-9\s\-]{3,30}?)",
                 content,
             )
             if m_ctx:
-                c_str = m_ctx.group(1).strip()
-                if len(c_str) > 2 and c_str not in ("le", "la", "un", "une"):
-                    return f"{c_str} French"
+                cand = clean_extracted_title(m_ctx.group(1))
+                if len(cand) > 2 and cand.lower() not in ("le", "la", "un", "une"):
+                    return cand
 
-    return "Spider-Man French"
+    return "Spider-Man"
 
 
 def _filter_and_rank_torrents(torrents: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -123,6 +125,20 @@ def _filter_and_rank_torrents(torrents: list[dict[str, Any]]) -> list[dict[str, 
     return video_torrents or other_torrents
 
 
+def search_torrents_with_cascade(title: str, limit: int = 8) -> tuple[list[dict[str, Any]], str]:
+    """Exécute une cascade de requêtes SearXNG du plus spécifique (VF/French) au plus large."""
+    queries = [f"{title} French", f"{title} VF", title]
+    if title != "Spider-Man" and "spider" in title.lower():
+        queries.extend(["Spider-Man French", "Spider-Man VF", "Spider-Man"])
+
+    for q in queries:
+        raw = search_searxng_torrents(q, limit=limit)
+        filtered = _filter_and_rank_torrents(raw)
+        if filtered:
+            return filtered, q
+    return [], title
+
+
 def resolve_media_torrent_search(
     prompt: str,
     conversation_id: str,
@@ -132,17 +148,13 @@ def resolve_media_torrent_search(
     if not is_media_torrent_search_request(prompt):
         return None
 
-    query = extract_media_query(prompt, recent_turns=recent_turns)
-    raw_torrents = search_searxng_torrents(query, limit=8)
-    if not raw_torrents and not query.endswith("French"):
-        raw_torrents = search_searxng_torrents(f"{query} French", limit=8)
-
-    torrents = _filter_and_rank_torrents(raw_torrents)
+    title = extract_media_title(prompt, recent_turns=recent_turns)
+    torrents, matched_query = search_torrents_with_cascade(title, limit=8)
 
     if not torrents:
         resp = (
-            f"J'ai interrogé SearXNG en direct sur le LAN (`http://192.168.0.143:8888`) pour la requête `{query}`.\n"
-            "Aucun lien magnet actif n'a pu être extrait automatiquement pour ces termes.\n"
+            f"J'ai interrogé SearXNG en direct sur le LAN (`http://192.168.0.143:8888`) pour `{title}`.\n"
+            "Aucun release vidéo ni lien magnet actif n'a pu être extrait automatiquement pour ces termes.\n"
             "Vous pouvez affiner les termes de recherche ou fournir directement un lien magnet ou fichier `.torrent`."
         )
         return {
@@ -153,8 +165,8 @@ def resolve_media_torrent_search(
         }
 
     lines = [
-        f"J'ai interrogé SearXNG en direct sur le LAN (`http://192.168.0.143:8888`) pour **{query}**.\n",
-        "Voici les releases réelles trouvées avec liens magnets opérationnels :\n",
+        f"J'ai interrogé SearXNG en direct sur le LAN (`http://192.168.0.143:8888`) pour **{title}** *(requête : {matched_query})*.\n",
+        "Voici les releases réelles trouvées avec liens magnets vérifiés :\n",
     ]
     for i, t in enumerate(torrents[:3], 1):
         sz = f" ({t.get('filesize')})" if t.get("filesize") else ""

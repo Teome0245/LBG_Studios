@@ -21,44 +21,51 @@ class MediaSearchTests(unittest.TestCase):
         self.assertTrue(ms.is_media_torrent_search_request("trouve moi le torrent du dernier spiderman"))
         self.assertTrue(ms.is_media_torrent_search_request("cherche le torrent de gladiateur 2"))
         self.assertTrue(ms.is_media_torrent_search_request("tu peux me trouver ou télécharger le dernier Spiderman en torrent ?"))
+        self.assertTrue(ms.is_media_torrent_search_request("normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox ."))
         # Faux positifs
         self.assertFalse(ms.is_media_torrent_search_request("bonjour comment vas tu"))
         self.assertFalse(ms.is_media_torrent_search_request("fais un diagnostic du LAN"))
 
-    def test_extract_media_query_anaphoric(self) -> None:
+    def test_extract_media_title_steve_prompt(self) -> None:
+        prompt = "normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox ."
+        title = ms.extract_media_title(prompt)
+        self.assertEqual(title, "Spider-Man Brand New Day")
+
+    def test_extract_media_title_anaphoric(self) -> None:
         turns = [
-            {"role": "user", "content": "tu peux me trouver ou télécharger le dernier Spiderman en torrent ?"},
+            {"role": "user", "content": "tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en torrent ?"},
             {"role": "assistant", "content": "Je peux chercher sur SearXNG."},
         ]
-        q = ms.extract_media_query("c'est à toi de me trouver le lien", recent_turns=turns)
-        self.assertEqual(q, "Spider-Man French")
+        title = ms.extract_media_title("c'est à toi de me trouver le lien", recent_turns=turns)
+        self.assertEqual(title, "Spider-Man Brand New Day")
 
-    def test_extract_media_query_direct(self) -> None:
-        q1 = ms.extract_media_query("trouve le torrent de Spider-Man No Way Home en VF")
-        self.assertEqual(q1, "Spider-Man No Way Home French")
+    def test_extract_media_title_direct(self) -> None:
+        t1 = ms.extract_media_title("trouve le torrent de Spider-Man No Way Home en VF")
+        self.assertEqual(t1, "Spider-Man No Way Home")
 
-        q2 = ms.extract_media_query("cherche le film Gladiator 2 en torrent")
-        self.assertIn("Gladiator", q2)
+        t2 = ms.extract_media_title("cherche le film Gladiator 2 en torrent")
+        self.assertIn("Gladiator", t2)
 
     @patch("media_search.search_searxng_torrents")
     def test_resolve_media_torrent_search(self, mock_search) -> None:
         mock_search.return_value = [
             {
-                "title": "Spider-Man.No.Way.Home.2022.1080p.BDRip.X264.mkv",
-                "magnet": "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C",
+                "title": "Spider-Man Brand New Day 2026 1080p WEB-DL HEVC x265.mkv",
+                "magnet": "magnet:?xt=urn:btih:1565AFBB7507BF21AF97D03DBBFF8C2CD476E1C3",
                 "engine": "piratebay",
-                "filesize": "5.26 GB",
+                "filesize": "4.5 GB",
             }
         ]
-        res = ms.resolve_media_torrent_search("c'est à toi de me trouver le lien", "conv_test")
+        prompt = "normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox ."
+        res = ms.resolve_media_torrent_search(prompt, "conv_test")
         self.assertIsNotNone(res)
         self.assertTrue(res.get("ok"))
-        self.assertIn("Spider-Man.No.Way.Home", res.get("content", ""))
-        self.assertIn("5.26 GB", res.get("content", ""))
+        self.assertIn("Spider-Man Brand New Day", res.get("content", ""))
+        self.assertIn("4.5 GB", res.get("content", ""))
         p_act = res.get("pending_action")
         self.assertIsNotNone(p_act)
         self.assertEqual(p_act.context.get("action_key"), "freebox_download_dispatch")
-        self.assertEqual(p_act.context.get("download_url"), "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C")
+        self.assertEqual(p_act.context.get("download_url"), "magnet:?xt=urn:btih:1565AFBB7507BF21AF97D03DBBFF8C2CD476E1C3")
 
 
 if __name__ == "__main__":

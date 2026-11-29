@@ -392,9 +392,7 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
 
         direct_cmd = "lance le téléchargement sur la freebox de Spider-Man No Way Home"
         act_cmd = pa.detect_direct_action_intent(direct_cmd, "c_cmd")
-        self.assertIsNotNone(act_cmd)
-        self.assertEqual(act_cmd.context.get("action_key"), "freebox_download_dispatch")
-        self.assertIn("spider-man", act_cmd.context.get("query", "").lower())
+        self.assertIsNone(act_cmd)  # Délègue à media_search pour résoudre le magnet réél avant armement
 
         magnet_cmd = "lance le téléchargement sur la freebox magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C"
         act_mag = pa.detect_direct_action_intent(magnet_cmd, "c_mag")

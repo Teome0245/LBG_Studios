@@ -925,9 +925,13 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
                 from freebox_client import add_freebox_download, search_searxng_torrents  # type: ignore
             _load_freebox_secrets()
 
-            # Résolution dynamique via SearXNG si l'URL est vide mais un terme de recherche existe
+            # Résolution dynamique via cascade SearXNG si l'URL est vide mais un terme de recherche existe
             if not url and query:
-                torrents = search_searxng_torrents(query, limit=3)
+                try:
+                    from src.services.media_search import search_torrents_with_cascade, clean_extracted_title
+                except ImportError:
+                    from media_search import search_torrents_with_cascade, clean_extracted_title  # type: ignore
+                torrents, _ = search_torrents_with_cascade(clean_extracted_title(query), limit=3)
                 if torrents:
                     url = torrents[0]["magnet"]
                     action.context["task_title"] = torrents[0]["title"]
@@ -1158,14 +1162,8 @@ def detect_direct_action_intent(prompt: str, conversation_id: str) -> PendingAct
                     elif url_m:
                         ctx["download_url"] = url_m.group(1)
                     else:
-                        q_clean = re.sub(
-                            r"(?i)\b(lancer?|t[ée]l[ée]charger?|lancement|sur|vers|dans|la|le|les|des|un|une|du|de|d'|ce|n'est|pas|iso|debian|que|je|te|demande|c'est|freebox|gestionnaire|torrent|nas|en|vf|vostfr|direct|validation|l2)\b",
-                            " ",
-                            prompt,
-                        )
-                        q_clean = " ".join(q_clean.split())
-                        if q_clean and len(q_clean) > 2:
-                            ctx["query"] = f"{q_clean} French"
+                        # Si aucun lien magnet/URL direct n'est collé, déléguer à media_search pour résoudre le magnet
+                        return None
                 return PendingAction(
                     action_id=f"act_direct_{action_key}_{int(time.time())}",
                     conversation_id=conversation_id,

@@ -8,7 +8,36 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 104. **Prise en Charge des Requêtes Combinées (Recherche + Lancement) & Inversion des Phases (`core.py`, `media_search.py`)** :
+    - **Problème Identifié sur Capture Réelle (Requête combinée Spider-Man)** :
+      * Sur la requête combinée : *« normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox . »*, l'ancien flux interceptait l'ordre d'action brute (Phase 2c) avant la recherche média (Phase 2b).
+      * L'ActionCard Freebox était donc armée sans magnet et échouait lors de la confirmation (`Aucun lien magnet ou URL de téléchargement fourni`).
+    - **Corrections Architecturales Déployées** :
+      * **Inversion des priorités dans `core.py`** : `media_search` (Phase 2b) est évalué avant la préparation d'action directe. Si une requête contient une recherche média, elle est d'abord résolue via SearXNG.
+      * **Cascade de recherche dans `media_search.py`** : cascade `[Titre] French` -> `[Titre] VF` -> `[Titre]` pour trouver les releases existantes même sans tag VF explicite.
+      * **Armement automatique du magnet** : l'ActionCard Freebox est pré-remplie avec le magnet résolu dès la réponse de recherche.
+      * **Garde-fou `pending_actions.py`** : refus d'armer `freebox_download_dispatch` sans URL/magnet explicite si une recherche est demandée.
+    - **Validation & Déploiement** :
+      * 49/49 tests passés (`pytest`) et Ruff clean.
+      * Test E2E live dans le conteneur `orchestrateur-backend` sur CT `.100` : SearXNG renvoie 3 releases réelles pour *Spider-Man: Brand New Day*, arme l'ActionCard avec le magnet, et injecte le téléchargement dans Freebox OS lors de la validation.
+      * Conteneur `orchestrateur-backend` redémarré avec les nouveaux fichiers.
+
+- 103. **Déploiement Llama.cpp Natif (`llama-server`) sur CT `.110` pour le Modèle Coder 30B & Benchmark Face à Ollama** :
+    - **Objectif & Motivation** :
+      * Évaluer si `llama-server` natif accélère la génération de code pour Cline et Antigravity face au daemon Ollama pour `huihui_ai/qwen3-coder-abliterated:30b` (18.5 Go) sur le serveur de calcul CPU `.110` (Dual Intel Xeon E5-2650 v2 Ivy Bridge, 32 Go RAM).
+    - **Déploiement Zéro-Coupure & Partage Zéro-Copie des Poids GGUF** :
+      * Binaire officiel `llama.cpp` b12849 déployé dans `/opt/llama.cpp/llama-b12849/` avec support natif `libggml-cpu-ivybridge.so`.
+      * Modèle GGUF lié par symlink direct (`/opt/llama.cpp/models/qwen3-coder-abliterated-30b.gguf`) vers le blob GGUF existant d'Ollama (zéro Go de disque gaspillé).
+      * Ollama (`:11434`) reste actif en parallèle sans interruption.
+    - **Résultats Comparatifs & Benchmarks Réels** :
+      * **Ollama (runner interne)** : ~8.58 tokens/seconde (prompt eval ~18.1 t/s).
+      * **Llama-server (14 threads physiques, b1024, context 4096)** : **14.62 à 14.73 tokens/seconde** (prompt eval **22.48 t/s**).
+      * **Gain net : +70% de vitesse de génération pure**, chargement initial mmap en 3.5 secondes, et compatibilité OpenAI `/v1/chat/completions` native.
+    - **Service Persistant & Production** :
+      * Service systemd créé et activé : `/etc/systemd/system/llama-server.service` sur port `:8085` (`enabled`, `active (running)`).
+      * Endpoint API OpenAI prêt sur LAN : `http://192.168.0.110:8085/v1` avec modèle `qwen3-coder-abliterated:30b` / `huihui_ai/qwen3-coder-abliterated:30b`.
+
 - 102. **Résolution Autonome des Torrents via SearXNG & Pré-Armement des Magnets Réels (`media_search.py` & `core.py`)** :
     - **Problème Identifié sur Capture Réelle (Prompt « c'est à toi de me trouver le lien »)** :
       * Après l'échec légitime de l'ActionCard sans URL (suppression du fallback Debian), Stève a légitimement rappelé à Lia son rôle : *"c'est à toi de me trouver le lien"*.
