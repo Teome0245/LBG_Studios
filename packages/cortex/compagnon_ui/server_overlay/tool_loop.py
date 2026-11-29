@@ -16,8 +16,18 @@ import re
 import time
 from typing import Any, Callable, Awaitable
 
-from src.http_timeouts import httpx_timeout
-from src.settings import Settings, get_settings
+try:
+    from src.http_timeouts import httpx_timeout
+except ImportError:
+    def httpx_timeout(**kwargs):  # type: ignore
+        return None
+
+try:
+    from src.settings import Settings, get_settings
+except ImportError:
+    Settings = Any  # type: ignore
+    def get_settings():  # type: ignore
+        return None
 
 logger = logging.getLogger("lbg.router.tool_loop")
 
@@ -217,6 +227,41 @@ async def _tool_cursor_health() -> dict[str, Any]:
         }
 
 
+async def _tool_godot_show_status() -> dict[str, Any]:
+    import httpx
+
+    t0 = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            r = await client.get("http://192.168.0.246:8787/v1/show/public/status")
+        if r.status_code == 200:
+            d = r.json()
+            hype = d.get("public_hype", 0)
+            cheers = d.get("public_cheers", 0)
+            show = d.get("show", {})
+            venue = show.get("venue", "La Perle de Scrapaltai")
+            live = "LIVE" if show.get("live") else "idle"
+            return {
+                "ok": True,
+                "tool": "godot_show_status",
+                "summary": f"{venue} ({live}) · Hype: {hype} · Cheers: {cheers}",
+                "ms": (time.monotonic() - t0) * 1000,
+            }
+        return {
+            "ok": False,
+            "tool": "godot_show_status",
+            "summary": f"HTTP {r.status_code}",
+            "ms": (time.monotonic() - t0) * 1000,
+        }
+    except Exception as e:
+        return {
+            "ok": False,
+            "tool": "godot_show_status",
+            "summary": f"{type(e).__name__}: {e}",
+            "ms": (time.monotonic() - t0) * 1000,
+        }
+
+
 def plan_tools(prompt: str) -> list[str]:
     """Sélection heuristique d'outils (ordre d'exécution)."""
     low = (prompt or "").lower()
@@ -264,15 +309,17 @@ def plan_tools(prompt: str) -> list[str]:
         tools.append("providers_catalog")
     if any(t in low for t in ("cursor", "repo", "github", "objectives")):
         tools.append("cursor_health")
+    if any(t in low for t in ("show", "perle", "hype", "cantina", "godot", "mmo")):
+        tools.append("godot_show_status")
     # Diagnostic générique → Team + (Ollama si pas audit studio pur)
     if not tools or wants_tool_loop(prompt):
-        for t in ("team_status", "ollama_audit", "providers_catalog", "cursor_health"):
+        for t in ("team_status", "ollama_audit", "providers_catalog", "cursor_health", "godot_show_status"):
             if t not in tools:
                 # Audit studio/Team : ne pas forcer ollama_audit
                 if t == "ollama_audit" and studioish and not ollamaish:
                     continue
                 tools.append(t)
-    return tools[:4]
+    return tools[:5]
 
 
 async def run_tool_loop(
@@ -281,7 +328,7 @@ async def run_tool_loop(
     settings: Settings | None = None,
     conversation_id: str = "default",
 ) -> dict[str, Any]:
-    """Exécute 1–4 outils puis synthétise une réponse + timeline."""
+    """Exécute 1–5 outils puis synthétise une réponse + timeline."""
     s = settings or get_settings()
     planned = plan_tools(prompt)
     timeline: list[dict[str, Any]] = [
@@ -294,6 +341,7 @@ async def run_tool_loop(
         "ollama_audit": lambda: _tool_ollama_audit(settings=s),
         "providers_catalog": lambda: _tool_providers_catalog(settings=s),
         "cursor_health": lambda: _tool_cursor_health(),
+        "godot_show_status": lambda: _tool_godot_show_status(),
     }
 
     for name in planned:

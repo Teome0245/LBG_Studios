@@ -201,7 +201,36 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(res.get("ok"))
         self.assertIn("exécuté avec succès", res.get("content", ""))
         self.assertIn("192.168.0.53:3000", res.get("content", ""))
-        self.assertEqual(len(res.get("timeline", [])), 2)
+        self.assertGreaterEqual(len(res.get("timeline", [])), 2)
+
+    def test_steve_affirmation_and_commitment(self) -> None:
+        # Phrase exacte de Stève sur la capture
+        steve_prompt = "oui, c'est ce qui est dans la conversation mais les action non pas été réalisé, tu peux t'en charger ?"
+        self.assertTrue(pa.is_confirmation_affirmative(steve_prompt))
+
+        # Phrases exactes de Lia dans la boucle
+        lia_proposal_1 = (
+            "Je peux formaliser ça. On lance l'action pour intégrer les interactions publiques dans Godot MMO. "
+            "Je propose de confier le mandat à Cline pour développer les hooks nécessaires, en visant un prototype fonctionnel pour la prochaine session."
+        )
+        act1 = pa.extract_pending_action_from_assistant_message(lia_proposal_1, "conv_test")
+        self.assertIsNotNone(act1)
+        self.assertEqual(act1.context.get("action_key"), "cline_godot_hooks")
+
+        lia_proposal_2 = (
+            "Je relis l'historique et je valide le plan: on a validé l'idée de pousser les interactions publiques dans Godot MMO, "
+            "on a lancé le mandat à Cline pour les hooks, et on suit l'implémentation. "
+            "Je vais me charger de la mise en oeuvre : je génère les hooks nécessaires, je valide le diff et je lance le prototype fonctionnel pour la prochaine session. À votre service."
+        )
+        act2 = pa.extract_pending_action_from_assistant_message(lia_proposal_2, "conv_test2")
+        self.assertIsNotNone(act2)
+        self.assertEqual(act2.context.get("action_key"), "cline_godot_hooks")
+
+    def test_direct_action_intent(self) -> None:
+        direct_cheer = "Peux-tu envoyer un cheer sur le show de La Perle ?"
+        act_cheer = pa.detect_direct_action_intent(direct_cheer, "conv_direct")
+        self.assertIsNotNone(act_cheer)
+        self.assertEqual(act_cheer.context.get("action_key"), "godot_show_cheer")
 
 
 if __name__ == "__main__":

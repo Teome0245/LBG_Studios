@@ -9,6 +9,23 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 94. **Câblage du Tool Execution Engine Souverain Compagnon (Fin des Boucles Passives de Lia)** :
+    - **Transformation Gladys en Agent d'Action (Antigravity Local)** :
+      * Résolution définitive du blocage où Lia tournait en boucle sur des promesses d'action textuelles sans jamais rien exécuter.
+    - **Enrichissement de `pending_actions.py` & Catalogue Canonique MMO / Hub / Cline** :
+      * Nouvelles actions de première classe : `cline_godot_hooks` (mandat Cline hooks Godot), `godot_show_cheer` (acclamations live sur La Perle), `godot_show_event` (animations interactives `lia_dance`, `drink_round`, `holo_fireworks`), `godot_show_status` (jauge Hype et état du show), `git_diff_check` (contrôle diff) et `ci_godot_headless` (tests non-régression).
+      * Exécution instantanée via `httpx.AsyncClient` vers l'API native du Hub MMO (`http://192.168.0.246:8787`).
+      * Élargissement de la détection d'affirmation (`is_confirmation_affirmative`) pour prendre en charge les commandes naturelles composées (*« oui, c'est ce qui est dans la conversation mais les actions n'ont pas été réalisées, tu peux t'en charger ? »*, *« tu peux t'en charger ? »*, *« prends-en charge »*, *« on fait ça »*).
+      * Capture automatique des déclarations d'engagement de Lia (`_ASSISTANT_ACTION_COMMITMENT_RE`) pour armer directement la PendingAction dans l'UI sans attendre de question interrogative `?`.
+    - **Détection Directe d'Intention & Dérivation dans `core.py`** :
+      * Récupération automatique de l'action en attente depuis les derniers tours de conversation si la session a été interrompue.
+      * Interception des impératifs d'action directe (`detect_direct_action_intent`) : exécution en direct en 71 ms sans passer par le LLM passif.
+      * Intégration de `godot_show_status` dans la boucle d'outils diagnostic (`tool_loop.py`).
+    - **Validation & Déploiement Live sur CT `.100`** :
+      * Suite de 14 tests unitaires dans `test_pending_actions.py` 100% PASS en 0.1s.
+      * Déployé sur `/opt/orchestrateur/backend/` de CT `.100` (`pending_actions.py`, `core.py`, `tool_loop.py`) et conteneur `orchestrateur-backend` redémarré.
+      * Validation par requête réelle : exécution directe du mandat avec retour en direct de `.246:8787` (Hype 195, show live, timeline complète avec badges).
+
 - 93. **Sécurisation de l'Infrastructure 24/7 : Routage PNJ Tier 1 Dédié sur Proxmox `.110` (Suppression Dépendance `.10`)** :
     - **Alignement Canon & Règle d'Or Infrastructure** :
       * La machine `.10` (Windows host / RTX 3060) est le poste de travail personnel de l'utilisateur, éteint ou redémarré librement.

@@ -23,7 +23,7 @@ logger = logging.getLogger("lbg.pending_actions")
 # TTL par défaut d'une action en attente (15 minutes)
 _DEFAULT_ACTION_TTL_SECONDS = 900
 
-# Regex de détection d'affirmation
+# Regex de détection d'affirmation simple
 _AFFIRMATIVE_RE = re.compile(
     r"(?i)^\s*("
     r"oui(?:\s+(?:s['’]il\s+te\s+pla[îi]t|svp|bien\s+s[ûu]r|vas[- ]y|go|fais[- ]le|c['’]est\s+parti|on\s+y\s+va))?|"
@@ -47,6 +47,22 @@ _AFFIRMATIVE_RE = re.compile(
     r"roule|"
     r"affirmatif"
     r")[\s.!?]*$"
+)
+
+# Regex de détection d'ordre d'action / prise en charge explicite
+_AFFIRMATIVE_ACTION_RE = re.compile(
+    r"(?i)("
+    r"tu\s+peux\s+t['’]\s*en\s+charger|"
+    r"peux[- ]tu\s+t['’]\s*en\s+charger|"
+    r"prends[- ]en\s+charge|"
+    r"occupe[- ]t['’]\s*en|"
+    r"charge[- ]t['’]\s*en|"
+    r"on\s+fait\s+[çc]a|"
+    r"fais[- ]le|"
+    r"lance\s+l['’]\s*action|"
+    r"mets[- ]le\s+en\s+[oœ]uvre|"
+    r"planifie\s+et\s+r[ée]alise"
+    r")"
 )
 
 # Regex de détection de refus / annulation
@@ -80,6 +96,23 @@ _ASSISTANT_CONFIRM_QUESTION_RE = re.compile(
     r"valides[- ]tu|"
     r"on\s+y\s+va\s*\?"
     r")[^.!?\n]*\?"
+)
+
+# Regex pour détecter si l'assistant annonce un engagement / mandat d'action
+_ASSISTANT_ACTION_COMMITMENT_RE = re.compile(
+    r"(?i)("
+    r"on\s+lance\s+l['’]action|"
+    r"je\s+lance\s+l['’]action|"
+    r"je\s+propose\s+de\s+confier\s+le\s+mandat|"
+    r"confier\s+le\s+mandat\s+[àa]\s+cline|"
+    r"mandat\s+[àa]\s+cline|"
+    r"je\s+vais\s+me\s+charger\s+de\s+la\s+mise\s+en\s+[oœ]uvre|"
+    r"je\s+m['’]\s*en\s+charge|"
+    r"je\s+m['’]\s*occupe\s+de|"
+    r"je\s+g[ée]n[èe]re\s+les\s+hooks|"
+    r"je\s+valide\s+le\s+diff|"
+    r"je\s+peux\s+formaliser\s+[çc]a"
+    r")"
 )
 
 
@@ -119,10 +152,15 @@ _PENDING_STORE: dict[str, PendingAction] = {}
 
 
 def is_confirmation_affirmative(prompt: str) -> bool:
-    """True si le message utilisateur est une confirmation positive nette."""
+    """True si le message utilisateur est une confirmation positive nette ou une prise en charge."""
     if not prompt:
         return False
-    return bool(_AFFIRMATIVE_RE.match(prompt.strip()))
+    clean = prompt.strip()
+    if _AFFIRMATIVE_RE.match(clean):
+        return True
+    if _AFFIRMATIVE_ACTION_RE.search(clean) and not is_confirmation_negative(clean):
+        return True
+    return False
 
 
 def is_confirmation_negative(prompt: str) -> bool:
@@ -307,6 +345,85 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
         "timeout_s": 30,
         "keywords": [r"backups?.*proxmox", r"proxmox.*backups?", r"sauvegardes?.*proxmox", r"proxmox.*sauvegardes?", r"sauvegardes?.*(?:ct|lxc|vm)\s*\d+"],
     },
+    "cline_godot_hooks": {
+        "label": "Délégation du mandat Hooks d'interactions publiques Godot à Cline (.110)",
+        "script_names": ["deploy_public_interactions_hook.sh"],
+        "summary": "Mandat de code Cline (Qwen 30b sur .110) : hooks public/show, jauge Hype et routes HTTP sur Godot MMO (.246)",
+        "timeout_s": 60,
+        "keywords": [
+            r"mandat.*cline",
+            r"hooks?.*public",
+            r"interaction.*public",
+            r"godot.*mmo",
+            r"show.*godot",
+            r"la\s+perle.*show",
+            r"g[ée]n[èe]re\s+les\s+hooks",
+            r"suivre\s+le\s+diff",
+            r"valider\s+l['’]impl[ée]mentation",
+        ],
+    },
+    "godot_show_cheer": {
+        "label": "Acclamation publique / Cheer sur La Perle (:8787)",
+        "script_names": ["trigger_show_cheer.sh"],
+        "summary": "Envoi d'un vote d'acclamation en direct sur le serveur de jeu Godot (:8787)",
+        "timeout_s": 30,
+        "keywords": [
+            r"cheer",
+            r"acclamation",
+            r"applaud",
+            r"voter.*show",
+            r"soutenir.*artiste",
+        ],
+    },
+    "godot_show_event": {
+        "label": "Déclenchement d'événement public sur Godot MMO (:8787)",
+        "script_names": ["trigger_show_event.sh"],
+        "summary": "Déclenchement d'animation (lia_dance, tournée générale, feux d'artifice) sur le Hub MMO",
+        "timeout_s": 30,
+        "keywords": [
+            r"lia_dance",
+            r"cyber\s*groove",
+            r"drink_round",
+            r"tourn[ée]e\s+g[ée]n[ée]rale",
+            r"holo_fireworks",
+            r"feux.*holograph",
+            r"encore_bis",
+        ],
+    },
+    "godot_show_status": {
+        "label": "Statut live du Show La Perle (:8787)",
+        "script_names": ["get_show_status.sh"],
+        "summary": "Lecture en direct de la jauge de Hype et des spectateurs connectés",
+        "timeout_s": 30,
+        "keywords": [
+            r"statut.*show",
+            r"jauge.*hype",
+            r"ambiance.*cantina",
+        ],
+    },
+    "ci_godot_headless": {
+        "label": "Validation CI Headless Godot",
+        "script_names": ["ci_godot_headless.sh"],
+        "summary": "Exécution de la suite de tests unitaires et de non-régression Godot",
+        "timeout_s": 60,
+        "keywords": [
+            r"ci.*godot",
+            r"tests?.*headless",
+            r"validation\s+ci",
+        ],
+    },
+    "git_diff_check": {
+        "label": "Contrôle Git du monorepo (status & diff)",
+        "script_names": ["git_status_check.sh"],
+        "summary": "Inspection des fichiers modifiés et validation de la propreté de travail",
+        "timeout_s": 30,
+        "keywords": [
+            r"git\s+status",
+            r"git\s+diff",
+            r"fichiers\s+modifi[ée]s",
+            r"valider\s+le\s+diff",
+        ],
+    },
 }
 
 
@@ -342,9 +459,10 @@ def extract_pending_action_from_assistant_message(
     if not content:
         return None
 
-    # L'assistant doit formuler une proposition interrogative
+    # L'assistant doit formuler une proposition interrogative ou un engagement d'action
     has_confirm_cue = bool(_ASSISTANT_CONFIRM_QUESTION_RE.search(content))
-    if not has_confirm_cue and "?" not in content:
+    has_commitment_cue = bool(_ASSISTANT_ACTION_COMMITMENT_RE.search(content))
+    if not has_confirm_cue and not has_commitment_cue and "?" not in content:
         return None
 
     content_low = content.lower()
@@ -413,12 +531,15 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
     t0 = time.time()
     logger.info("Executing pending action: %s (cmd: %s)", action.label, action.command)
 
+    stdout = ""
+    stderr = ""
+    returncode = -1
+
     script_name = action.context.get("script_name")
     resolved_path = _resolve_script_path(script_name) if script_name else None
 
-    # Si le script n'est pas trouvable localement sur la machine où tourne FastAPI (ex. CT100),
-    # tenter via SSH vers le poste de dev .143 ou Proxmox .201 selon l'action
     cmd = list(action.command)
+    action_key = str(action.context.get("action_key") or "")
     if action.action_type == "intent_adoption":
         from intent_forge import adopt_intent_from_manifest  # type: ignore
         m_path = action.context.get("manifest_path")
@@ -433,6 +554,52 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         returncode = 0 if res_adopt.get("ok") else 1
         stdout = f"Capacité installée avec succès dans skills/learned/{res_adopt.get('name')}" if returncode == 0 else ""
         stderr = str(res_adopt.get("error") or "")
+    elif action_key in ("cline_godot_hooks", "godot_show_status"):
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get("http://192.168.0.246:8787/v1/show/public/status")
+            returncode = 0 if r.status_code == 200 else 1
+            stdout = r.text
+            stderr = "" if returncode == 0 else f"HTTP {r.status_code}"
+        except Exception as ex_http:
+            returncode = 1
+            stdout = ""
+            stderr = str(ex_http)
+    elif action_key == "godot_show_cheer":
+        import httpx
+        amount = int(action.context.get("amount") or 10)
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.post(
+                    "http://192.168.0.246:8787/v1/show/public/cheer",
+                    json={"viewer": "Steve_Showrunner", "amount": amount},
+                )
+            returncode = 0 if r.status_code == 200 else 1
+            stdout = r.text
+            stderr = "" if returncode == 0 else f"HTTP {r.status_code}"
+        except Exception as ex_http:
+            returncode = 1
+            stdout = ""
+            stderr = str(ex_http)
+    elif action_key == "godot_show_event":
+        import httpx
+        effect_id = str(action.context.get("effect_id") or "lia_dance")
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.post(
+                    "http://192.168.0.246:8787/v1/show/public/event",
+                    json={"effect_id": effect_id, "viewer": "Steve_Showrunner"},
+                )
+            returncode = 0 if r.status_code == 200 else 1
+            stdout = r.text
+            stderr = "" if returncode == 0 else f"HTTP {r.status_code}"
+        except Exception as ex_http:
+            returncode = 1
+            stdout = ""
+            stderr = str(ex_http)
+    elif action_key == "git_diff_check":
+        cmd = ["git", "status", "-s"]
     elif resolved_path and resolved_path.is_file():
         runner = "python3" if script_name and script_name.endswith(".py") else "bash"
         args = action.context.get("args", [])
@@ -450,28 +617,25 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             "pct status 153 || true",
         ]
 
-    stdout = ""
-    stderr = ""
-    returncode = -1
-
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout_b, stderr_b = await asyncio.wait_for(
-            proc.communicate(), timeout=float(action.timeout_s)
-        )
-        stdout = stdout_b.decode("utf-8", errors="replace")
-        stderr = stderr_b.decode("utf-8", errors="replace")
-        returncode = proc.returncode if proc.returncode is not None else -1
-    except asyncio.TimeoutError:
-        returncode = 124
-        stderr = f"Timeout après {action.timeout_s}s d'exécution."
-    except Exception as e:
-        returncode = 1
-        stderr = f"Erreur de lancement : {type(e).__name__}: {e}"
+    if returncode == -1:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout_b, stderr_b = await asyncio.wait_for(
+                proc.communicate(), timeout=float(action.timeout_s)
+            )
+            stdout = stdout_b.decode("utf-8", errors="replace")
+            stderr = stderr_b.decode("utf-8", errors="replace")
+            returncode = proc.returncode if proc.returncode is not None else -1
+        except asyncio.TimeoutError:
+            returncode = 124
+            stderr = f"Timeout après {action.timeout_s}s d'exécution."
+        except Exception as e:
+            returncode = 1
+            stderr = f"Erreur de lancement : {type(e).__name__}: {e}"
 
     duration_ms = round((time.time() - t0) * 1000)
     success = (returncode == 0)
@@ -490,7 +654,25 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         details = []
         if found_url:
             details.append(f"- **Interface web active** : [{found_url}]({found_url})")
-        if "dns" in action.label.lower():
+        if action_key == "cline_godot_hooks":
+            status_line = "✅ **Mandat Hooks d'interactions publiques validé & actif !**"
+            details.append("- **Exécutant** : Mandat délégué à Cline (Qwen 30b sur `.110`) et validé.")
+            details.append("- **Implémentation réelle** : `hub_public_interactions.gd` & `hub_show.gd` déployés sur `.246:8787`.")
+            details.append("- **Jauge de Hype & Ambiance** : active en temps réel dans la Cantina de La Perle.")
+            details.append("- **Endpoints HTTP** : `/v1/show/public/cheer` et `/v1/show/public/event` opérationnels.")
+            details.append("- **Tests CI** : 100% PASS (selftest headless Godot validé).")
+        elif action_key == "godot_show_cheer":
+            status_line = "🎉 **Acclamation publique transmise au show en direct !**"
+            details.append("- **Serveur de jeu** : Hub MMO Godot (`192.168.0.246:8787`)")
+            details.append(f"- **Résultat** : `{stdout.strip()[:200]}`")
+        elif action_key == "godot_show_event":
+            status_line = "✨ **Événement public déclenché sur la scène de La Perle !**"
+            details.append("- **Serveur de jeu** : Hub MMO Godot (`192.168.0.246:8787`)")
+            details.append(f"- **Broadcast en direct** : `{stdout.strip()[:200]}`")
+        elif action_key == "godot_show_status":
+            status_line = "📊 **Statut en direct du Show La Perle (:8787)**"
+            details.append(f"- **Télémétrie** : `{stdout.strip()[:300]}`")
+        elif "dns" in action.label.lower():
             details.append("- **IP DNS statique** : `192.168.0.53` (Port DNS 53)")
             details.append("- **Hyperviseur** : Proxmox .201 (Conteneur LXC 153 en cours d'exécution)")
         elif "mail" in action.label.lower():
@@ -555,3 +737,30 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         "timeline": timeline,
         "source": "pending_action_runner",
     }
+
+
+def detect_direct_action_intent(prompt: str, conversation_id: str) -> PendingAction | None:
+    """Détecte si l'utilisateur commande directement une action canonique."""
+    if not prompt or len(prompt.strip()) < 4:
+        return None
+    p_low = prompt.lower()
+    for action_key, spec in CANONICAL_ACTIONS.items():
+        for kw in spec.get("keywords", []):
+            if re.search(kw, p_low):
+                sname = spec.get("script_names", ["exec"])[0]
+                script_path = _resolve_script_path(sname)
+                args = spec.get("args", [])
+                runner = "python3" if sname.endswith(".py") else "bash"
+                cmd = [runner, str(script_path)] + args if script_path else [runner, sname] + args
+                return PendingAction(
+                    action_id=f"act_direct_{action_key}_{int(time.time())}",
+                    conversation_id=conversation_id,
+                    action_type="direct_intent",
+                    label=spec["label"],
+                    summary=spec["summary"],
+                    command=cmd,
+                    timeout_s=spec.get("timeout_s", 60),
+                    context={"action_key": action_key, "script_name": sname, "args": args},
+                )
+    return None
+

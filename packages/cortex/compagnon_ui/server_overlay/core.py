@@ -4,6 +4,8 @@ Routes racine historiquement inline dans `app/factory.py` : /history, /models, /
 
 from __future__ import annotations
 
+import logging
+import re
 import time
 from typing import Any
 
@@ -189,6 +191,22 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
 
     if get_pending_action:
         pending = get_pending_action(cid)
+        if not pending and is_confirmation_affirmative(prompt):
+            # Tenter de reconstituer l'action depuis les derniers tours de la conversation
+            try:
+                from src.services.conversation_memory import load_conversation_for_ui
+                stored_conv = await load_conversation_for_ui(llm_router, cid)
+                turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
+                for turn in reversed(turns):
+                    r_text = str(turn.get("response") or turn.get("content") or "")
+                    if r_text:
+                        recov = extract_pending_action_from_assistant_message(r_text, cid)
+                        if recov:
+                            pending = recov
+                            break
+            except Exception:
+                pass
+
         if pending:
             if is_confirmation_negative(prompt):
                 clear_pending_action(cid)
@@ -201,6 +219,34 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             if is_confirmation_affirmative(prompt):
                 clear_pending_action(cid)
                 return await execute_pending_action(pending)
+
+    # Phase 2b : Vérification si le prompt commande directement une action canonique
+    try:
+        from src.services.pending_actions import detect_direct_action_intent
+    except ImportError:
+        try:
+            from pending_actions import detect_direct_action_intent  # type: ignore
+        except ImportError:
+            detect_direct_action_intent = None  # type: ignore
+
+    if detect_direct_action_intent and get_pending_action:
+        direct_action = detect_direct_action_intent(prompt, cid)
+        if direct_action:
+            if re.search(r"(?i)\b(lance|ex[ée]cute|d[ée]clenche|fais|envoie|mandate|active|applique)\b", prompt):
+                return await execute_pending_action(direct_action)
+            else:
+                store_pending_action(cid, direct_action)
+                resp_text = (
+                    f"J'ai préparé l'action canonique **{direct_action.label}** ({direct_action.summary}). "
+                    "Souhaitez-vous que je l'exécute ?"
+                )
+                return {
+                    "ok": True,
+                    "content": resp_text,
+                    "response": resp_text,
+                    "source": "direct_action_prepared",
+                    "pending_action": direct_action.to_card_dict(),
+                }
 
     # Phase 3 : Vérification si le prompt déclenche une intention apprise L2
     try:
