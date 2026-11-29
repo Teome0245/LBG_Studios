@@ -480,3 +480,57 @@ def format_audit_text(probe: dict[str, Any]) -> str:
     if len(audit.get("ok_rows") or []) > 8:
         lines.append(f"  … +{len(audit['ok_rows']) - 8} OK")
     return "\n".join(lines)
+
+
+def add_freebox_download(download_url: str, *, filename: str | None = None) -> dict[str, Any]:
+    """Ajoute un téléchargement (URL HTTP/HTTPS ou lien magnet) dans le gestionnaire Freebox OS."""
+    if not freebox_configured():
+        return {"ok": False, "error": "Freebox API non configurée"}
+    if not download_url or not str(download_url).strip():
+        return {"ok": False, "error": "URL ou magnet vide"}
+    clean_url = str(download_url).strip()
+    try:
+        meta = discover_api()
+        sess = open_session(api_meta=meta)
+        token = sess["session_token"]
+        try:
+            base, _ = _api_base(meta)
+            target = f"{base}/downloads/add"
+            data_dict = {"download_url": clean_url}
+            if filename:
+                data_dict["filename"] = filename
+            data = urllib.parse.urlencode(data_dict).encode("utf-8")
+            headers = {
+                "Accept": "application/json",
+                "X-Fbx-App-Auth": token,
+                "Content-Type": "application/x-www-form-urlencoded",
+            }
+            req = urllib.request.Request(target, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=15.0, context=_ssl_context()) as resp:
+                res = json.loads(resp.read().decode("utf-8", errors="replace"))
+                if res.get("success"):
+                    task_id = (res.get("result") or {}).get("id")
+                    return {"ok": True, "task_id": task_id, "url": clean_url}
+                return {"ok": False, "error": res.get("msg") or res.get("error_code") or "erreur_inconnue"}
+        finally:
+            close_session(token, api_meta=meta)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def get_freebox_downloads() -> dict[str, Any]:
+    """Récupère la liste des téléchargements en cours sur Freebox OS."""
+    if not freebox_configured():
+        return {"ok": False, "error": "Freebox API non configurée", "downloads": []}
+    try:
+        meta = discover_api()
+        sess = open_session(api_meta=meta)
+        token = sess["session_token"]
+        try:
+            res = _request("GET", "/downloads/", session_token=token, api_meta=meta)
+            return {"ok": True, "downloads": res.get("result", [])}
+        finally:
+            close_session(token, api_meta=meta)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "downloads": []}
+
