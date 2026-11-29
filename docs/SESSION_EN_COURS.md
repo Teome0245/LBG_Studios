@@ -23,16 +23,18 @@
       * Mise à jour de `docs/GLADYS_EVOLUTION_2026.md` avec les 3 nouvelles sections.
       * Validation complète : suite backend Cortex **154 tests verts en 6.97s**.
 
-- 82. **Topologie Pilot Live (`#/topology`) : Cartographie des 37 PNJ et Affichage des LLMs Associés** :
+- 82. **Topologie Pilot Live (`#/topology`) : Cartographie des 37 PNJ, Méta-Conscience Bots & Stabilisation Physique** :
     - **Extension de la Topologie MMO (37 PNJ)** :
       * Passage de l'ancienne vue statique (17 PNJ pionniers partiels) à la cartographie complète des **30 PNJ actifs de la Phase 3 démographique** + **7 PNJ pionniers du lore**.
       * Déduplication canonique : fusion de l'ancien nœud statique `jax_moro` et du nœud vivant `barman_jax` en une seule entité canonique unifiée `jax_moro` (Tier 1 `lfm3`, Phase 1, Stanford Memory Stream SQLite).
     - **Rattachement et Visualisation des LLMs dans l'UI** :
-      * Attribution des métadonnées fines par PNJ : `llm_model` (`lfm3` ou `prime-npc:25m`), `llm_host` (`192.168.0.111:11434`), `llm_tier` (`Tier 1 Quêtes & Métiers` ou `Tier 2/3 Ambiance & Foule`), rôle, zone, et persistance mémoire cognitive.
-      * Mise à jour du composant drawer dans `packages/cortex/pilot_web/topology/topology_graph.js` pour afficher une fiche citoyen détaillée au clic avec bloc dédié "Cerveau LLM assigné".
+      * PNJ diégétiques : attribution de `llm_model` (`lfm3` ou `prime-npc:25m`), hôte `.111:11434`, palier de rôle et persistance mémoire cognitive.
+      * Bots Joueurs IA (O3) : distinction claire dans le drawer entre citoyen PNJ diégétique (dans la fiction) et Joueur IA (méta-conscience, jeu MMO, boucle décisionnelle + Bridge Studio Vulcan/Hermès).
+    - **Stabilisation Physique du Graphe (Boule Scrapaltaï & Super-Hubs)** :
+      * Problème : avec 61 arêtes connectées, la boule Scrapaltaï oscillait et dérivait sans fin sous les forces cumulées.
+      * Correction dans `topology_graph.js` : introduction d'une masse dynamique basée sur le degré du nœud et son type (masse x45 pour la planète Scrapaltaï, x35 pour Gladys), attraction centrale renforcée pour les ancres galactiques, clamping de vélocité et seuil d'extinction cinétique.
     - **Déploiement et Vérification en Direct sur la VM 140 (:8080)** :
-      * Synchronisation par rsync vers `/opt/LBG_IA_MMO/pilot_web/assets/topology_data.json` et `topology_graph.js`.
-      * Validation API temps réel : `curl http://192.168.0.140:8080/v1/pilot/topology?domain=mmo` renvoie bien 70 nœuds MMO dont 37 PNJ complets.
+      * Fichiers synchronisés sur `/opt/LBG_IA_MMO/pilot_web/` et validés par les tests CI.
 
 - 81. **Réalisation Complète du Plan d'Évolution Gladys (Phases 1 à 4 : Cerveau, Code Mode, Voix MMO & Sceptique Swarm)** :
     - **Phase 1 (Recherche Web Souveraine SearXNG 0€)** :

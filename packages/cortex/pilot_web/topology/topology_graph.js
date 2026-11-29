@@ -228,10 +228,11 @@
   }
 
   function simulate() {
-    const repulsion = 1350;
-    const springLen = 135;
-    const springK = 0.04;
-    const damping = 0.85;
+    const repulsion = 1450;
+    const springLen = 140;
+    const springK = 0.035;
+    const damping = 0.80;
+    const maxVelocity = 9.0;
 
     // Repulsion
     for (let i = 0; i < nodes.length; i++) {
@@ -240,15 +241,17 @@
         const b = nodes[j];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const distSq = dx * dx + dy * dy + 100;
+        const distSq = dx * dx + dy * dy + 150;
         const dist = Math.sqrt(distSq);
         const force = repulsion / distSq;
         const fx = (dx / dist) * force;
         const fy = (dy / dist) * force;
-        a.vx -= fx;
-        a.vy -= fy;
-        b.vx += fx;
-        b.vy += fy;
+        const massA = a.mass || 1.0;
+        const massB = b.mass || 1.0;
+        a.vx -= fx / massA;
+        a.vy -= fy / massA;
+        b.vx += fx / massB;
+        b.vy += fy / massB;
       }
     }
 
@@ -262,10 +265,12 @@
       const force = (dist - springLen) * springK;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
-      a.vx += fx;
-      a.vy += fy;
-      b.vx -= fx;
-      b.vy -= fy;
+      const massA = a.mass || 1.0;
+      const massB = b.mass || 1.0;
+      a.vx += fx / massA;
+      a.vy += fy / massA;
+      b.vx -= fx / massB;
+      b.vy -= fy / massB;
     });
 
     // Center gravity & update
@@ -273,10 +278,17 @@
     const cy = canvas.height / 2;
     nodes.forEach((n) => {
       if (n === dragNode) return;
-      n.vx += (cx - n.x) * 0.0018;
-      n.vy += (cy - n.y) * 0.0018;
+      const centerFactor = (n.type === "planet" || n.type === "organism") ? 0.005 : 0.0016;
+      n.vx += (cx - n.x) * centerFactor;
+      n.vy += (cy - n.y) * centerFactor;
       n.vx *= damping;
       n.vy *= damping;
+      // Clamping vélocité max pour amortir les oscillations violentes
+      n.vx = Math.max(-maxVelocity, Math.min(maxVelocity, n.vx));
+      n.vy = Math.max(-maxVelocity, Math.min(maxVelocity, n.vy));
+      // Seuil d'immobilité pour stopper le frétillement résiduel
+      if (Math.abs(n.vx) < 0.009) n.vx = 0;
+      if (Math.abs(n.vy) < 0.009) n.vy = 0;
       n.x += n.vx;
       n.y += n.vy;
     });
@@ -443,6 +455,15 @@
         if (node.linked_studio) {
           botHtml += `<div style="font-size:0.75rem;color:#c084fc;margin-top:4px;"><strong>Liaison Studio :</strong> ${node.linked_studio}</div>`;
         }
+        
+        // Bloc Méta-Conscience Joueur O3 vs PNJ Diégétique O2
+        botHtml += `<div style="background:rgba(15,23,42,0.75);border-left:3px solid #0284c7;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:8px;">`;
+        botHtml += `<div style="font-size:0.72rem;color:#94a3b8;font-weight:600;margin-bottom:2px;letter-spacing:0.5px;">NIVEAU DE CONSCIENCE :</div>`;
+        botHtml += `<div style="font-size:0.84rem;color:#38bdf8;font-weight:700;">🎮 Joueur IA (O3 — Méta-Joueur)</div>`;
+        botHtml += `<div style="font-size:0.75rem;color:#cbd5e1;line-height:1.35;margin-top:3px;">Ce n'est <em>pas</em> un citoyen PNJ diégétique : il sait qu'il joue au MMO, farme, s'équipe et explore le jeu comme un humain.</div>`;
+        botHtml += `<div style="font-size:0.72rem;color:#a855f7;margin-top:4px;"><strong>Cerveau :</strong> Loop Comportementale Hub (Godot) + Chat Persona LLM ${node.linked_studio ? `(Pont Studio : ${node.linked_studio})` : `(Autonome)`}</div>`;
+        botHtml += `</div>`;
+        
         botHtml += `</div>`;
         pathEl.innerHTML = botHtml;
       } else if (node.domain === "gladys") {
