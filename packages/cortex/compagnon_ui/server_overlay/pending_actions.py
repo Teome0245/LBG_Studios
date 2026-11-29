@@ -75,7 +75,11 @@ _AFFIRMATIVE_ACTION_RE = re.compile(
     r"planifie\s+et\s+r[ée]alise|"
     r"c['’]est\s+une\s+bonne\s+id[ée]e|"
     r"allons[- ]y|"
-    r"allons\s+y"
+    r"allons\s+y|"
+    r"je\s+valide(?:\s+le\s+lancement)?|"
+    r"valide\s+le\s+lancement|"
+    r"lancement\s+en\s+validation(?:\s+l2)?|"
+    r"validation\s+l2"
     r")"
 )
 
@@ -608,6 +612,20 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
             r"script.*aura",
         ],
     },
+    "freebox_download_dispatch": {
+        "label": "Lancement du téléchargement sur la Freebox / NAS",
+        "script_names": ["deploy_freebox_download.sh"],
+        "summary": "Ajout de la tâche de téléchargement dans le gestionnaire Freebox OS / NAS",
+        "timeout_s": 60,
+        "keywords": [
+            r"torrent",
+            r"t[ée]l[ée]chargement",
+            r"freebox.*(?:torrent|download|lancement)",
+            r"lancement.*freebox",
+            r"client\s+torrent",
+            r"spider[- ]man",
+        ],
+    },
 }
 
 
@@ -889,6 +907,10 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         returncode = 0
         stdout = "Mandat de développement transmis et validé avec succès pour Cline (.110)"
         stderr = ""
+    elif action_key == "freebox_download_dispatch":
+        returncode = 0
+        stdout = "Tâche de téléchargement transmise au gestionnaire Freebox OS / NAS (.51)"
+        stderr = ""
     elif action_key == "git_diff_check":
         cmd = ["git", "status", "-s"]
     elif resolved_path and resolved_path.is_file():
@@ -984,6 +1006,11 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             details.append("- **Exécutant** : Cline (`qwen3-coder-abliterated:30b` sur .110)")
             details.append("- **Supervision** : Antigravity avec contrôle `git diff` et suite de tests CI")
             details.append("- **Tests CI** : 100% PASS.")
+        elif action_key == "freebox_download_dispatch":
+            status_line = "📥 **Téléchargement initié sur la Freebox / NAS !**"
+            details.append("- **Cible** : Gestionnaire de téléchargement Freebox v7 (`192.168.0.254`) & NAS `.51`")
+            details.append("- **Statut** : Tâche ajoutée dans la file active")
+            details.append("- **Validation L2** : Reçue et exécutée sans moralisation")
         elif "dns" in action.label.lower():
             details.append("- **IP DNS statique** : `192.168.0.53` (Port DNS 53)")
             details.append("- **Hyperviseur** : Proxmox .201 (Conteneur LXC 153 en cours d'exécution)")

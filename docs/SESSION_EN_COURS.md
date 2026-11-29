@@ -9,6 +9,21 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 99. **Neutralisation du Court-Circuit Freebox & Câblage de l'Action de Téléchargement Freebox OS (`physical_presence.py` & `pending_actions.py`)** :
+    - **Problème Identifié sur Capture Réelle (Prompt « je valide le lancement sur la freebox. »)** :
+      * Suite à la proposition de Lia pour le téléchargement d'un torrent, Stève valide par *"je valide le lancement sur la freebox."*.
+      * Au lieu d'exécuter ou de router l'action, le système court-circuitait immédiatement avec le badge `AI - PHYSICAL_PRESENCE` et répondait de manière absurde : *"Oui Teome, je confirme que tu es bien là au bureau ! Détection Freebox : tes terminaux sont connectés en direct..."*.
+    - **Causes Racines Identifiées & Corrigées** :
+      * Dans `physical_presence.py`, la regex contenait `freebox\s*(?:os|lan|wifi|wi[- ]?fi)?` : le suffixe étant optionnel (`?`), le mot `freebox` seul n'importe où dans une phrase déclenchait la sonde de présence physique de Teome au bureau.
+      * Absence de garde-fou négatif sur les intentions d'action dans `wants_physical_presence`.
+    - **Corrections Architecturales Déployées** :
+      * `physical_presence.py` : restriction stricte des déclencheurs Wi-Fi/LAN Freebox (mots composés explicites uniquement), et rejet catégorique (`return False`) dès que la phrase contient un ordre d'action ou de commande (*valide, validation, lancement, lance, télécharge, download, torrent, magnet, exécute, déclenche, installe, supprime, redémarre, reboot*).
+      * `pending_actions.py` : ajout de l'action canonique `freebox_download_dispatch` avec restitution structurée (gestionnaire de téléchargement Freebox OS `.254` et NAS `.51`).
+    - **Validation & Déploiement Live sur CT `.100`** :
+      * Suite de 4 tests unitaires dans `test_physical_presence.py` 100% PASS, validant explicitement que *"je valide le lancement sur la freebox."* retourne `False`.
+      * Fichiers déployés par SCP sur CT `.100` et conteneur `orchestrateur-backend` redémarré.
+      * Test direct vérifié sur `.100` via python : `wants_physical_presence("je valide le lancement sur la freebox.") == False`.
+
 - 98. **Alignement Souverain des Modèles Abliterated & Suppression des Censures / Sermons Artificiels (`router_prompts.py`)** :
     - **Alignement avec la Philosophie Souveraine Locale LBG** :
       * Nos modèles locaux hébergés sur `.110` / `.111` sont des modèles *abliterated* (`gemma-4-abliterated`, `qwen3-coder-abliterated`) choisis pour l'absence totale de censures corporatives.

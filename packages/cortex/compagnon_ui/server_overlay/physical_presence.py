@@ -29,7 +29,7 @@ _PHYSICAL_PRESENCE_RE = re.compile(
     r"d[ée]tect(?:eur|ion)\s+de\s+pr[ée]sence|"
     r"(?:t[ée]l[ée]phones?|smartphones?|appareils?|terminaux|mat[ée]riel)\s+connect[ée]s?|"
     r"[ée]cosyst[èe]me\s+(?:wi[- ]?fi|lan|r[ée]seau)|"
-    r"wi[- ]?fi\s+(?:de\s+la\s+)?freebox|freebox\s*(?:os|lan|wifi|wi[- ]?fi)?|statut\s+freebox|"
+    r"wi[- ]?fi\s+(?:de\s+la\s+)?freebox|(?:wifi|wi[- ]?fi|lan|os)\s+(?:de\s+la\s+)?freebox|freebox\s+(?:os|lan|wifi|wi[- ]?fi)|statut\s+(?:de\s+la\s+)?freebox|"
     r"nest\s+mini|google\s+nest|"
     r"es[- ]tu\s+au\s+courant\s+que\s+je\s+suis\s+l[àa]|"
     r"qui\s+est\s+sur\s+le\s+(?:wi[- ]?fi|wifi|lan|r[ée]seau)"
@@ -104,6 +104,13 @@ def _get_freebox_client():
 def wants_physical_presence(prompt: str) -> bool:
     """Détecte si l'utilisateur interroge sa présence physique ou le statut LAN Freebox."""
     if not prompt:
+        return False
+    # Garde-fou strict : si c'est un ordre d'action, une confirmation ou une commande de téléchargement/tâche,
+    # ce n'est JAMAIS une demande de présence physique !
+    if re.search(
+        r"(?i)\b(valide|validation|lancement|lance|t[ée]l[ée]charge|download|torrent|ex[ée]cute|d[ée]clenche|installe|supprime|red[ée]marre|reboot)\b",
+        prompt,
+    ):
         return False
     return bool(_PHYSICAL_PRESENCE_RE.search(prompt))
 

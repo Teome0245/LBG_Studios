@@ -43,6 +43,9 @@ class PhysicalPresenceTests(unittest.TestCase):
             "status cortex",
             "quelle heure est-il à Lost Heaven ?",
             "qui es-tu ?",
+            "je valide le lancement sur la freebox.",
+            "télécharge le fichier sur la freebox",
+            "redémarre la freebox",
         ]
         for p in negative_prompts:
             self.assertFalse(pp.wants_physical_presence(p), f"Should NOT match: {p}")

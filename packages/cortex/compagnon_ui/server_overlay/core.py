@@ -238,7 +238,10 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
     if detect_direct_action_intent and get_pending_action:
         direct_action = detect_direct_action_intent(prompt, cid)
         if direct_action:
-            if re.search(r"(?i)\b(lance|ex[ée]cute|d[ée]clenche|fais|envoie|mandate|active|applique)\b", prompt):
+            if re.search(
+                r"(?i)\b(lance|lancement|ex[ée]cute|d[ée]clenche|fais|envoie|mandate|active|applique|valide)\b",
+                prompt,
+            ):
                 return await execute_pending_action(direct_action)
             else:
                 store_pending_action(cid, direct_action)
