@@ -17,54 +17,24 @@
   <div class="pilot-shell-bar">
     <div class="pilot-shell-brand"><strong>LBG Studios</strong> <span class="muted">compagnon</span></div>
     <nav class="pilot-nav" id="pilot-nav" aria-label="Navigation pilot">
-      <a href="http://192.168.0.100:5174/" target="_blank" rel="noopener noreferrer" title="Compagnon — chat produit">Compagnon</a>
+      <a href="http://192.168.0.100:5174/" target="_blank" rel="noopener noreferrer" style="color:#2dd4bf;font-weight:600;" title="Ouvrir le Compagnon produit (Lia sur .100:5174)">✨ Compagnon Lia</a>
       <a href="#/" data-nav-route="home">Accueil</a>
-      <details class="pilot-nav-group" data-nav-group="studio">
-        <summary>Studio</summary>
+      <a href="#/team/office?view=map" data-nav-route="team_office" title="Bureau virtuel des agents (Phaser Pixel-Art)">🏢 Bureau 2D</a>
+      <a href="#/team/brain" data-nav-route="team_brain" title="Cerveau 3D &amp; Activité synaptique">🧠 Cerveau 3D</a>
+      <a href="#/topology" data-nav-route="topology" title="Topologie Second Brain &amp; Conscience">🕸️ Topologie</a>
+      <a href="#/ops" data-nav-route="ops" title="Santé LAN, Proxmox &amp; Services">⚡ Santé Ops</a>
+      <a href="#/desktop?launch=launchpad" data-nav-route="desktop" title="Lancer le client MMO Prime / Godot">🎮 Jeu Prime</a>
+      <details class="pilot-nav-group" data-nav-group="lab">
+        <summary>Outils &amp; Lab</summary>
         <div class="pilot-nav-menu">
-          <a href="http://192.168.0.100:5174/" target="_blank" rel="noopener noreferrer">Compagnon 5174</a>
-          <a href="#/assistant" data-nav-route="assistant">Compagnon (Pilot)</a>
-          <a href="#/chat" data-nav-route="chat">Chat lab</a>
+          <a href="#/team" data-nav-route="team">File tâches équipe</a>
           <a href="#/jobs" data-nav-route="jobs">Jobs <span id="jobs-nav-badge" class="jobs-badge jobs-badge--waiting_approval" style="display:none; margin-left:0.25rem;">!</span></a>
-          <a href="#/providers" data-nav-route="providers" title="Catalogue LLM (proxy Orch)">Providers</a>
-        </div>
-      </details>
-      <details class="pilot-nav-group" data-nav-group="campus">
-        <summary>Campus</summary>
-        <div class="pilot-nav-menu">
-          <a href="#/team" data-nav-route="team">File tâches</a>
-          <a href="#/team/office" data-nav-route="team_office">Bureau</a>
-          <a href="#/team/brain" data-nav-route="team_brain">Cerveau 3D 🧠</a>
-          <a href="#/team/fleet" data-nav-route="team_fleet">Fleet</a>
-          <a href="#/team/metrics" data-nav-route="team_metrics">Métriques</a>
-          <a href="#/topology" data-nav-route="topology" title="Topologie Second Brain &amp; Lore">Topologie 🕸️</a>
-          <a href="#/agents/map" data-nav-route="agents_map" title="Carte agents (proxy Orch)">Carte agents</a>
-        </div>
-      </details>
-      <details class="pilot-nav-group" data-nav-group="ops">
-        <summary>Ops</summary>
-        <div class="pilot-nav-menu">
-          <a href="#/ops" data-nav-route="ops">Santé</a>
-          <a href="#/desktop" data-nav-route="desktop">Desktop</a>
-          <a href="http://192.168.0.100:8093/pilot/#/cockpit" target="_blank" rel="noopener noreferrer" title="Cockpit P03 — infra LAN (CT .100)">Cockpit</a>
-        </div>
-      </details>
-      <details class="pilot-nav-group" data-nav-group="jeu">
-        <summary>Jeu</summary>
-        <div class="pilot-nav-menu">
-          <a href="#/hunt" data-nav-route="hunt">Cour de chasse</a>
-          <a href="#/desktop?launch=godot">Godot</a>
-          <a href="#/desktop?launch=launchpad">Launchpad</a>
-          <a href="http://192.168.0.246:8792/" target="_blank" rel="noopener noreferrer" title="Prime — état &amp; comptes Core3">Prime 246</a>
-          <a href="http://192.168.0.245:8792/" target="_blank" rel="noopener noreferrer" title="PreCU — état &amp; comptes Core3">PreCU 245</a>
-        </div>
-      </details>
-      <details class="pilot-nav-group" data-nav-group="projet">
-        <summary>Projet</summary>
-        <div class="pilot-nav-menu">
+          <a href="#/desktop" data-nav-route="desktop">Actions poste (Desktop)</a>
           <a href="#/pm" data-nav-route="pm">Chef de projet</a>
-          <a href="#/lyra" data-nav-route="lyra">Lyra</a>
-          <a href="#/providers" data-nav-route="providers">Providers</a>
+          <a href="#/lyra" data-nav-route="lyra">Conscience Lyra</a>
+          <a href="#/providers" data-nav-route="providers">Providers LLM</a>
+          <a href="#/hunt" data-nav-route="hunt">Cour de chasse sandbox</a>
+          <a href="http://192.168.0.100:8093/pilot/#/cockpit" target="_blank" rel="noopener noreferrer" title="Cockpit P03 — infra LAN (CT .100)">Cockpit P03</a>
         </div>
       </details>
     </nav>
@@ -698,19 +668,24 @@
         <span id="desktop-dictation-hint">—</span>
       </p>
 
-      <label for="desktop-action" style="margin-top:0.75rem">Action poste (<code>desktop_action</code> JSON)</label>
-      <textarea id="desktop-action" rows="6" style="font-family: ui-monospace, monospace; font-size: 0.85rem;">{
+      <details style="margin-top:0.85rem;max-width:48rem">
+        <summary class="muted" style="cursor:pointer;font-size:0.86rem;font-weight:600;padding:0.25rem 0;">▸ Paramètres avancés &amp; JSON brut (action, context, token)</summary>
+        <div style="margin-top:0.5rem;">
+          <label for="desktop-action">Action poste (<code>desktop_action</code> JSON)</label>
+          <textarea id="desktop-action" rows="5" style="font-family: ui-monospace, monospace; font-size: 0.85rem;">{
   "kind": "open_url",
   "url": "https://example.org"
 }</textarea>
 
-      <label for="desktop-context" style="margin-top:0.75rem">context (JSON) — optionnel</label>
-      <textarea id="desktop-context" rows="7" style="font-family: ui-monospace, monospace; font-size: 0.85rem;">{
+          <label for="desktop-context" style="margin-top:0.75rem">context (JSON) — optionnel</label>
+          <textarea id="desktop-context" rows="5" style="font-family: ui-monospace, monospace; font-size: 0.85rem;">{
   "desktop_dry_run": true,
   "history": []
 }</textarea>
-      <label for="desktop-approval" style="margin-top:0.75rem">Approval token (actions réelles)</label>
-      <input type="password" id="desktop-approval" placeholder="desktop_approval (stocké localement)" autocomplete="off" />
+          <label for="desktop-approval" style="margin-top:0.75rem">Approval token (actions réelles)</label>
+          <input type="password" id="desktop-approval" placeholder="desktop_approval (stocké localement)" autocomplete="off" />
+        </div>
+      </details>
 
       <label style="margin-top:0.65rem;display:flex;align-items:flex-start;gap:0.45rem;max-width:44rem;">
         <input type="checkbox" id="desktop-dry-run-toggle" checked style="margin-top:0.2rem" />
@@ -888,35 +863,40 @@
       <div class="col">
         <section>
           <div class="panel-title"><h2>Nouvelle tâche</h2></div>
-          <p class="muted" style="font-size:0.85rem; margin:0 0 0.45rem 0;">Raccourcis (configurent le formulaire) :</p>
+          <p class="muted" style="font-size:0.85rem; margin:0 0 0.45rem 0;">Raccourcis principaux :</p>
           <div id="team-presets" style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.65rem;">
             <button type="button" class="preset" data-team-preset="smoke_lan" title="Clic : configurer · double-clic : lancer">Smoke LAN</button>
             <button type="button" class="preset" data-team-preset="probe_ia" title="Clic : configurer · double-clic : lancer">Sonde joueurs IA</button>
             <button type="button" class="preset" data-team-preset="brief_reunif" title="Clic : configurer · double-clic : lancer">Brief réunification</button>
-            <button type="button" class="preset" data-team-preset="autoconsult" title="Round Fable — Thémis consulte toute l'équipe">Autoconsult équipe</button>
-            <button type="button" class="preset" data-team-preset="evolution_sprint" title="Sprint 7j — audit full + L1 auto / L2 Pilot">Sprint évolution</button>
             <button type="button" class="preset" data-team-preset="godot_supervise" title="Superviseur autonome Godot + sidecar 246">Supervise Godot</button>
-            <button type="button" class="preset" data-team-preset="godot_lbg_ws2" title="Audit lbg-ws/2 + forge Dédale">Audit lbg-ws/2</button>
-            <button type="button" class="preset" data-team-preset="infographiste_ia" title="Pygmalion — manifest GLB Godot + pipeline assets">Infographiste IA</button>
-            <button type="button" class="preset" data-team-preset="mesh_3d" title="Pygmalion — ComfyUI concept + TRELLIS.2 mesh (GPU worker)">Mesh 3D</button>
-            <button type="button" class="preset" data-team-preset="soe_m3" title="SOE M3 — login + zone UDP Prime">SOE M3</button>
-            <button type="button" class="preset" data-team-preset="soe_m5" title="SOE M5 — play ZQSD prime_controller">SOE M5</button>
-            <button type="button" class="preset" data-team-preset="zb0_audit" title="Audit ZB-0 LbgZoneBridge C++">Audit ZB-0</button>
-            <button type="button" class="preset" data-team-preset="zb1_audit" title="Audit ZB-1 export JSON live gateway">Audit ZB-1</button>
-            <button type="button" class="preset" data-team-preset="parallel_prime" title="Vulcan plan build + ZB-1 en parallèle">Prime //</button>
-            <button type="button" class="preset" data-team-preset="m9_planete" title="M9a Scrapaltai texture + POI sync">M9 planète</button>
-            <button type="button" class="preset" data-team-preset="m9_minimap" title="M9b minimap HUD style SWG">M9 minimap</button>
-            <button type="button" class="preset" data-team-preset="m9_carte_m" title="M9c carte M + waypoints">M9 carte M</button>
-            <button type="button" class="preset" data-team-preset="m9_full" title="M9 complet Scrapaltai 2D">M9 complet</button>
-            <button type="button" class="preset" data-team-preset="iris_m9" title="Iris dev Godot — audit M9 complet">Iris M9</button>
-            <button type="button" class="preset" data-team-preset="iris_m9c" title="Iris — carte M + waypoints">Iris carte M</button>
-            <button type="button" class="preset" data-team-preset="iris_forge_m9" title="Iris — forge patches GDScript depuis gaps M9">Iris forge M9</button>
-            <button type="button" class="preset" data-team-preset="hermes_soe" title="Hermès — SOE + gateway live">Hermès SOE</button>
-            <button type="button" class="preset" data-team-preset="client_live" title="M3 + M5 + ZB-0 + lbg-ws/2">Client live</button>
-            <button type="button" class="preset" data-team-preset="validate_godot" title="Smokes + checklist lancement Godot">Valider client</button>
-            <button type="button" class="preset" data-team-preset="think_lia" title="Clic : configurer · double-clic : créer (L2)">Think Lia</button>
-            <button type="button" class="preset" data-team-preset="plan_llm_demo" title="Remplit un objectif NL sans mots-clés + lance le plan (LLM si activé)">Plan LLM démo</button>
           </div>
+          <details style="margin-bottom:0.65rem">
+            <summary class="muted" style="cursor:pointer;font-size:0.84rem;padding:0.25rem 0;">▸ Autres raccourcis spécialisés (20+ dev/godot/m9)...</summary>
+            <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.45rem; padding:0.4rem; background:rgba(0,0,0,0.02); border-radius:6px;">
+              <button type="button" class="preset" data-team-preset="autoconsult" title="Round Fable — Thémis consulte toute l'équipe">Autoconsult équipe</button>
+              <button type="button" class="preset" data-team-preset="evolution_sprint" title="Sprint 7j — audit full + L1 auto / L2 Pilot">Sprint évolution</button>
+              <button type="button" class="preset" data-team-preset="godot_lbg_ws2" title="Audit lbg-ws/2 + forge Dédale">Audit lbg-ws/2</button>
+              <button type="button" class="preset" data-team-preset="infographiste_ia" title="Pygmalion — manifest GLB Godot + pipeline assets">Infographiste IA</button>
+              <button type="button" class="preset" data-team-preset="mesh_3d" title="Pygmalion — ComfyUI concept + TRELLIS.2 mesh (GPU worker)">Mesh 3D</button>
+              <button type="button" class="preset" data-team-preset="soe_m3" title="SOE M3 — login + zone UDP Prime">SOE M3</button>
+              <button type="button" class="preset" data-team-preset="soe_m5" title="SOE M5 — play ZQSD prime_controller">SOE M5</button>
+              <button type="button" class="preset" data-team-preset="zb0_audit" title="Audit ZB-0 LbgZoneBridge C++">Audit ZB-0</button>
+              <button type="button" class="preset" data-team-preset="zb1_audit" title="Audit ZB-1 export JSON live gateway">Audit ZB-1</button>
+              <button type="button" class="preset" data-team-preset="parallel_prime" title="Vulcan plan build + ZB-1 en parallèle">Prime //</button>
+              <button type="button" class="preset" data-team-preset="m9_planete" title="M9a Scrapaltai texture + POI sync">M9 planète</button>
+              <button type="button" class="preset" data-team-preset="m9_minimap" title="M9b minimap HUD style SWG">M9 minimap</button>
+              <button type="button" class="preset" data-team-preset="m9_carte_m" title="M9c carte M + waypoints">M9 carte M</button>
+              <button type="button" class="preset" data-team-preset="m9_full" title="M9 complet Scrapaltai 2D">M9 complet</button>
+              <button type="button" class="preset" data-team-preset="iris_m9" title="Iris dev Godot — audit M9 complet">Iris M9</button>
+              <button type="button" class="preset" data-team-preset="iris_m9c" title="Iris — carte M + waypoints">Iris carte M</button>
+              <button type="button" class="preset" data-team-preset="iris_forge_m9" title="Iris — forge patches GDScript depuis gaps M9">Iris forge M9</button>
+              <button type="button" class="preset" data-team-preset="hermes_soe" title="Hermès — SOE + gateway live">Hermès SOE</button>
+              <button type="button" class="preset" data-team-preset="client_live" title="M3 + M5 + ZB-0 + lbg-ws/2">Client live</button>
+              <button type="button" class="preset" data-team-preset="validate_godot" title="Smokes + checklist lancement Godot">Valider client</button>
+              <button type="button" class="preset" data-team-preset="think_lia" title="Clic : configurer · double-clic : créer (L2)">Think Lia</button>
+              <button type="button" class="preset" data-team-preset="plan_llm_demo" title="Remplit un objectif NL sans mots-clés + lance le plan (LLM si activé)">Plan LLM démo</button>
+            </div>
+          </details>
           <details class="pilot-legacy-lab" id="team-legacy-lab-core3" style="margin-bottom:0.65rem">
             <summary>⊘ Ops serveur Prime 246 (Core3 build)</summary>
             <p class="legacy-banner">Builds C++ sur <code>246</code> — utile Jeu O2, pas le client web legacy. L2 requis pour compiler.</p>

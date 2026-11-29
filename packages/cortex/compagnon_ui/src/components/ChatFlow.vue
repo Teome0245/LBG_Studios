@@ -103,6 +103,23 @@ function pickMandate(intent) {
   })
 }
 
+function pickStarter(type) {
+  if (type === 'morning') {
+    const morning = recipeChips.find((r) => r.id === 'recipe_morning')
+    if (morning) pickRecipe(morning)
+    else queuePrompt('Fais mon brief du matin.')
+  } else if (type === 'selfcheck') {
+    const selfcheck = recipeChips.find((r) => r.id === 'recipe_selfcheck')
+    if (selfcheck) pickRecipe(selfcheck)
+    else queuePrompt('Fais un diagnostic santé et infra LAN.')
+  } else if (type === 'mmo_voice') {
+    queuePrompt('Fais-moi un résumé des voix PNJ du MMO Prime et de ton doublage Lia.')
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
+  } else if (type === 'chat') {
+    queuePrompt('Salut Lia, faisons le point sur le Studio et les prochaines priorités.')
+  }
+}
+
 async function pickRecipe(recipe) {
   if (!recipe || recipeBusy.value) return
   if (recipe.kind === 'ask' && recipe.prompt) {
@@ -329,95 +346,123 @@ function triggerCtrlK() {
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-extrabold font-outfit text-white tracking-tight mb-2">
-          Compagnon Studio
+          Bonjour Teome
         </h1>
-        <p class="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed mb-6">
-          Présent pour dialoguer, concevoir et agir sur le poste sous ton contrôle (L2).
+        <p class="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed mb-8">
+          Je suis Lia. Comment puis-je t'aider aujourd'hui sur le Studio ou le MMO ?
         </p>
 
-        <div
-          v-if="showMandateAsk"
-          class="w-full max-w-md mx-auto mb-6 rounded-2xl border border-teal-500/25 bg-teal-500/10 px-4 py-3.5 text-left"
-        >
-          <p class="text-[10px] uppercase tracking-wider text-teal-300/80 font-semibold mb-1.5">Priorité · mandat</p>
-          <p class="text-sm text-slate-200 leading-snug mb-3">{{ mandateAskMessage() }}</p>
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="chip in mandateChips"
-              :key="chip.id"
-              type="button"
-              class="rounded-xl border border-teal-400/35 bg-slate-950/50 px-3 py-1.5 text-xs font-medium text-teal-100 hover:bg-teal-500/20 hover:border-teal-300/50 transition-colors"
-              :title="chip.hint"
-              @click="pickMandate(chip)"
-            >
-              {{ chip.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="w-full max-w-lg mx-auto mb-6 text-left">
-          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2 px-1">
-            Recettes · job clair
-          </p>
-          <div class="flex flex-wrap gap-2 justify-center">
-            <button
-              v-for="r in recipeChips"
-              :key="r.id"
-              type="button"
-              class="rounded-xl border border-white/15 bg-slate-950/40 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-teal-500/15 hover:border-teal-400/40 hover:text-teal-100 transition-colors disabled:opacity-50"
-              :title="`${r.hint} · ${r.contract.objective}`"
-              :disabled="!!recipeBusy"
-              @click="pickRecipe(r)"
-            >
-              {{ recipeBusy === r.id ? '…' : r.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="w-full max-w-md mx-auto mb-5 text-left">
-          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2 px-1 text-center">
-            Rapports monde
-          </p>
-          <div class="flex flex-wrap gap-2 justify-center">
-            <button
-              v-for="c in WORLD_NOTIF_CATEGORIES"
-              :key="c.id"
-              type="button"
-              class="rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors"
-              :class="worldPrefs[c.id]
-                ? 'border-teal-400/40 bg-teal-500/15 text-teal-100'
-                : 'border-white/10 bg-slate-950/30 text-slate-500'"
-              :title="c.hint"
-              @click="toggleWorldPref(c.id)"
-            >
-              {{ c.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap gap-2 justify-center mb-4">
+        <!-- 4 Cartes d'actions directes style Claude/Cursor -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl mx-auto mb-6 text-left">
           <button
             type="button"
-            class="rounded-xl border border-white/15 bg-slate-950/40 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors"
-            title="Compacte le fil, garde mandat"
-            @click="onBreathe"
+            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-teal-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
+            @click="pickStarter('morning')"
           >
-            Respire
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">☀️</span>
+              <span class="text-xs font-semibold text-white group-hover:text-teal-300 transition-colors">Brief du matin</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">Point sur la veille, priorités et métriques du Studio.</p>
           </button>
+
           <button
             type="button"
-            class="rounded-xl border border-white/15 bg-slate-950/40 px-3 py-1.5 text-xs text-slate-300 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors"
-            title="Nouvelle conversation"
-            @click="onNewThread"
+            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-cyan-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
+            @click="pickStarter('selfcheck')"
           >
-            Nouveau fil
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">🔍</span>
+              <span class="text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">Audit Santé & Infra LAN</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">Sondes des VM Proxmox, Hub .246 et services actifs.</p>
+          </button>
+
+          <button
+            type="button"
+            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-purple-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
+            @click="pickStarter('mmo_voice')"
+          >
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">🎙️</span>
+              <span class="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">Voix PNJ & Dialogue</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">Tester le doublage vocal et les répliques de jeu.</p>
+          </button>
+
+          <button
+            type="button"
+            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-amber-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
+            @click="pickStarter('chat')"
+          >
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">💡</span>
+              <span class="text-xs font-semibold text-white group-hover:text-amber-300 transition-colors">Conception & Code</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">Échanger sur l'architecture, un bug ou une idée.</p>
           </button>
         </div>
+
+        <!-- Section avancée repliée pour ne jamais perdre les recettes existantes -->
+        <details class="w-full max-w-xl mx-auto mb-6 group">
+          <summary class="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-slate-200 uppercase tracking-wider py-2 flex items-center justify-center gap-1.5 transition-colors">
+            <span class="group-open:rotate-90 transition-transform">▸</span>
+            Options avancées & Recettes ({{ recipeChips.length }})
+          </summary>
+          <div class="mt-3 p-4 rounded-2xl border border-white/10 bg-slate-950/60 space-y-4 text-left">
+            <div v-if="showMandateAsk">
+              <p class="text-[10px] uppercase tracking-wider text-teal-300/80 font-semibold mb-1.5">Priorité · mandat</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="chip in mandateChips"
+                  :key="chip.id"
+                  type="button"
+                  class="rounded-xl border border-teal-400/35 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-teal-100 hover:bg-teal-500/20 transition-colors"
+                  @click="pickMandate(chip)"
+                >
+                  {{ chip.label }}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Recettes expertes</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="r in recipeChips"
+                  :key="r.id"
+                  type="button"
+                  class="rounded-xl border border-white/15 bg-slate-900/40 px-3 py-1.5 text-xs text-slate-200 hover:bg-teal-500/15 transition-colors"
+                  :disabled="!!recipeBusy"
+                  @click="pickRecipe(r)"
+                >
+                  {{ recipeBusy === r.id ? '…' : r.label }}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-2">Rapports monde</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="c in WORLD_NOTIF_CATEGORIES"
+                  :key="c.id"
+                  type="button"
+                  class="rounded-xl border px-3 py-1.5 text-xs transition-colors"
+                  :class="worldPrefs[c.id] ? 'border-teal-400/40 bg-teal-500/15 text-teal-100' : 'border-white/10 bg-slate-900/30 text-slate-500'"
+                  @click="toggleWorldPref(c.id)"
+                >
+                  {{ c.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </details>
 
         <p class="text-[11px] text-slate-500 font-mono">
           Écris ci-dessous · <button type="button" class="text-teal-400/90 hover:text-teal-300 underline-offset-2 hover:underline cursor-pointer" @click="triggerCtrlK">Ctrl+K</button> pour le pilotage · <span class="text-cyan-400/80">Agir</span> pour une action poste
         </p>
-        <p class="mt-3 text-[11px] text-teal-400/70">
+        <p class="mt-2 text-[11px] text-teal-400/70">
           Objectif actif · {{ studioGoalTitle }}
         </p>
       </div>

@@ -1,13 +1,40 @@
 <template>
   <div class="h-full flex flex-col">
 
-    <header class="px-4 py-2 border-b border-slate-800 bg-slate-900/40 backdrop-blur flex items-center justify-between">
-      <h2 class="text-xs font-semibold tracking-wide uppercase text-slate-300">
-        Monitoring
-      </h2>
+    <header class="px-3 py-2 border-b border-slate-800 bg-slate-900/60 backdrop-blur flex items-center justify-between gap-1">
+      <div class="flex items-center gap-1 bg-slate-950/60 p-0.5 rounded-lg border border-white/5">
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer"
+          :class="panelTab === 'avatar' ? 'bg-teal-500/20 text-teal-200 border border-teal-400/30 shadow-xs' : 'text-slate-400 hover:text-slate-200'"
+          title="Avatar 3D VRM Lia"
+          @click="panelTab = 'avatar'"
+        >
+          🎭 Lia 3D
+        </button>
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer"
+          :class="panelTab === 'office' ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shadow-xs' : 'text-slate-400 hover:text-slate-200'"
+          title="Bureau Virtuel 2D (Phaser)"
+          @click="panelTab = 'office'"
+        >
+          🏢 Bureau 2D
+        </button>
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer"
+          :class="panelTab === 'ops' ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 shadow-xs' : 'text-slate-400 hover:text-slate-200'"
+          title="Santé système, sondes et providers"
+          @click="panelTab = 'ops'"
+        >
+          ⚡ Ops
+        </button>
+      </div>
+
       <button
         type="button"
-        class="p-1 rounded text-slate-500 hover:text-white"
+        class="p-1 rounded text-slate-500 hover:text-white cursor-pointer"
         title="Masquer"
         @click="toggleMonitor"
       >
@@ -17,11 +44,58 @@
       </button>
     </header>
 
-    <div class="flex-1 px-4 py-3 space-y-4 text-xs overflow-y-auto scrollbar-custom">
-
-      <!-- Lyra en haut de colonne -->
+    <!-- Onglet 1 : Avatar 3D VRM (Lia) -->
+    <div v-show="panelTab === 'avatar'" class="flex-1 px-4 py-3 space-y-4 text-xs overflow-y-auto scrollbar-custom">
       <LyraPanel />
+      <!-- Statut Backend rapide sous Lyra -->
+      <div class="flex items-center gap-2 pt-2 border-t border-white/5">
+        <span
+          class="h-2 w-2 rounded-full flex-shrink-0"
+          :class="backendOnline ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'"
+        ></span>
+        <span class="opacity-70">Backend Cortex</span>
+        <span class="ml-auto font-semibold" :class="backendOnline ? 'text-emerald-300' : 'text-red-400'">
+          {{ backendOnline ? 'En ligne' : 'Hors ligne' }}
+        </span>
+      </div>
+    </div>
 
+    <!-- Onglet 2 : Bureau Virtuel 2D Phaser Pixel-Art -->
+    <div v-if="panelTab === 'office'" class="flex-1 flex flex-col h-full bg-slate-950 overflow-hidden">
+      <div class="flex items-center justify-between px-3 py-1.5 bg-slate-900/60 border-b border-slate-800 text-[10px] text-slate-400">
+        <span class="flex items-center gap-1.5 font-medium text-emerald-400">
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Bureau Virtuel (Phaser 2D)
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="hover:text-white cursor-pointer"
+            title="Recharger la carte"
+            @click="reloadOffice"
+          >
+            🔄
+          </button>
+          <a
+            :href="officeUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-white"
+            title="Ouvrir en plein écran sur Pilot"
+          >
+            ↗
+          </a>
+        </div>
+      </div>
+      <iframe
+        :key="officeKey"
+        :src="officeUrl"
+        class="flex-1 w-full h-full border-0 bg-slate-950"
+      ></iframe>
+    </div>
+
+    <!-- Onglet 3 : Ops, Roster & Sondes -->
+    <div v-show="panelTab === 'ops'" class="flex-1 px-4 py-3 space-y-4 text-xs overflow-y-auto scrollbar-custom">
       <!-- Statut Backend -->
       <div class="flex items-center gap-2">
         <span
@@ -142,13 +216,13 @@
           </div>
         </div>
       </div>
-
     </div>
+
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { http } from '@/api/http'
 import LyraPanel from './LyraPanel.vue'
@@ -157,6 +231,19 @@ import NewAgentStub from './NewAgentStub.vue'
 import { useLayout } from '../composables/useLayout'
 
 const { toggleMonitor } = useLayout()
+
+const panelTab = ref('avatar')
+const officeKey = ref(0)
+const officeUrl = computed(() => {
+  if (typeof window !== 'undefined' && window.location.hostname === '192.168.0.140') {
+    return '/pilot/#/team/office?view=map'
+  }
+  return 'http://192.168.0.140:8080/#/team/office?view=map'
+})
+
+function reloadOffice() {
+  officeKey.value += 1
+}
 
 const backendOnline = ref(false)
 const providerStats = ref({})

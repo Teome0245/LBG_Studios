@@ -52,7 +52,7 @@ const {
 
     <aside
       v-if="!monitorCollapsed"
-      class="hidden lg:flex w-72 glass-panel border-l border-white/5 flex-col h-full z-10 shrink-0"
+      class="hidden lg:flex w-80 xl:w-[420px] transition-[width] duration-200 glass-panel border-l border-white/5 flex-col h-full z-10 shrink-0"
     >
       <MonitoringPanel />
     </aside>

@@ -9,6 +9,24 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 84. **Refonte Ergonomique & Épuration des Interfaces (Compagnon UI & Pilot Web)** :
+    - **Compagnon UI (`ChatFlow.vue`)** :
+      * Épuration complète de l'accueil inspiré de l'ergonomie Cursor / Claude / Antigravity : salutation chaleureuse de Lia (« Bonjour Teome »), suppression du mur de 25+ boutons d'interrupteurs au profit de 4 cartes directes (☀️ Brief du matin, 🔍 Audit Santé LAN, 🎙️ Voix PNJ, 💡 Conception & Code).
+      * Mise sous accordéon replié des options expertes (mandats, 8 recettes, rapports monde) pour préserver toutes les capacités sans surcharger l'accueil.
+    - **MonitoringPanel Multi-Vues (`MonitoringPanel.vue` & `HomePage.vue`)** :
+      * Sélecteur d'onglets compact dans le volet droit :
+        1. `🎭 Lia 3D` : Avatar 3D VRM Three.js animé avec synchronisation vocale et humeur.
+        2. `🏢 Bureau 2D` : Intégration directe du Bureau Virtuel Pixel-Art (Phaser) pour voir les bots et agents travailler et se déplacer en direct dans la pièce.
+        3. `⚡ Ops` : Métriques backend, sondes LAN Proxmox et état des providers.
+      * Élargissement adaptatif du volet droit (`w-80 xl:w-[420px]`) pour une ergonomie optimale de la carte 2D.
+    - **Pilot Web (`pilot_web/index.html`)** :
+      * Remplacement des 6 menus déroulants complexes par une barre de navigation directe en 1 clic vers les 6 pages clés (`✨ Compagnon Lia`, `Accueil`, `🏢 Bureau 2D`, `🧠 Cerveau 3D`, `🕸️ Topologie`, `⚡ Santé Ops`, `🎮 Jeu Prime`).
+      * Regroupement des outils de diagnostic/lab dans un menu unique « Outils & Lab ».
+      * Rangement des formulaires JSON bruts et des 20+ raccourcis spécialisés sous des accordéons repliés pour supprimer la pollution visuelle.
+    - **Validation & Tests** :
+      * Builds Vite `compagnon_ui` et `pilot_web` validés en code 0.
+      * Suite de tests backend Cortex : **154 tests verts en 7.85s**.
+
 - 83. **Extensions Gladys A, B & D : APIs Publiques Gratuites, Pipeline Cinématique RTX 3060 & Sentinelle CPU** :
     - **Extension A (APIs Publiques Gratuites 0€)** :
       * Module `tools/gladys_public_apis.py` et skill `packages/cortex/skills/gladys-public-apis/`.
