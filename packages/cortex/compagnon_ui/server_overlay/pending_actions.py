@@ -618,12 +618,10 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
         "summary": "Ajout de la tâche de téléchargement dans le gestionnaire Freebox OS / NAS",
         "timeout_s": 60,
         "keywords": [
-            r"torrent",
-            r"t[ée]l[ée]chargement",
-            r"freebox.*(?:torrent|download|lancement)",
+            r"freebox.*(?:torrent|download|t[ée]l[ée]chargement|lancement)",
+            r"(?:lancer?|t[ée]l[ée]charger?|injecter?|ajouter?).*(?:sur|vers|dans).*(?:la\s+)?freebox",
             r"lancement.*freebox",
-            r"client\s+torrent",
-            r"spider[- ]man",
+            r"t[ée]l[ée]chargement.*freebox",
         ],
     },
 }
@@ -788,6 +786,14 @@ def extract_pending_action_from_assistant_message(
                 args = spec.get("args", [])
                 runner = "python3" if script_name.endswith(".py") else "bash"
                 cmd = [runner, str(script_path)] + args if script_path else [runner, script_name] + args
+                ctx = {"action_key": action_key, "script_name": script_name, "args": args}
+                if action_key == "freebox_download_dispatch":
+                    mag_m = re.search(r"(magnet:\?[^\s\"'<>]+)", content)
+                    url_m = re.search(r"(https?://[^\s\"'<>]+\.(?:torrent|iso|zip|mkv|mp4)[^\s\"'<>]*)", content)
+                    if mag_m:
+                        ctx["download_url"] = mag_m.group(1)
+                    elif url_m:
+                        ctx["download_url"] = url_m.group(1)
                 return PendingAction(
                     action_id=f"act_{action_key}_{int(time.time())}",
                     conversation_id=conversation_id,
@@ -796,7 +802,7 @@ def extract_pending_action_from_assistant_message(
                     summary=spec["summary"],
                     command=cmd,
                     timeout_s=spec.get("timeout_s", 120),
-                    context={"action_key": action_key, "script_name": script_name, "args": args},
+                    context=ctx,
                 )
 
     # Recherche générique d'un script .sh cité
@@ -909,28 +915,42 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         stderr = ""
     elif action_key == "freebox_download_dispatch":
         url = str(action.context.get("url") or action.context.get("download_url") or action.context.get("magnet") or "").strip()
-        if not url:
-            url = "https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-12.8.0-amd64-netinst.iso"
+        query = str(action.context.get("query") or action.context.get("search") or "").strip()
         try:
             try:
                 from src.services.physical_presence import _load_freebox_secrets
-                from src.services.freebox_client import add_freebox_download
+                from src.services.freebox_client import add_freebox_download, search_searxng_torrents
             except ImportError:
                 from physical_presence import _load_freebox_secrets  # type: ignore
-                from freebox_client import add_freebox_download  # type: ignore
+                from freebox_client import add_freebox_download, search_searxng_torrents  # type: ignore
             _load_freebox_secrets()
-            res_dl = add_freebox_download(url)
-            if res_dl.get("ok"):
-                task_id = res_dl.get("task_id")
-                returncode = 0
-                stdout = f"Tâche de téléchargement #{task_id} créée avec succès dans Freebox OS : {url}"
-                stderr = ""
-                action.context["task_id"] = task_id
-                action.context["download_url"] = url
-            else:
+
+            # Résolution dynamique via SearXNG si l'URL est vide mais un terme de recherche existe
+            if not url and query:
+                torrents = search_searxng_torrents(query, limit=3)
+                if torrents:
+                    url = torrents[0]["magnet"]
+                    action.context["task_title"] = torrents[0]["title"]
+                    action.context["download_url"] = url
+
+            if not url:
                 returncode = 1
                 stdout = ""
-                stderr = f"Erreur Freebox OS : {res_dl.get('error')}"
+                stderr = "Aucun lien magnet ou URL de téléchargement fourni. Veuillez spécifier l'URL ou le lien magnet."
+            else:
+                res_dl = add_freebox_download(url)
+                if res_dl.get("ok"):
+                    task_id = res_dl.get("task_id")
+                    task_title = action.context.get("task_title") or url
+                    returncode = 0
+                    stdout = f"Tâche de téléchargement #{task_id} créée avec succès dans Freebox OS : {task_title}"
+                    stderr = ""
+                    action.context["task_id"] = task_id
+                    action.context["download_url"] = url
+                else:
+                    returncode = 1
+                    stdout = ""
+                    stderr = f"Erreur Freebox OS : {res_dl.get('error')}"
         except Exception as e_fb:
             returncode = 1
             stdout = ""
@@ -1032,10 +1052,10 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             details.append("- **Tests CI** : 100% PASS.")
         elif action_key == "freebox_download_dispatch":
             task_id = action.context.get("task_id") or "active"
-            url_used = action.context.get("download_url") or "URL / Magnet transmis"
+            url_used = action.context.get("task_title") or action.context.get("download_url") or "URL / Magnet transmis"
             status_line = f"📥 **Téléchargement initié en direct sur Freebox OS (Tâche #{task_id}) !**"
             details.append("- **Cible** : Gestionnaire de téléchargement Freebox v7 (`192.168.0.254`)")
-            details.append(f"- **URL / Magnet injecté** : `{url_used}`")
+            details.append(f"- **Contenu injecté** : `{url_used}`")
             details.append("- **Statut dans Freebox OS** : Tâche ajoutée et visible en direct dans l'application Téléchargements")
             details.append("- **Validation L2** : Reçue et exécutée via l'API Freebox OS (sans moralisation)")
         elif "dns" in action.label.lower():
@@ -1129,6 +1149,23 @@ def detect_direct_action_intent(prompt: str, conversation_id: str) -> PendingAct
                 args = spec.get("args", [])
                 runner = "python3" if sname.endswith(".py") else "bash"
                 cmd = [runner, str(script_path)] + args if script_path else [runner, sname] + args
+                ctx = {"action_key": action_key, "script_name": sname, "args": args}
+                if action_key == "freebox_download_dispatch":
+                    mag_m = re.search(r"(magnet:\?[^\s\"'<>]+)", prompt)
+                    url_m = re.search(r"(https?://[^\s\"'<>]+\.(?:torrent|iso|zip|mkv|mp4)[^\s\"'<>]*)", prompt)
+                    if mag_m:
+                        ctx["download_url"] = mag_m.group(1)
+                    elif url_m:
+                        ctx["download_url"] = url_m.group(1)
+                    else:
+                        q_clean = re.sub(
+                            r"(?i)\b(lancer?|t[ée]l[ée]charger?|lancement|sur|vers|dans|la|le|les|des|un|une|du|de|d'|ce|n'est|pas|iso|debian|que|je|te|demande|c'est|freebox|gestionnaire|torrent|nas|en|vf|vostfr|direct|validation|l2)\b",
+                            " ",
+                            prompt,
+                        )
+                        q_clean = " ".join(q_clean.split())
+                        if q_clean and len(q_clean) > 2:
+                            ctx["query"] = f"{q_clean} French"
                 return PendingAction(
                     action_id=f"act_direct_{action_key}_{int(time.time())}",
                     conversation_id=conversation_id,
@@ -1137,7 +1174,7 @@ def detect_direct_action_intent(prompt: str, conversation_id: str) -> PendingAct
                     summary=spec["summary"],
                     command=cmd,
                     timeout_s=spec.get("timeout_s", 60),
-                    context={"action_key": action_key, "script_name": sname, "args": args},
+                    context=ctx,
                 )
     return None
 

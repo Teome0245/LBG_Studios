@@ -9,6 +9,23 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 101. **Suppression du Fallback Debian ISO, Recherche Torrents Réels SearXNG (`categories=files`) & Auto-Résolution Magnet (`freebox_client.py` & `pending_actions.py`)** :
+    - **Problème Identifié sur Captures Réelles (Injection d'une ISO Debian au lieu de Spider-Man)** :
+      * Stève a validé l'ActionCard L2 pour le téléchargement d'un torrent Spider-Man.
+      * Comme `action.context` ne contenait pas l'URL/magnet, un fallback statique de test vers `debian-12.8.0-amd64-netinst.iso` s'est injecté dans Freebox OS et a échoué avec *"Erreur : Ressource non trouvée"*.
+      * Stève a légitimement recadré : *"ce n'est pas une iso de debian que je te demande, c'est un torrent du dernier film spiderman en vf."*.
+      * De plus, les mots-clés de `freebox_download_dispatch` contenaient `spider[- ]man` et `torrent` seul, interceptant abusivement les messages de discussion sans action explicite de téléchargement vers la Freebox.
+    - **Corrections Architecturales Déployées** :
+      * **Suppression Définitive du Fallback Debian** : `pending_actions.py` n'invente plus jamais d'URL de substitution. En l'absence de lien ou de requête, il renvoie une erreur explicite sans injection fantôme.
+      * **Mots-clés Restreints** : `freebox_download_dispatch` ne se déclenche que si l'ordre mentionne explicitement la Freebox (ex: `lance le téléchargement sur la freebox`).
+      * **Moteur de Recherche Torrents Réels (`search_searxng_torrents`)** : implémentation dans `freebox_client.py` et `tools/gladys_web_search.py` avec `categories=files` interrogeant SearXNG (`http://192.168.0.143:8888`). Filtre anti-malware `.exe` et extraction des vrais liens magnets.
+      * **Auto-Résolution Dynamique** : si une commande de téléchargement Freebox contient un sujet ou un titre sans magnet (ex: `Spider-Man No Way Home`), le magnet est automatiquement résolu via SearXNG et injecté dans Freebox OS.
+      * **Nettoyage Freebox OS** : tâche de test #4 (Debian en erreur) supprimée de Freebox OS.
+    - **Validation & Tests** :
+      * 44/44 tests unitaires PASS (`test_pending_actions.py`, `test_physical_presence.py`, `test_chat_intent.py`) et Ruff clean.
+      * Test d'injection d'un vrai magnet Spider-Man VF dans Freebox OS : tâche créée avec succès (`status: downloading`), puis nettoyée.
+      * Déployé sur CT `.100` et conteneur `orchestrateur-backend` redémarré.
+
 - 100. **Câblage E2E & Validation Réelle du Downloader Freebox OS (`freebox_client.py` & `pending_actions.py`)** :
     - **Problème Identifié sur Capture Réelle (Application Téléchargements Freebox OS vide)** :
       * Après confirmation L2 de l'ActionCard `freebox_download_dispatch`, l'UI affichait que la tâche était ajoutée, mais la fenêtre Freebox OS 4.13 (`#Fbx.os.app.downloader.app`) restait vide (*0 tâche active*).

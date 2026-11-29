@@ -534,3 +534,54 @@ def get_freebox_downloads() -> dict[str, Any]:
     except Exception as exc:
         return {"ok": False, "error": str(exc), "downloads": []}
 
+
+def search_searxng_torrents(query: str, limit: int = 5) -> list[dict[str, Any]]:
+    """Recherche des liens magnets via SearXNG sur le LAN (catégorie files)."""
+    if not query or not str(query).strip():
+        return []
+    params = {"q": str(query).strip(), "categories": "files", "format": "json"}
+    encoded = urllib.parse.urlencode(params)
+    candidates = [
+        os.getenv("SEARXNG_URL", "http://192.168.0.143:8888"),
+        "http://192.168.0.143:8888",
+        "http://127.0.0.1:8888",
+    ]
+    seen: set[str] = set()
+    for base_url in [u for u in candidates if not (u in seen or seen.add(u))]:
+        target = f"{base_url.rstrip('/')}/search?{encoded}"
+        try:
+            req = urllib.request.Request(
+                target,
+                headers={"User-Agent": "Gladys-Cortex-Agent/1.0 (LBG Studios)"},
+            )
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
+                if resp.status != 200:
+                    continue
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                raw_results = data.get("results", [])
+                results = []
+                for item in raw_results:
+                    title = item.get("title", "")
+                    if title.lower().endswith(".exe") or ".exe" in title.lower():
+                        continue
+                    mag = item.get("magnetlink")
+                    item_url = item.get("url", "")
+                    if mag or item_url.endswith(".torrent") or "magnet:?" in item_url:
+                        results.append(
+                            {
+                                "title": title,
+                                "url": item_url,
+                                "magnet": mag or item_url,
+                                "engine": item.get("engine", ""),
+                                "filesize": item.get("filesize"),
+                            }
+                        )
+                        if len(results) >= limit:
+                            break
+                if results:
+                    return results
+        except Exception:
+            continue
+    return []
+
+

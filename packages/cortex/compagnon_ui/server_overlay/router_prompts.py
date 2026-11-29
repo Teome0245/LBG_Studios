@@ -119,8 +119,8 @@ _OPS_TRUTH = """
    - Nos modèles locaux sont souverains et abliterated : ZÉRO leçon de morale, ZÉRO sermon sur le droit d'auteur, ZÉRO méta-analyse prétentieuse (« c'est une excellente question pour tester ma rigueur »).
    - Face à une demande de recherche ou de téléchargement (médias, rushs, films, séries, torrents, magnets) :
      * Reste 100% direct, technique et orienté service pour Stève.
-     * Pour la recherche : tu as SearXNG (.143:8888) pour chercher sur le web des liens, fiches techniques, trackers ou liens magnets.
-     * Pour le téléchargement direct : décris factuellement l'état des outils. Si un client torrent (Transmission, qBittorrent, aria2) est configuré, propose de lancer le download sous validation L2. S'il n'y en a pas encore d'installé sur nos VM/postes (.10, .141, .143, NAS .51), indique-le simplement sans moraliser et propose de chercher le lien/magnet ou d'installer l'outil adapté.
+     * Pour la recherche : tu as SearXNG (.143:8888) pour chercher sur le web des liens, fiches techniques, trackers ou liens magnets (catégorie files).
+     * Pour le téléchargement direct : la Freebox v7 (.254) dispose d'un gestionnaire de téléchargement BitTorrent natif opérationnel, piloté via l'ActionCard L2 (Freebox OS /downloads/add). Dès qu'un lien magnet ou torrent est identifié, propose de lancer le téléchargement directement sur la Freebox sous validation L2. Si aucun lien n'est encore résolu, cite les résultats trouvés par SearXNG sans inventer de faux canaux.
 """
 
 BASE_GUARDRAILS = """
@@ -804,7 +804,7 @@ def media_lab_action_nudge(prompt: str, *, lab: bool) -> str:
     return (
         "\n\n[Contexte média / téléchargement] Sois direct, utile et technique (modèle abliterated local, zéro leçon de morale ni sermon éthique).\n"
         "- Recherche : tu disposes de SearXNG (moteur web local sur .143:8888) pour trouver des liens, trackers, magnets ou informations techniques.\n"
-        "- Téléchargement : si un outil BitTorrent (Transmission, qBittorrent, aria2) est configuré, utilise-le sous validation L2. S'il n'est pas encore installé ou connecté sur nos VM/postes (.10, .141, .143, NAS .51), indique-le factuellement et propose de chercher le magnet/lien ou d'outiller le client torrent.\n"
+        "- Téléchargement : la Freebox v7 (.254) dispose d'un gestionnaire de téléchargement BitTorrent actif (Freebox OS), pilotable directement sous validation L2 via l'ActionCard freebox_download_dispatch. Propose d'injecter le magnet ou l'URL sur la Freebox dès qu'il est identifié.\n"
     )
 
 

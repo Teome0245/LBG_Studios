@@ -368,6 +368,39 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(res.get("ok"))
         self.assertIn("Feedback Visuel VRM", res.get("content", ""))
 
+    async def test_freebox_download_dispatch_no_debian_fallback(self) -> None:
+        """Vérifie qu'aucune URL Debian n'est injectée comme fallback bidon."""
+        act = pa.PendingAction(
+            action_id="act_fb_no_url",
+            conversation_id="conv_fb_no_url",
+            action_type="script",
+            label="Téléchargement Freebox",
+            summary="Ajout tâche Freebox OS",
+            command=["bash", "deploy_freebox_download.sh"],
+            context={"action_key": "freebox_download_dispatch"},
+        )
+        res = await pa.execute_pending_action(act)
+        self.assertFalse(res.get("ok"))
+        self.assertNotIn("debian", str(res).lower())
+        self.assertIn("aucun lien magnet", str(res).lower())
+
+    def test_freebox_keywords_strict_and_query_extraction(self) -> None:
+        """Vérifie que la simple mention de spiderman ou torrent ne court-circuite pas le chat."""
+        clarification = "ce n'est pas une iso de debian que je te demande, c'est un torrent du dernier film spiderman en vf."
+        act_none = pa.detect_direct_action_intent(clarification, "c_clarif")
+        self.assertIsNone(act_none)
+
+        direct_cmd = "lance le téléchargement sur la freebox de Spider-Man No Way Home"
+        act_cmd = pa.detect_direct_action_intent(direct_cmd, "c_cmd")
+        self.assertIsNotNone(act_cmd)
+        self.assertEqual(act_cmd.context.get("action_key"), "freebox_download_dispatch")
+        self.assertIn("spider-man", act_cmd.context.get("query", "").lower())
+
+        magnet_cmd = "lance le téléchargement sur la freebox magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C"
+        act_mag = pa.detect_direct_action_intent(magnet_cmd, "c_mag")
+        self.assertIsNotNone(act_mag)
+        self.assertEqual(act_mag.context.get("download_url"), "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C")
+
 
 if __name__ == "__main__":
     unittest.main()
