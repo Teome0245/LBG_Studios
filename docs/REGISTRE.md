@@ -6,6 +6,7 @@
 **Objectif** : trois piliers — **O1 Compagnon** · **O2 MMO (banc d’essai)** · **O3 Joueurs IA** —  
 [`OBJECTIVES.md`](../OBJECTIVES.md) · restauration : [`RESTAURATION_PRODUIT.md`](RESTAURATION_PRODUIT.md).  
 **Organisme & Architecture globale** : [`ORGANISME_LBG.md`](ORGANISME_LBG.md) (Entité globale **Gladys**, incarnation **Lia**, organes d'action multimodaux `.10`/`.143`/`.140`/`.110`/`.246`).  
+**Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels : Recherche SearXNG local 0€, Code Mode (Programmatic Tool Calling), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
 **Priorités actuelles** : [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) (snapshot O1/O2/O3).  
 **Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge).  
 **Session en cours (Cursor ↔ Antigravity)** : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md).  

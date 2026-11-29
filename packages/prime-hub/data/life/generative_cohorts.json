@@ -1,5 +1,5 @@
 {
-  "active_phase": 1,
+  "active_phase": 3,
   "demographic_target": 300,
   "time_mode": "game_time",
   "time_dilation": 16.0,
@@ -31,7 +31,7 @@
       "duration_game_days": 7,
       "irl_duration_hours": 10.5,
       "target_population": 20,
-      "enabled": false,
+      "enabled": true,
       "npcs": [
         "npc:guerisseur_miran",
         "npc:core3_talen_ress",
@@ -50,7 +50,7 @@
       "duration_game_days": 7,
       "irl_duration_hours": 10.5,
       "target_population": 30,
-      "enabled": false,
+      "enabled": true,
       "npcs": [
         "npc:artiste_scene",
         "npc:armurier_kane",

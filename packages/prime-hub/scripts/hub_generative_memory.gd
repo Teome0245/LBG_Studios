@@ -29,7 +29,7 @@ static func get_shared():
 	return _instance
 
 
-func setup(custom_config_path: String = "") -> bool:
+func setup(custom_config_path: String = "", load_persisted: bool = true) -> bool:
 	var path := custom_config_path if not custom_config_path.is_empty() else _HubPaths.data_file(DEFAULT_CONFIG_PATH)
 	var loaded: Variant = _HubPaths.read_json(path)
 	if typeof(loaded) == TYPE_DICTIONARY:
@@ -37,8 +37,49 @@ func setup(custom_config_path: String = "") -> bool:
 	else:
 		config = _get_default_config()
 
+	if load_persisted:
+		var db = HubDbScript.get_shared()
+		if db != null and db.available:
+			var saved_phase: String = str(db.meta_get("generative_cohorts.active_phase", ""))
+			if not saved_phase.is_empty() and saved_phase.is_valid_int():
+				config["active_phase"] = int(saved_phase)
+
 	_apply_config()
 	return true
+
+
+func get_active_phase() -> int:
+	return int(config.get("active_phase", 1))
+
+
+func set_active_phase(new_phase: int, save_to_db: bool = true) -> void:
+	config["active_phase"] = new_phase
+	var phases: Dictionary = config.get("phases", {})
+	for p_key in phases.keys():
+		if int(p_key) <= new_phase:
+			phases[p_key]["enabled"] = true
+	if save_to_db:
+		var db = HubDbScript.get_shared()
+		if db != null and db.available:
+			db.meta_set("generative_cohorts.active_phase", str(new_phase))
+	_apply_config()
+
+
+func advance_phase_by_day(current_game_day: int) -> int:
+	var target_phase := 1
+	if current_game_day >= 29:
+		target_phase = 4
+	elif current_game_day >= 22:
+		target_phase = 3
+	elif current_game_day >= 15:
+		target_phase = 2
+	else:
+		target_phase = 1
+
+	var cur_phase := get_active_phase()
+	if target_phase > cur_phase:
+		set_active_phase(target_phase, true)
+	return get_active_phase()
 
 
 func _get_default_config() -> Dictionary:

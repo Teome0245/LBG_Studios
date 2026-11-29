@@ -116,6 +116,15 @@ func _init() -> void:
 	print("  - Rayon aggro hyène de nuit: %.1fm (base=%.1fm, mult=%.2f)" % [test_beast["aggro_r"] * mult, test_beast["aggro_r"], mult])
 	print("[+] PASS: Amplification de l'agressivité des prédateurs nocturnes validée")
 
+	# Test 8 : Persistance SQLite de l'horloge mondiale
+	clock.set_total_game_hours(590.0, true) # Jour 25
+	assert(clock.game_day == 25, "Le jour calculé doit être 25")
+	var clock2 = HubWorldClockScript.new()
+	clock2.setup(10.0, 60.0, Callable(), true)
+	assert(clock2.game_day == 25, "La nouvelle instance d'horloge doit restaurer le Jour 25 depuis SQLite")
+	assert(is_equal_approx(clock2.total_game_hours, 590.0), "total_game_hours restauré doit valoir 590.0")
+	print("[+] PASS: Persistance SQLite de l'horloge mondiale validée (Jour 25 / 590h restaurés)")
+
 	# Nettoyage propre
 	if sim.player_store != null:
 		sim.player_store.shutdown()

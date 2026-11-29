@@ -1,0 +1,10 @@
+{
+  "dialogue_id": "npc_tavernier_scrapaltai_01",
+  "text": "Approche de la cheminée voyageur. À Scrapaltai, la première chopine est toujours pour ceux qui bravent les tempêtes du désert.",
+  "archetype": "tavernier",
+  "voice": "fr-FR-HenriNeural",
+  "dsp": "warm",
+  "audio_file": "npc_tavernier_scrapaltai_01.ogg",
+  "duration_seconds": 8.47,
+  "godot_resource_path": "res://assets/audio/voices/npc_tavernier_scrapaltai_01.ogg"
+}

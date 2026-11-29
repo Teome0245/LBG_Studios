@@ -1,0 +1,10 @@
+{
+  "dialogue_id": "npc_droid_security_01",
+  "text": "Halte individu non identifié. Présentez votre accréditation impériale ou reculez de trois pas.",
+  "archetype": "droid_security",
+  "voice": "fr-FR-HenriNeural",
+  "dsp": "radio_droid",
+  "audio_file": "npc_droid_security_01.ogg",
+  "duration_seconds": 6.77,
+  "godot_resource_path": "res://assets/audio/voices/npc_droid_security_01.ogg"
+}

@@ -27,6 +27,7 @@ func _init() -> void:
 	print("[+] PASS: Service HubGenerativeMemory initialisé")
 
 	# 2. Vérification des cohortes (Phase 1 : 10 PNJ)
+	gen_svc.set_active_phase(1, false)
 	assert(gen_svc.is_npc_eligible("npc:core3_barman_jax"), "Jax doit être éligible en Phase 1")
 	assert(gen_svc.is_npc_eligible("npc:core3_daan_oth"), "Daan Oth doit être éligible en Phase 1")
 	assert(gen_svc.is_npc_eligible("npc:capitaine_vael"), "Vael doit être éligible en Phase 1")
@@ -34,6 +35,14 @@ func _init() -> void:
 	assert(gen_svc.is_npc_eligible("npc:ancien_nadir"), "Nadir doit être éligible en Phase 1")
 	assert(not gen_svc.is_npc_eligible("npc:fermier_valen"), "Valen Lars (Phase 2) ne doit pas être actif en Phase 1")
 	print("[+] PASS: Cohorte Phase 1 (10 PNJ emblématiques) validée")
+
+	# 2b. Avancement dynamique vers Phase 3 (30 PNJ)
+	var p3: int = gen_svc.advance_phase_by_day(25)
+	assert(p3 == 3, "Le jour 25 doit basculer en Phase 3")
+	assert(gen_svc.is_npc_eligible("npc:fermier_valen"), "Valen Lars (Phase 2) doit être éligible en Phase 3")
+	assert(gen_svc.is_npc_eligible("npc:artiste_scene"), "Artiste de scène (Phase 3) doit être éligible en Phase 3")
+	assert(gen_svc.is_npc_eligible("npc:armurier_kane"), "Armurier Kane (Phase 3) doit être éligible en Phase 3")
+	print("[+] PASS: Avancement dynamique vers Phase 3 (30 PNJ éligibles) validé")
 
 	# 3. Test Ingestion dans le Memory Stream (Jax le barman)
 	var jax_id := "npc:core3_barman_jax"

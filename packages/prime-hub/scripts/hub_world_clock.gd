@@ -4,6 +4,7 @@ class_name HubWorldClock
 ## Synchronise les phases d'éclairage, l'activation des lanternes et l'agressivité des bêtes.
 
 const _HubPaths = preload("res://scripts/hub_paths.gd")
+const HubDbScript = preload("res://scripts/hub_db.gd")
 
 ## Configuration temporelle : 90 minutes réelles = 24 heures en jeu (time_dilation = 16.0).
 ## 1 heure en jeu = 225 secondes réelles (3 min 45 s).
@@ -23,6 +24,9 @@ var light_color: String = "#fff6d6"
 var world_stream = null
 var _on_announce: Callable = Callable()
 
+var _persist_timer: float = 0.0
+const PERSIST_INTERVAL: float = 15.0 # persistance SQLite toutes les 15s réelles
+
 
 func attach_world_stream(stream_svc) -> void:
 	world_stream = stream_svc
@@ -33,9 +37,18 @@ func _stream(kind: String, text: String, actor: String = "", zone: String = "", 
 		world_stream.emit(kind, text, actor, zone, detail)
 
 
-func setup(start_hour: float = 10.0, dilation: float = 60.0, announce_cb: Callable = Callable()) -> void:
+func setup(start_hour: float = 10.0, dilation: float = 60.0, announce_cb: Callable = Callable(), load_persisted: bool = false) -> void:
 	time_dilation = maxf(1.0, dilation)
 	_on_announce = announce_cb
+	if load_persisted:
+		var db = HubDbScript.get_shared()
+		if db != null and db.available:
+			var saved_total: String = str(db.meta_get("world_clock.total_game_hours", ""))
+			if not saved_total.is_empty() and saved_total.is_valid_float():
+				var hours := float(saved_total)
+				if hours > 0.0:
+					set_total_game_hours(hours, false)
+					return
 	set_time(start_hour)
 
 
@@ -45,6 +58,22 @@ func set_time(hour: float) -> void:
 	_update_phase_state()
 	if old_phase != day_phase and old_phase != "":
 		_notify_phase_change(old_phase, day_phase)
+
+
+func set_total_game_hours(hours: float, save_to_db: bool = true) -> void:
+	total_game_hours = maxf(0.0, hours)
+	_game_hour = fposmod(total_game_hours, 24.0)
+	game_day = int(total_game_hours / 24.0) + 1
+	_update_phase_state()
+	if save_to_db:
+		_persist_state()
+
+
+func _persist_state() -> void:
+	var db = HubDbScript.get_shared()
+	if db != null and db.available:
+		db.meta_set("world_clock.total_game_hours", "%.4f" % total_game_hours)
+		db.meta_set("world_clock.game_day", str(game_day))
 
 
 func tick(dt: float) -> void:
@@ -61,6 +90,12 @@ func tick(dt: float) -> void:
 		_notify_phase_change(old_phase, day_phase)
 	if game_day > old_day:
 		_stream("world.day_dawn", "Un nouveau jour se lève sur Scrapaltaï — Jour %d." % game_day, "Horloge Planétaire", "scrapaltai", {"game_day": game_day})
+		_persist_state()
+	else:
+		_persist_timer += dt
+		if _persist_timer >= PERSIST_INTERVAL:
+			_persist_timer = 0.0
+			_persist_state()
 
 
 func _update_phase_state() -> void:

@@ -1,0 +1,110 @@
+{
+  "3": {
+    "inputs": {
+      "seed": 42,
+      "steps": 25,
+      "cfg": 2.5,
+      "sampler_name": "euler",
+      "scheduler": "karras",
+      "denoise": 1.0,
+      "model": [
+        "14",
+        0
+      ],
+      "positive": [
+        "12",
+        0
+      ],
+      "negative": [
+        "12",
+        1
+      ],
+      "latent_image": [
+        "12",
+        2
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler SVD RTX 3060"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "3",
+        0
+      ],
+      "vae": [
+        "14",
+        2
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode Standard (12GB VRAM)"
+    }
+  },
+  "11": {
+    "inputs": {
+      "image": "lia_gynoid_assembly.jpg",
+      "upload": "image"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Image Source Lia"
+    }
+  },
+  "12": {
+    "inputs": {
+      "width": 576,
+      "height": 1024,
+      "video_frames": 25,
+      "motion_bucket_id": 127,
+      "fps": 12,
+      "augmentation_level": 0.0,
+      "clip_vision": [
+        "14",
+        1
+      ],
+      "init_image": [
+        "11",
+        0
+      ],
+      "vae": [
+        "14",
+        2
+      ]
+    },
+    "class_type": "SVD_img2vid_Conditioning",
+    "_meta": {
+      "title": "SVD img2vid Conditioning"
+    }
+  },
+  "14": {
+    "inputs": {
+      "ckpt_name": "svd_xt_1_1.safetensors"
+    },
+    "class_type": "ImageOnlyCheckpointLoader",
+    "_meta": {
+      "title": "SVD Checkpoint Loader"
+    }
+  },
+  "15": {
+    "inputs": {
+      "filename_prefix": "Lia_Assembly_RTX3060",
+      "fps": 12.0,
+      "lossless": false,
+      "quality": 92,
+      "method": "default",
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "SaveAnimatedWEBP",
+    "_meta": {
+      "title": "Save Animated WEBP"
+    }
+  }
+}

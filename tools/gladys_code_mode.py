@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Gladys Code Mode — Programmatic Tool Calling Runtime (0€ Token Optimization).
+
+Inspiré du 'Code Mode' / Programmatic Tool Calling (Cloudflare / Anthropic) :
+Permet à Gladys d'exécuter un script Python compact orchestrant plusieurs
+outils et sondes internes en une seule passe, évitant les allers-retours
+MCP coûteux en contexte et en latence.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import socket
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.gladys_code_ast import ASTAnalyzer
+from tools.gladys_devils_advocate import DevilsAdvocate
+from tools.gladys_web_search import gladys_search
+
+
+class GladysNamespace:
+    """Namespace des primitives exposées au script en Code Mode."""
+
+    def __init__(self, repo_root: Path):
+        self.repo_root = repo_root
+
+    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+        """Recherche Web locale via SearXNG 0€."""
+        return gladys_search(query, limit=limit)
+
+    def probe(self, host: str, port: int, timeout: float = 1.5) -> bool:
+        """Sonde TCP instantanée pour vérifier la disponibilité d'un service LAN."""
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True
+        except (OSError, socket.timeout):
+            return False
+
+    def probe_topology(self) -> dict[str, Any]:
+        """Sonde tous les organes critiques de l'organisme Gladys."""
+        targets = {
+            "pilot_cortex_140": ("192.168.0.140", 8000),
+            "pilot_web_140": ("192.168.0.140", 8080),
+            "ollama_heavy_110": ("192.168.0.110", 11434),
+            "ollama_light_111": ("192.168.0.111", 11434),
+            "prime_hub_246": ("192.168.0.246", 8787),
+            "searxng_local": ("127.0.0.1", 8888),
+        }
+        status = {}
+        for name, (host, port) in targets.items():
+            status[name] = {"host": host, "port": port, "alive": self.probe(host, port)}
+        return status
+
+    def blast_radius(self, target: str) -> dict[str, Any]:
+        """Calcule le rayon d'impact (Blast Radius) d'un fichier ou symbole."""
+        analyzer = ASTAnalyzer(self.repo_root)
+        analyzer.scan()
+        return analyzer.blast_radius(target)
+
+    def challenge(
+        self, title: str, description: str = "", files: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Challenge une proposition via l'agent contradicteur (Devil's Advocate)."""
+        da = DevilsAdvocate(self.repo_root)
+        return da.challenge(title, description, files)
+
+    def read_text(self, relative_path: str, max_lines: int = 200) -> str:
+        """Lit un fichier du dépôt de façon sécurisée."""
+        target = (self.repo_root / relative_path).resolve()
+        if not str(target).startswith(str(self.repo_root)):
+            raise PermissionError("Accès interdit hors du monorepo LBG Studios")
+        if not target.exists():
+            return f"ERR_FILE_NOT_FOUND: {relative_path}"
+        with open(target, encoding="utf-8", errors="replace") as f:
+            lines = [f.readline() for _ in range(max_lines)]
+        return "".join(lines)
+
+
+def execute_code_mode(code: str, repo_root: Path | None = None) -> dict[str, Any]:
+    """Exécute un bloc de code Python dans le contexte Gladys et capture ses retours."""
+    if repo_root is None:
+        repo_root = Path(__file__).resolve().parent.parent
+
+    gladys = GladysNamespace(repo_root)
+
+    safe_globals = {
+        "__builtins__": __builtins__,
+        "gladys": gladys,
+        "json": json,
+        "Path": Path,
+    }
+
+    local_vars: dict[str, Any] = {}
+    stdout_capture = io.StringIO()
+    stderr_capture = io.StringIO()
+
+    old_stdout = sys.stdout
+    old_stderr = sys.stderr
+
+    sys.stdout = stdout_capture
+    sys.stderr = stderr_capture
+
+    success = False
+    result = None
+    error_msg = None
+
+    try:
+        # Exécution du code scripté
+        exec(code, safe_globals, local_vars)
+        success = True
+        result = local_vars.get("result", None)
+    except Exception as e:
+        error_msg = f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
+    finally:
+        sys.stdout = old_stdout
+        sys.stderr = old_stderr
+
+    return {
+        "success": success,
+        "result": result,
+        "stdout": stdout_capture.getvalue().strip(),
+        "stderr": stderr_capture.getvalue().strip(),
+        "error": error_msg,
+    }
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Gladys Code Mode Executor")
+    parser.add_argument(
+        "-c", "--code", help="Code Python à exécuter (ou lit depuis stdin)"
+    )
+    parser.add_argument("-f", "--file", help="Fichier de script Python à exécuter")
+    args = parser.parse_args()
+
+    if args.file:
+        with open(args.file, encoding="utf-8") as f:
+            code = f.read()
+    elif args.code:
+        code = args.code
+    else:
+        code = sys.stdin.read()
+
+    res = execute_code_mode(code)
+    print(json.dumps(res, indent=2, ensure_ascii=False, default=str))
+    return 0 if res["success"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

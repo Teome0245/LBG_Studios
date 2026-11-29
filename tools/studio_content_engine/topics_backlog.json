@@ -593,10 +593,10 @@
     "topic": "Découper le cerveau d'un agent IA en silos de connaissances JSON légers",
     "category": "Architecture RAG & LLM",
     "format": "stage3d",
-    "status": "pending",
-    "published_at": null,
-    "youtube_url": null,
-    "tiktok_status": null
+    "status": "published",
+    "published_at": "2026-11-29T09:55:00.982931",
+    "youtube_url": "https://www.youtube.com/shorts/c3-1NJZRZEM",
+    "tiktok_status": "error"
   },
   {
     "id": 73,

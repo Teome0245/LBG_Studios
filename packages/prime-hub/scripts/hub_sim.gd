@@ -33,6 +33,7 @@ const HubBountyHunterScript = preload("res://scripts/hub_bounty_hunter.gd")
 const HubTravelShuttleScript = preload("res://scripts/hub_travel_shuttle.gd")
 const HubGcwBasesScript = preload("res://scripts/hub_gcw_bases.gd")
 const HubCloningInsuranceScript = preload("res://scripts/hub_cloning_insurance.gd")
+const HubGenerativeMemoryScript = preload("res://scripts/hub_generative_memory.gd")
 const HubT4cSystemScript = preload("res://scripts/hub_t4c_system.gd")
 const HubSpaceJtlScript = preload("res://scripts/hub_space_jtl.gd")
 const HubPlayerCitiesScript = preload("res://scripts/hub_player_cities.gd")
@@ -275,9 +276,12 @@ func reset() -> void:
 	life.setup(POIS, collision)
 	if world_clock == null:
 		world_clock = HubWorldClockScript.new()
-	world_clock.setup(10.0, 16.0, Callable(self, "_on_world_clock_announce"))
+	world_clock.setup(10.0, 16.0, Callable(self, "_on_world_clock_announce"), true)
 	if world_stream != null:
 		world_clock.attach_world_stream(world_stream)
+	var gen_mem = HubGenerativeMemoryScript.get_shared()
+	if gen_mem != null and gen_mem.has_method("advance_phase_by_day"):
+		gen_mem.advance_phase_by_day(world_clock.game_day)
 	if events != null and events.has_method("attach_world_clock"):
 		events.attach_world_clock(world_clock)
 	if autonomy == null:
@@ -910,7 +914,12 @@ func step(dt: float) -> void:
 	tick += 1
 	dt = clampf(dt, 0.001, 0.25)
 	if world_clock != null:
+		var old_day: int = world_clock.game_day
 		world_clock.tick(dt)
+		if world_clock.game_day > old_day:
+			var gen_mem_tick = HubGenerativeMemoryScript.get_shared()
+			if gen_mem_tick != null and gen_mem_tick.has_method("advance_phase_by_day"):
+				gen_mem_tick.advance_phase_by_day(world_clock.game_day)
 	if events != null and tick % _life_tick_every == 0 and events.has_method("tick"):
 		events.tick(Time.get_unix_time_from_system())
 	if life != null and tick % _life_tick_every == 0:

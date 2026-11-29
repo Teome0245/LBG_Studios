@@ -1,6 +1,7 @@
 extends SceneTree
 ## precu_skills_tree_selftest.gd — Validation headless des Arbres de Compétences SWG Pre-CU 4x4 (Ticket 4.1).
 
+const HubDbScript := preload("res://scripts/hub_db.gd")
 const HubEconomyScript := preload("res://scripts/hub_economy.gd")
 const HubSkillsScript := preload("res://scripts/hub_skills.gd")
 
@@ -49,8 +50,7 @@ func _init() -> void:
 	assert(bool(ok_surrender.get("ok", false)) == true, "Abandon de la box feuille artisan_master doit réussir")
 	print("[+] PASS: Abandon de compétence (Surrender Skill) et recalcul des Skill Points validés")
 
-	if economy.db != null and economy.db.has_method("shutdown"):
-		economy.db.shutdown()
+	HubDbScript.shutdown_shared()
 
 	print("[+] Ticket 4.1 (Arbres Pre-CU 4x4) : Tous les tests passent avec succès !")
 	quit(0)

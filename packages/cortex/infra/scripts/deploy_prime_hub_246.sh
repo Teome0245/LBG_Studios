@@ -73,6 +73,8 @@ rsync -az --delete \
   --exclude 'data/players_state.json' \
   --exclude 'data/player_positions.json' \
   --exclude 'data/hunt_yard_session.pkl' \
+  --exclude 'data/prime_hub.sqlite3*' \
+  --exclude 'data/world_suggestions.jsonl*' \
   "${HUB}/" "${REMOTE}:${REMOTE_DIR}/"
 
 ssh -o BatchMode=yes "${REMOTE}" "mkdir -p '${REMOTE_DIR}/data' '${REMOTE_DIR}/tools'"

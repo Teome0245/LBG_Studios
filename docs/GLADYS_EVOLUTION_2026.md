@@ -1,0 +1,118 @@
+# Gladys Evolution 2026 — Manuel d'Exploitation & Architecture
+
+> **Auteurs** : Teome & Antigravity (Superviseur) — Organisme LBG Studios  
+> **Date** : 2026-11-29  
+> **Statut** : Opérationnel & Validé CI (154 tests Cortex backend)
+
+Ce document formalise les 4 nouvelles capacités majeures intégrées à **Gladys** (l'organisme cybernétique global de LBG Studios) et à son incarnation **Lia**, ainsi que les outils de production vocale pour le MMO **Scrapaltai / Lost Heaven** (`prime-client` / `prime-hub`).
+
+---
+
+## 1. Vue d'Ensemble des 4 Piliers
+
+```mermaid
+flowchart TD
+    G["Organisme Gladys (Cortex .140 / .143)"]
+    
+    subgraph P1["Pilier 1 : Recherche Souveraine"]
+        S["SearXNG Local (:8888)"] -->|"gladys_web_search.py"| G
+    end
+
+    subgraph P2["Pilier 2 : Cerveau & Code Mode"]
+        CM["Code Mode Exec (:tools/gladys_code_mode.py)"] --> G
+        AST["Cartographie AST & Blast Radius"] --> CM
+    end
+
+    subgraph P3["Pilier 3 : Doublage Vocal MMO & Lia"]
+        VB["Gladys Voice Baker (edge-tts + ffmpeg DSP)"] -->|"OGG Vorbis <50Ko"| PC["prime-client / Godot 4.6"]
+    end
+
+    subgraph P4["Pilier 4 : Sécurité & Swarm"]
+        DA["Devil's Advocate (Contradicteur HITL)"] -->|"Garde-fous mutations"| G
+    end
+```
+
+---
+
+## 2. Pilier 1 : Recherche Web Souveraine (0 € Cloud)
+
+Gladys et Lia disposent d'un accès au Web mondial sans dépendre d'abonnements tiers ni d'API propriétaires (Tavily, Serper, etc.).
+
+* **Service Docker** : `gladys-searxng` conteneurisé sur `.143:8888`.
+* **Empreinte** : ~140 Mo RAM, 0 % CPU au repos.
+* **Pilotage** :
+  ```bash
+  # Démarrage / Arrêt
+  packages/cortex/infra/scripts/start_searxng.sh
+  packages/cortex/infra/scripts/stop_searxng.sh
+  ```
+* **Skill Gladys** : `packages/cortex/skills/gladys-web-search/`
+* **Exemple CLI** :
+  ```bash
+  python3 tools/gladys_web_search.py "Dernières actualités Godot 4.6" --limit 3
+  ```
+
+---
+
+## 3. Pilier 2 : Code Mode & Cartographie AST
+
+Inspiré du **Programmatic Tool Calling** : au lieu d'effectuer 10 allers-retours MCP lents et coûteux en contexte, Gladys génère un script Python compact orchestrant ses sondes, lectures et recherches en une seule passe.
+
+* **Exécuteur Code Mode** : [`tools/gladys_code_mode.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_code_mode.py)
+* **Primitives Namespace `gladys`** :
+  * `gladys.search(query, limit)` : Recherche Web via SearXNG.
+  * `gladys.probe(host, port)` : Test TCP direct d'un port LAN.
+  * `gladys.probe_topology()` : Sonde en 1 passe les 6 machines/services LAN.
+  * `gladys.blast_radius(target)` : Calcule le rayon d'impact d'une modification.
+  * `gladys.read_text(relative_path)` : Lecture sécurisée d'un fichier du repo.
+* **Moteur AST & Blast Radius** : [`tools/gladys_code_ast.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_code_ast.py)
+  * Indexe 312 fichiers et 2 159 symboles pour cartographier le code et identifier les modules dépendants avant tout refactoring.
+* **Skill Gladys** : `packages/cortex/skills/gladys-code-mode/`
+
+---
+
+## 4. Pilier 3 : Doublage Vocal des PNJ MMO & Incarnation Lia
+
+Ce module permet de générer des voix personnalisées haute fidélité pour le MMO (`prime-client`) et pour Lia.
+
+* **Générateur Vocal** : [`tools/gladys_npc_voice_baker.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_npc_voice_baker.py)
+* **Format produit** : Fichiers `.ogg` Vorbis ultra-légers (<50 Ko pour 8 secondes de dialogue) + manifests `.json` (durée, texte, sous-titres, chemin res:// Godot).
+* **Catalogue d'Archétypes** :
+  * `lia` : Voix officielle Vivienne Neural (chaleureuse, naturelle).
+  * `tavernier` : Voix grave et posée (aubergiste / forgeron).
+  * `merchant` : Voix dynamique et avenante (marchand ambulant).
+  * `quest_giver` : Élocution claire et mystérieuse.
+  * `droid_security` : Voix métallique filtrée DSP passe-bande radio.
+  * `apprentice` : Voix vive d'apprenti ou éclaireur.
+* **Dossier de sortie Godot** : `packages/prime-client/assets/audio/voices/`
+* **Exemple CLI** :
+  ```bash
+  python3 tools/gladys_npc_voice_baker.py bake \
+    --id "npc_forgeron_01" \
+    --archetype "tavernier" \
+    --text "Mon marteau ne s'arrête jamais, voyageur."
+  ```
+
+---
+
+## 5. Pilier 4 : Agent Contradicteur (Devil's Advocate & HITL)
+
+Inspiré du pattern de la salle de marché avec bot contradicteur dédié : avant qu'une action automatisée sensible ne soit exécutée par Gladys, le Contradicteur l'audite pour déceler les risques cachés.
+
+* **Module** : [`tools/gladys_devils_advocate.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_devils_advocate.py)
+* **Garde-fous vérifiés** :
+  1. Respect absolu de l'interdiction de mutations dures non arbitrées (combat, économie, craft, quêtes MMO).
+  2. Alerte immédiate si un fichier critique cœur (`config.py`, `main.py`, `prime-hub/`) est touché.
+  3. Vérification du Blast Radius AST.
+  4. Formulation de questions critiques et exigence d'arbitrage HITL (Human-in-the-Loop) si risque élevé.
+* **Skill Gladys** : `packages/cortex/skills/gladys-devils-advocate/`
+
+---
+
+## 6. Répartition des Charges & Optimisation Proxmox (`lbgr720`)
+
+Pour préserver la réactivité de la station de dev interactive (**VM 143**) :
+* **VM 143 (`lbg-omarchy`)** : Sanctuarisée pour le développement interactif, l'IDE, la compilation et les tests.
+* **CT 141 (`lbg-executor`)** : Dédié aux batchs lourds en tâche de fond (générations audio/musique, gros calculs d'embeddings).
+* **VM 110 (`ollama-110`)** : Inférence LLM locale lourde (Qwen 30B / 14B).
+* **VM 246 (`Prime`)** : Serveur de jeu Godot MMO headless (:8787).

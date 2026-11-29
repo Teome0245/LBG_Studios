@@ -1,0 +1,10 @@
+{
+  "dialogue_id": "lia_greeting_01",
+  "text": "Bonjour Teome. Tous les systèmes de l'organisme Gladys sont opérationnels, le hub Godot est en ligne.",
+  "archetype": "lia",
+  "voice": "fr-FR-VivienneMultilingualNeural",
+  "dsp": "none",
+  "audio_file": "lia_greeting_01.ogg",
+  "duration_seconds": 5.93,
+  "godot_resource_path": "res://assets/audio/voices/lia_greeting_01.ogg"
+}

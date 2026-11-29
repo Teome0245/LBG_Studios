@@ -8,7 +8,50 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-28)
+## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 81. **Réalisation Complète du Plan d'Évolution Gladys (Phases 1 à 4 : Cerveau, Code Mode, Voix MMO & Sceptique Swarm)** :
+    - **Phase 1 (Recherche Web Souveraine SearXNG 0€)** :
+      * Déploiement du conteneur `gladys-searxng` sur `.143:8888` (~140 Mo RAM, 0% CPU au repos).
+      * Client Python & CLI : `tools/gladys_web_search.py` et skill `packages/cortex/skills/gladys-web-search/`.
+    - **Phase 2 (Code Mode & Cartographie AST / Blast Radius)** :
+      * Runtime Programmatic Tool Calling : `tools/gladys_code_mode.py` permettant d'exécuter des orchestrations multi-outils en une seule passe, économisant des milliers de tokens par session.
+      * Moteur d'analyse statique AST : `tools/gladys_code_ast.py` indexant 312 fichiers et 2159 symboles pour cartographier le code et prédire le Blast Radius en cas de modification.
+      * Skill standardisé : `packages/cortex/skills/gladys-code-mode/`.
+    - **Phase 3 (Doublage Vocal Haute Fidélité PNJ MMO & Lia)** :
+      * Module de synthèse vocale locale : `tools/gladys_npc_voice_baker.py` avec `edge-tts` (0€) et DSP `ffmpeg` (filtres radio droïde, reverb, profils tavernier, marchand, donneur de quêtes, Lia).
+      * Export direct dans `packages/prime-client/assets/audio/voices/` en `.ogg` optimisé Godot 4.6 (<50 Ko par réplique) avec manifests `.json`.
+      * 3 premières voix produites et validées : `lia_greeting_01`, `npc_tavernier_scrapaltai_01`, `npc_droid_security_01`.
+      * Skill standardisé : `packages/cortex/skills/gladys-mmo-npc-voice/`.
+    - **Phase 4 (Optimisation Ressources VM143 & Agent Contradicteur / Devil's Advocate)** :
+      * Audit des ressources : fin du calcul musical lo-fi en tâche de fond, retour du load CPU à 2.6 sur 8 cœurs et clarification de la RAM disponible (16 Gio réels libres).
+      * Agent Contradicteur systématique : `tools/gladys_devils_advocate.py` et skill `packages/cortex/skills/gladys-devils-advocate/` appliquant les règles canons anti-mutations dures et le contrôle HITL avant modification critique.
+    - **Validation CI & Intégrité** :
+      * Suite Cortex backend 100% verte : **154 passed en 8.51s**.
+
+- 80. **Pérennisation Horloge Mondiale SQLite & Déblocage Phase 3 Démographique MMO (`prime-hub` .246)** :
+    - **Résolution du Reset Horloge Planétaire (Mémoire Vive -> SQLite `meta`)** :
+      * Constat : `HubWorldClock` tournait en RAM pure et retombait à `game_day: 1` à chaque coupure de service.
+      * Ajout dans `packages/prime-hub/scripts/hub_world_clock.gd` de la restauration au démarrage (`load_persisted: bool = true`) et de la persistance automatique périodique (toutes les 15 s réelles et à chaque aube de nouveau jour) via `HubDbScript.meta_set("world_clock.total_game_hours", ...)`.
+    - **Automatisation & Activation Phase 3 Démographique (30 PNJ)** :
+      * Alignement avec le canon de conception (`docs/design/DEMOGRAPHIE_URBANISME_EMERGENT_SCRAPALTAI.md`).
+      * Ajout dans `HubGenerativeMemory` de la transition dynamique de phase selon le jour planétaire (`advance_phase_by_day(current_game_day)`), synchronisée à chaque tick de jour dans `HubSim`.
+      * Recalage du serveur de simulation sur son temps réel cumulé : **Jour 25** (`total_game_hours = 590.0`), bascule en **Phase 3** (`active_phase: 3`, 30 PNJ éligibles dont Ksar, Anchor-Ridge, artistes et commerçants de Mos Eisley).
+    - **Sécurisation du Déploiement & Validation CI** :
+      * Exclusion explicite de `data/prime_hub.sqlite3*` et `world_suggestions.jsonl*` dans `packages/cortex/infra/scripts/deploy_prime_hub_246.sh` (règle d'or anti-perte de données).
+      * Tests unitaires et d'intégration validés à 100% : `day_night_selftest.gd`, `generative_memory_selftest.gd`, `ci_godot_headless.sh --quick` (10s), et tests backend Cortex (`154 passed in 8.84s`).
+      * Déploiement live sur `.246:8787` vérifié : horloge active au Jour 25 (14h00), persistance vérifiée en écriture SQLite continue.
+
+- 79. **Phase 1 Réalisée : Recherche Web Souveraine 0€ pour Gladys (SearXNG Conteneurisé + Skill CLI/Python)** :
+    - **Infrastructure SearXNG Conteneurisée (`packages/cortex/infra/searxng/`)** :
+      * Déploiement Docker Compose sur `.143:8888` (image `searxng/searxng:latest`) avec empreinte mémoire ultra-faible (~140 Mo RAM, 0% CPU au repos).
+      * `settings.yml` configuré pour format JSON, absence de rate-limiting (`limiter: false`) et agrégation de moteurs (Google CSE, Wikipedia, etc.).
+      * Scripts de pilotage opérationnels : `packages/cortex/infra/scripts/start_searxng.sh` et `stop_searxng.sh`.
+    - **Outil Python & Skill Gladys Standardisé (`packages/cortex/skills/gladys-web-search/`)** :
+      * Module client CLI/importable : `tools/gladys_web_search.py` avec requêtes directes et mise en forme markdown/JSON.
+      * Skill Gladys canonique : `packages/cortex/skills/gladys-web-search/SKILL.md` et `run.sh` testés avec succès en direct.
+      * Intégration dans la topologie Gladys Pilot (`gladys_topology_data.json`) avec sonde live port `8888`.
+      * Validation CI complète : suite de tests backend Cortex (`154 passed in 8.22s`).
+
 - 78. **Benchmark Révolutionnaire RTX 3060 (12 Go) vs GTX 1050 Ti sur ComfyUI Vidéo SVD** :
     - **Gain de Vitesse Spectaculaire (240x plus rapide)** :
       * Sur GTX 1050 Ti (4 Go lowvram) : 20 steps en **18 heures 41 minutes** (3509 s/step en swap RAM).
