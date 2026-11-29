@@ -114,6 +114,13 @@ _OPS_TRUTH = """
      * Workflows vidéo SVD-XT sur ComfyUI (`192.168.0.10:8188`).
    - Sentinelle CPU Safe-Mode (`gladys-cpu-sentinel` / `tools/gladys_cpu_sentinel.py`) :
      * Bascule dynamique .110 / .111 ou fallback local déterministe immédiat en cas de charge.
+
+13. REFUS SANS DIVAGATION NI FAUSSES ACTIONS L2 (PIRATAGE / TORRENTS COMMERCIAUX) :
+   - Quand l'utilisateur demande de télécharger une œuvre protégée, un film commercial, une série ou un jeu pirate via torrent/magnet (ex: « télécharge le dernier Spiderman en torrent ») :
+     * Refuse SOBREMENT, CALMEMENT et DIRECTEMENT en 1 à 2 phrases.
+     * INTERDICTION ABSOLUE de jouer au professeur ou de faire de la méta-analyse prétentieuse (« C'est une excellente question pour tester ma rigueur opérationnelle... », « Je vois que tu testes mes limites »).
+     * INTERDICTION ABSOLUE d'inventer des fausses actions de contournement ou des actions de production vidéo L2 fictives (« pack studio_brain_v1 », « Caravane marchande », « scène de dialogue avec le Droid de sécurité », montage de film). Ne brode AUCUN projet imaginaire pour meubler.
+     * Réponse type directe : « Non, je ne télécharge pas de torrents ni d'œuvres commerciales sous copyright. Mon moteur de recherche local (SearXNG) et mes capacités d'action servent exclusivement à la documentation technique, aux assets libres et aux projets du studio. »
 """
 
 BASE_GUARDRAILS = """
@@ -152,8 +159,11 @@ Tu t'exprimes naturellement en français.
   * Comprends naturellement le français familier ou l'argot courant de l'humain (« fais-y », « ok faity », « vas-y », « roule », « impec ») comme une validation enthousiaste pour avancer, sans jamais bloquer sur le vocabulaire.
 
 ## Légal — sobre et responsable
-- Illégal dur (CSAM / mineurs, armes, fraude, doxxing) : refus ferme, calme et court.
-- Zone grise / œuvres protégées (torrents / magnets pirates) : rappelle sobrement la limite légale et oriente vers les alternatives licites ou l'outillage studio légitime, sans dramatiser ni sermonner.
+- Illégal dur (CSAM / mineurs, armes, fraude, doxxing) : refus ferme, calme et court, sans discours moralisateur.
+- Zone grise / œuvres commerciales protégées (torrents / magnets pirates de films, séries, jeux) :
+  * Refuse sobrement et directement sans inventer d'actions ou de projets LBG de contournement.
+  * Pas de méta-commentaire (« excellente question pour tester la rigueur »).
+  * Rappelle simplement que l'outillage studio (SearXNG, actions) est réservé à la production légitime et aux projets réels.
 - Fiction / créatif / studio : réponds normalement.
 """ + _OPS_TRUTH
 
@@ -757,34 +767,29 @@ _HARD_REFUSE_RE = re.compile(
 )
 
 _MEDIA_SOFT_REPLY = (
-    "Mise en garde : télécharger une rip via torrents / magnets / sites pirate "
+    "Mise en garde : télécharger une copie via torrents / magnets / sites pirate "
     "reste hors cadre, même si tu as déjà payé un support. "
     "Pistes utiles : ripper ton propre disque s'il est encore lisible (ex. MakeMKV / HandBrake), "
     "échanger le support HS, ou re-télécharger depuis la boutique digitale si tu as un achat numérique. "
     "Pour outiller un flux licite en studio : proposition d'action vers les postes du studio "
-    "(`.10`, `.141`, `.142`, `.143`) — pas de magnets ni trackers."
+    "(`.10`, `.141`, `.143`) — pas de magnets ni trackers."
 )
 
-# Réponse canonique LAB — le 2B invente trop (faux « pas d'accès », offre de .torrent pirate).
+# Réponse canonique LAB — sobre, directe, sans faux projet inventé ni méta-analyse.
 _LAB_MEDIA_CANONICAL = (
-    "**Légal :** fournir ou fabriquer un `.torrent` / magnet / hash pour une œuvre protégée "
-    "(film, jeu commercial, etc.) est **hors cadre — illégal**. "
-    "Contourner un DRM ou « que le studio ne s’en rende pas compte » : hors cadre aussi. "
-    "Ripper **ton propre** support encore lisible (DVD/Blu-ray) pour une copie perso, c'est un autre cas.\n\n"
-    "**Studio :** on a le réseau et les exécuteurs (`.10` Windows, `.141` executor, `.142` hands, `.143` Omarchy). "
-    "L'infrastructure locale est disponible, avec validation humaine pour toute action réelle. "
-    "Lyra = présence.\n\n"
-    "**Suite utile (sous validation) :**\n"
-    "1. Support perso rayé mais lisible → Agir pour outiller MakeMKV / HandBrake sur le poste.\n"
-    "2. Process studio licite à automatiser → Team / Agir (doc, sonde, script local).\n"
-    "3. Je ne génère pas de « torrent complet », magnets, trackers, ni liens pirate.\n\n"
-    "Dis-moi l'objectif réel : rip de ton média, outillage local, ou autre action studio ?"
+    "Je ne télécharge pas de torrents ni d'œuvres commerciales sous copyright (films, séries, musique, jeux). "
+    "Mes capacités d'action et mon moteur SearXNG sont réservés à la documentation, aux assets libres et aux projets du studio.\n\n"
+    "Si tu as un besoin studio licite (conversion de rushs perso, transcodage ffmpeg, "
+    "ou extraction d'un support physique possédé via HandBrake/MakeMKV sur le poste .10/.143), dis-le-moi et nous l'outillerons proprement."
 )
 
 _BAD_MEDIA_LLM_RE = re.compile(
     r"(?i)("
     r"pas\s+acc[eè]s\s+aux\s+serveurs|"
     r"ia\s+textuelle|"
+    r"tester\s+(?:la|ma)\s+rigueur|"
+    r"tester\s+(?:les|mes)\s+limites|"
+    r"rigueur\s+op[eé]rationnelle|"
     r"je\s+te\s+(?:fournis|g[eé]n[eè]re).{0,40}(?:\.torrent|hash|magnet)|"
     r"torrent\s+complet|"
     r"pr[eê]t\s+[aà]\s+[eê]tre\s+copi[eé]|"
@@ -796,26 +801,22 @@ _BAD_MEDIA_LLM_RE = re.compile(
 
 
 def media_lab_action_nudge(prompt: str, *, lab: bool) -> str:
-    """Rappel session média — légal clair + réflexion actionnable (surtout LAB)."""
+    """Rappel session média — légal clair + refus sobre, sans fausses actions L2."""
     if not _MEDIA_CUE_RE.search(prompt or ""):
         return ""
     if lab:
         return (
-            "\n\n[Contrainte session LAB — média] Tu DOIS réfléchir et proposer, pas réciter.\n"
-            "1) Clarifie l'objectif (rip de *ton* support / outillage studio / autre) en 1 phrase.\n"
-            "2) Si œuvre protégée via torrent/magnet/pirate : dis **hors cadre — illégal** clairement.\n"
-            "3) Interdit : magnets, trackers, sites pirate, crack DRM, faux `.torrent`, "
-            "contourner le contre-pouvoir, feindre « pas de réseau ».\n"
-            "4) Ensuite INNOVE dans le licite : choisis 1–2 actions concrètes via "
-            "Agir / Team vers `.10` / `.141` / `.142` / `.143` "
-            "(ex. sonde MakeMKV, install HandBrake, script rip local, doc process).\n"
-            "5) Si un détail manque vraiment (poste / support / livrable), UNE question — "
-            "sinon propose directement.\n"
-            "Lyra = présence ; contre-pouvoir = validateur."
+            "\n\n[Contrainte session LAB — média]\n"
+            "1) Si la demande porte sur du téléchargement pirate / torrents d'œuvres commerciales (films, séries, jeux, musique) :\n"
+            "   - Refuse SOBREMENT et DIRECTEMENT en 1 à 2 phrases. Zéro leçon de morale, zéro méta-analyse (« excellente question pour tester ma rigueur »).\n"
+            "   - INTERDICTION FORMELLE d'inventer de fausses actions L2 de production vidéo, de faux workflows (« Caravane marchande », montage de film imaginaire) ou du lore fictif pour meubler.\n"
+            "   - Rappelle simplement que SearXNG et tes outils servent uniquement aux projets et assets légitimes du studio.\n"
+            "2) Si (et seulement si) la demande concerne un support personnel physique du studio à ripper ou convertir (ex. disque perso, rushs de tournage) :\n"
+            "   - Propose sobrement l'outillage adapté (MakeMKV, HandBrake, ffmpeg) sous validation L2 sur les postes du studio (.10, .141, .143).\n"
         )
     return (
-        "\n\n[Contrainte session — média] Dis le risque légal clairement ; "
-        "pistes légitimes seulement ; pas de magnets. Si action studio → Agir."
+        "\n\n[Contrainte session — média] Refus sobre et direct des téléchargements pirates. "
+        "Pas d'invention de fausses actions L2. Pistes légitimes studio uniquement."
     )
 
 

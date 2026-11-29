@@ -198,7 +198,13 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
                 stored_conv = await load_conversation_for_ui(llm_router, cid)
                 turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
                 for turn in reversed(turns):
-                    r_text = str(turn.get("response") or turn.get("content") or "")
+                    r_text = str(
+                        turn.get("response")
+                        or turn.get("content")
+                        or turn.get("assistant")
+                        or turn.get("text")
+                        or ""
+                    )
                     if r_text:
                         recov = extract_pending_action_from_assistant_message(r_text, cid)
                         if recov:

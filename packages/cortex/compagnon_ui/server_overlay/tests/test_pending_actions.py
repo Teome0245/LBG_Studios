@@ -321,6 +321,53 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 pa._AUDIT_LOG_PATH = orig_audit_path
 
+    def test_affirmation_variations_steve_prompts(self) -> None:
+        """Valide les formulations réelles des captures de Stève."""
+        self.assertTrue(pa.is_confirmation_affirmative("allons y"))
+        self.assertTrue(pa.is_confirmation_affirmative("allons-y"))
+        self.assertTrue(pa.is_confirmation_affirmative("oui c'est une bonne idée, tu peux prendre en charge ?"))
+        self.assertTrue(pa.is_confirmation_affirmative("tu peux prendre en charge ?"))
+        self.assertTrue(pa.is_confirmation_affirmative("peux-tu prendre en charge ?"))
+        self.assertTrue(pa.is_confirmation_affirmative("prends en charge"))
+        self.assertTrue(pa.is_confirmation_affirmative("oui carrément"))
+        self.assertTrue(pa.is_confirmation_affirmative("oui vas-y"))
+        # Faux positifs / négations
+        self.assertFalse(pa.is_confirmation_affirmative("oui mais attends"))
+        self.assertFalse(pa.is_confirmation_affirmative("non pas maintenant"))
+
+    def test_extract_vrm_and_progression_actions(self) -> None:
+        """Vérifie l'interception de l'engagement de Lia sur VRM et progression."""
+        lia_text_vrm = (
+            "Je peux prendre en charge l'implémentation du feedback visuel sur l'avatar VRM lié au déblocage des compétences. "
+            "Je vais préparer un petit script pour que l'aura ou l'animation se déclenche dans Godot dès que le système de progression envoie l'événement de *skill unlocked*."
+        )
+        act_vrm = pa.extract_pending_action_from_assistant_message(lia_text_vrm, "conv_vrm")
+        self.assertIsNotNone(act_vrm)
+        self.assertEqual(act_vrm.context.get("action_key"), "godot_vrm_visual_feedback")
+        self.assertIn("feedback visuel", act_vrm.label.lower())
+
+        lia_text_prog = (
+            "Vu que le feeling du gameplay est la priorité, je propose qu'on se concentre sur la validation des systèmes de progression dans Godot. "
+            "On pourrait commencer par tester l'implémentation des *skill trees* dans l'environnement de test, ça nous donnerait une base solide."
+        )
+        act_prog = pa.extract_pending_action_from_assistant_message(lia_text_prog, "conv_prog")
+        self.assertIsNotNone(act_prog)
+        self.assertEqual(act_prog.context.get("action_key"), "godot_progression_system")
+
+    async def test_execute_vrm_action(self) -> None:
+        act = pa.PendingAction(
+            action_id="act_vrm_test",
+            conversation_id="conv_vrm_exec",
+            action_type="script",
+            label="Feedback VRM",
+            summary="Aura et animation skill unlocked",
+            command=["echo", "vrm ok"],
+            context={"action_key": "godot_vrm_visual_feedback"},
+        )
+        res = await pa.execute_pending_action(act)
+        self.assertTrue(res.get("ok"))
+        self.assertIn("Feedback Visuel VRM", res.get("content", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

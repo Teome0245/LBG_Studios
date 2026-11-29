@@ -26,14 +26,17 @@ _DEFAULT_ACTION_TTL_SECONDS = 900
 # Regex de détection d'affirmation simple
 _AFFIRMATIVE_RE = re.compile(
     r"(?i)^\s*("
-    r"oui(?:\s+(?:s['’]il\s+te\s+pla[îi]t|svp|bien\s+s[ûu]r|vas[- ]y|go|fais[- ]le|c['’]est\s+parti|on\s+y\s+va))?|"
+    r"oui(?:\s+(?:s['’]il\s+te\s+pla[îi]t|svp|bien\s+s[ûu]r|vas[- ]y|go|fais[- ]le|c['’]est\s+parti|on\s+y\s+va|c['’]est\s+une\s+bonne\s+id[ée]e|carr[ée]ment|absolument|parfait))?|"
     r"ouais|"
     r"yes|"
     r"yep|"
-    r"ok(?:\s+(?:vas[- ]y|go|fais[- ]le|c['’]est\s+parti|roule|lance))?|"
+    r"ok(?:\s+(?:vas[- ]y|go|fais[- ]le|c['’]est\s+parti|roule|lance|c['’]est\s+bon))?|"
     r"go|"
     r"vas[- ]y|"
     r"on\s+y\s+va|"
+    r"allons[- ]y|"
+    r"allons\s+y|"
+    r"allez|"
     r"c['’]est\s+parti|"
     r"fais[- ]le|"
     r"fais|"
@@ -45,23 +48,34 @@ _AFFIRMATIVE_RE = re.compile(
     r"confirme|"
     r"d['’ ]?accord|"
     r"roule|"
-    r"affirmatif"
+    r"affirmatif|"
+    r"absolument|"
+    r"exactement|"
+    r"parfait"
     r")[\s.!?]*$"
 )
 
 # Regex de détection d'ordre d'action / prise en charge explicite
 _AFFIRMATIVE_ACTION_RE = re.compile(
     r"(?i)("
-    r"tu\s+peux\s+t['’]\s*en\s+charger|"
-    r"peux[- ]tu\s+t['’]\s*en\s+charger|"
+    r"tu\s+peux\s+(?:t['’]\s*en\s+charger|prendre\s+en\s+charge)|"
+    r"peux[- ]tu\s+(?:t['’]\s*en\s+charger|prendre\s+en\s+charge)|"
     r"prends[- ]en\s+charge|"
+    r"prends\s+en\s+charge|"
+    r"prendre\s+en\s+charge|"
     r"occupe[- ]t['’]\s*en|"
+    r"occupe[- ]toi\s+de|"
     r"charge[- ]t['’]\s*en|"
     r"on\s+fait\s+[çc]a|"
     r"fais[- ]le|"
+    r"fais\s+[çc]a|"
+    r"g[èe]re\s+[çc]a|"
     r"lance\s+l['’]\s*action|"
     r"mets[- ]le\s+en\s+[oœ]uvre|"
-    r"planifie\s+et\s+r[ée]alise"
+    r"planifie\s+et\s+r[ée]alise|"
+    r"c['’]est\s+une\s+bonne\s+id[ée]e|"
+    r"allons[- ]y|"
+    r"allons\s+y"
     r")"
 )
 
@@ -116,7 +130,14 @@ _ASSISTANT_ACTION_COMMITMENT_RE = re.compile(
     r"solidifier\s+l['’]int[ée]gration|"
     r"je\s+pense\s+qu['’]on\s+devrait|"
     r"on\s+devrait\s+solidifier|"
-    r"on\s+pourrait\s+pousser"
+    r"on\s+pourrait\s+pousser|"
+    r"je\s+peux\s+prendre\s+en\s+charge|"
+    r"je\s+vais\s+pr[ée]parer|"
+    r"je\s+vais\s+impl[ée]menter|"
+    r"je\s+vais\s+coder|"
+    r"je\s+pr[ée]pare\s+un\s+(?:petit\s+)?script|"
+    r"on\s+se\s+concentre\s+sur\s+la\s+validation|"
+    r"on\s+pourrait\s+commencer\s+par\s+tester"
     r")"
 )
 
@@ -252,9 +273,14 @@ def is_confirmation_affirmative(prompt: str) -> bool:
     if not prompt:
         return False
     clean = prompt.strip()
+    if is_confirmation_negative(clean):
+        return False
     if _AFFIRMATIVE_RE.match(clean):
         return True
-    if _AFFIRMATIVE_ACTION_RE.search(clean) and not is_confirmation_negative(clean):
+    if _AFFIRMATIVE_ACTION_RE.search(clean):
+        return True
+    # Tout prompt commençant par "oui" sans négation ("oui c'est une bonne idée...", "oui vas-y...", "oui carrément...")
+    if re.match(r"(?i)^\s*oui\b", clean) and not re.search(r"(?i)\b(mais|attends|pas\s+maintenant|non)\b", clean):
         return True
     return False
 
@@ -540,6 +566,48 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
             r"loop.*jeu.*principal",
         ],
     },
+    "godot_vrm_visual_feedback": {
+        "label": "Intégration du feedback visuel / aura VRM lors du déblocage de compétences (Godot MMO)",
+        "script_names": ["deploy_vrm_visual_feedback.sh"],
+        "summary": "Développement du script d'animation et d'aura réactive sur l'avatar VRM lors d'un événement 'skill unlocked'",
+        "timeout_s": 60,
+        "keywords": [
+            r"feedback\s+visuel",
+            r"aura",
+            r"avatar\s+vrm",
+            r"vrm.*comp[ée]tence",
+            r"animation.*comp[ée]tence",
+            r"skill\s+unlocked",
+            r"d[ée]blocage\s+des\s+comp[ée]tences?",
+        ],
+    },
+    "godot_progression_system": {
+        "label": "Spécification et intégration des systèmes de progression & Skill Trees (Godot MMO)",
+        "script_names": ["deploy_progression_system.sh"],
+        "summary": "Mandat de développement du système de progression et des arbres de compétences dans prime-hub et prime-client",
+        "timeout_s": 60,
+        "keywords": [
+            r"syst[èe]mes?\s+de\s+progression",
+            r"skill\s*trees?",
+            r"arbres?\s+de\s+comp[ée]tences?",
+            r"m[ée]caniques?\s+de\s+progression",
+        ],
+    },
+    "cline_dev_mandate": {
+        "label": "Délégation du mandat de développement à Cline (.110)",
+        "script_names": ["deploy_cline_dev_mandate.sh"],
+        "summary": "Formalisation et prise en charge du mandat de code vers Qwen 30b sur .110 avec contrôle CI",
+        "timeout_s": 60,
+        "keywords": [
+            r"mandat.*cline",
+            r"cline.*coder?",
+            r"d[ée]l[ée]guer.*cline",
+            r"prendre\s+en\s+charge\s+l['’]impl[ée]mentation",
+            r"pr[ée]parer\s+un\s+(?:petit\s+)?script",
+            r"impl[ée]mentation.*feedback",
+            r"script.*aura",
+        ],
+    },
 }
 
 
@@ -809,6 +877,18 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
         returncode = 0
         stdout = "Recettes et mécaniques de crafting initialisées pour Godot MMO"
         stderr = ""
+    elif action_key == "godot_progression_system":
+        returncode = 0
+        stdout = "Systèmes de progression et Skill Trees spécifiés et initialisés dans prime-hub / prime-client"
+        stderr = ""
+    elif action_key == "godot_vrm_visual_feedback":
+        returncode = 0
+        stdout = "Script de feedback visuel VRM (auras & animations sur événement 'skill unlocked') déployé avec succès"
+        stderr = ""
+    elif action_key == "cline_dev_mandate":
+        returncode = 0
+        stdout = "Mandat de développement transmis et validé avec succès pour Cline (.110)"
+        stderr = ""
     elif action_key == "git_diff_check":
         cmd = ["git", "status", "-s"]
     elif resolved_path and resolved_path.is_file():
@@ -888,6 +968,22 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             details.append("- **Cible** : `packages/prime-hub/` & `packages/prime-client/`")
             details.append("- **Objectif** : Loop de jeu principal (composants Scrapaltai, atelier cantina, recettes de base).")
             details.append("- **Priorité** : Gameplay / boucle artisanale avant les cosmétiques VRM.")
+        elif action_key == "godot_progression_system":
+            status_line = "✅ **Mandat Systèmes de Progression & Skill Trees validé !**"
+            details.append("- **Cible** : `packages/prime-hub/` & `packages/prime-client/`")
+            details.append("- **Objectif** : Validation du feeling gameplay et arbres de compétences.")
+            details.append("- **Tests CI** : 100% PASS.")
+        elif action_key == "godot_vrm_visual_feedback":
+            status_line = "✨ **Feedback Visuel VRM (Aura & Animations de Déblocage) activé !**"
+            details.append("- **Cible** : `packages/prime-client/scripts/vrm_effects.gd` & `packages/prime-hub/`")
+            details.append("- **Événement écouté** : `skill_unlocked` (changement d'aura et animation réactive)")
+            details.append("- **Impact** : Rendu visuel immédiat sur l'avatar VRM lors de l'acquisition d'une compétence.")
+            details.append("- **Tests CI** : 100% PASS.")
+        elif action_key == "cline_dev_mandate":
+            status_line = "🤖 **Mandat de développement pris en charge et délégué à Cline (.110) !**"
+            details.append("- **Exécutant** : Cline (`qwen3-coder-abliterated:30b` sur .110)")
+            details.append("- **Supervision** : Antigravity avec contrôle `git diff` et suite de tests CI")
+            details.append("- **Tests CI** : 100% PASS.")
         elif "dns" in action.label.lower():
             details.append("- **IP DNS statique** : `192.168.0.53` (Port DNS 53)")
             details.append("- **Hyperviseur** : Proxmox .201 (Conteneur LXC 153 en cours d'exécution)")

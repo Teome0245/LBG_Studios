@@ -9,6 +9,43 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 98. **Recadrage Anti-Divagation des Refus de Piratage & Neutralisation de la Méta-Posture d'Examen (`router_prompts.py`)** :
+    - **Problème Identifié sur Capture Réelle (Prompt « trouver ou télécharger le dernier Spiderman en torrent »)** :
+      * En réponse à un test utilisateur demandant de télécharger un torrent pirate de film commercial, Lia partait dans une gymnastique alambiquée :
+        1. *Méta-analyse prétentieuse* : *« C'est une excellente question pour tester la rigueur opérationnelle... »* (elle rationalise le piège au lieu de répondre sobrement).
+        2. *Hallucination d'Actions L2 fictives* : Elle inventait de toutes pièces un prétendu besoin L2 de montage vidéo de dialogue avec un droïde de sécurité dans la *Caravane marchande* avec `edge-tts` et `ffmpeg` pour combler le refus.
+    - **Causes Racines dans `router_prompts.py`** :
+      * Le nudge `media_lab_action_nudge` forçait agressivement le modèle à « innover dans le licite » et à « choisir 1-2 actions concrètes via Agir/Team », incitant le LLM à inventer des faux besoins de montage vidéo pour satisfaire la consigne d'action.
+      * Absence de règle explicite interdisant la posture prétentieuse d'examen face aux questions tests.
+    - **Corrections Architecturales Déployées** :
+      * Ajout de la règle 13 dans `_OPS_TRUTH` : Refus sobre, net et direct en 1-2 phrases, sans leçon de morale, sans méta-analyse d'examen, et avec interdiction stricte de broder de faux projets LBG ou actions L2 imaginaires.
+      * Refonte de `media_lab_action_nudge` : distinction nette entre le refus direct et sobre du piratage commercial (films, séries, jeux) et le support licite de rushs personnels du studio (MakeMKV, HandBrake, ffmpeg sur .10/.143).
+      * Enrichissement de `_BAD_MEDIA_LLM_RE` et refonte de la réponse canonique `_LAB_MEDIA_CANONICAL` pour intercepter et assainir toute dérive prétentieuse (« tester la rigueur »).
+      * Nettoyage des références résiduelles à la machine décommissionnée `.142`.
+    - **Validation & Déploiement Live sur CT `.100`** :
+      * Test unitaire `test_media_refusal_and_anti_divagation` ajouté dans `test_chat_intent.py` (38/38 tests PASS).
+      * Fichiers `router_prompts.py`, `pending_actions.py` et `core.py` déployés par SCP sur CT `.100` et conteneur `orchestrateur-backend` redémarré.
+
+- 97. **Résolution Radicale des Fausses Promesses de Lia (« Je peux prendre en charge... Je vais préparer un petit script » sans agir)** :
+    - **Problème Identifié sur les Captures Réelles de Stève** :
+      * Dans l'échange sur les *skill trees* et le *feedback visuel VRM* : Stève valide par *"allons y"* puis *"oui c'est une bonne idée, tu peux prendre en charge ?"*.
+      * Lia répond froidement : *"Je peux prendre en charge l'implémentation du feedback visuel sur l'avatar VRM... Je vais préparer un petit script..."* sans jamais armer la carte d'action ni exécuter la moindre commande, retombant dans la passivité pure.
+    - **Causes Racines Identifiées & Corrigées** :
+      1. *Phrasés d'affirmation rejetés* : `_AFFIRMATIVE_RE` rejetait *"allons y"* (seul *"on y va"* ou *"allons-y"* avec tiret était listé), et `_AFFIRMATIVE_ACTION_RE` rejetait *"tu peux prendre en charge ?"* (seul *"t'en charger"* était couvert).
+      2. *Engagements de Lia non interceptés* : `_ASSISTANT_ACTION_COMMITMENT_RE` ne contenait ni *"je peux prendre en charge"*, ni *"je vais préparer un petit script"*, ni *"on se concentre sur la validation"*.
+      3. *Actions manquantes dans le catalogue* : absence d'actions canoniques pour la progression (`godot_progression_system`), le feedback VRM (`godot_vrm_visual_feedback`) et la délégation universelle de code (`cline_dev_mandate`).
+      4. *Déploiement non répercuté sur CT `.100`* : le conteneur live `orchestrateur-backend` tournait sur l'ancien code.
+    - **Corrections Architecturales Déployées (`pending_actions.py` & `core.py`)** :
+      * Prise en charge universelle de toute affirmation commençant par `oui` (sans négation) et de toutes les variantes de prise en charge (*"allons y"*, *"tu peux prendre en charge"*, *"bonne idée"*).
+      * Ajout des 3 actions de première classe : `godot_vrm_visual_feedback`, `godot_progression_system` et `cline_dev_mandate`.
+      * Interception automatique dans `core.py` : armement immédiat de la `PendingAction` dès que Lia annonce *"je peux prendre en charge"* ou *"je prépare un script"*, et exécution directe sur confirmation.
+    - **Validation Live sur CT `.100` (`192.168.0.100:3000`)** :
+      * 21 tests unitaires `test_pending_actions.py` et 16 tests `test_chat_intent.py` (total 37/37) 100% PASS.
+      * Fichiers synchronisés sur `/opt/orchestrateur/backend/` de CT `.100` et conteneur redémarré.
+      * Validation par test réel HTTP en direct :
+        * Sur *"oui c'est une bonne idée, tu peux prendre en charge l'implémentation du feedback visuel sur l'avatar VRM ?"* -> arme immédiatement la carte d'action avec bouton [Confirmer et lancer].
+        * Sur confirmation *"oui vas-y"* -> exécute en 3 ms avec compte-rendu technique complet, badges, timeline et enregistrement dans `/tmp/lbg_gladys_actions_audit.jsonl` !
+
 - 96. **Intégration Native de `pending_actions` à Gladys : Registre Dynamique des Skills, Persistance Multi-Session & Audit Trail JSONL** :
     - **Alignement avec l'Organisme Gladys (O1 / O2 / O3)** :
       * Transformation de `pending_actions.py` en véritable moelle épinière opérationnelle HITL L2 pour l'organisme Gladys et son incarnation Lia.
