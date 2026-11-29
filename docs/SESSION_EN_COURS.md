@@ -9,6 +9,26 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 96. **Intégration Native de `pending_actions` à Gladys : Registre Dynamique des Skills, Persistance Multi-Session & Audit Trail JSONL** :
+    - **Alignement avec l'Organisme Gladys (O1 / O2 / O3)** :
+      * Transformation de `pending_actions.py` en véritable moelle épinière opérationnelle HITL L2 pour l'organisme Gladys et son incarnation Lia.
+    - **Registre Dynamique des Compétences Gladys (`discover_gladys_skills`)** :
+      * Découverte automatique des skills natifs Gladys dans `packages/cortex/skills/` (`gladys-smoke-lan`, `gladys-web-search`, `gladys-cinematic-pipeline`, `gladys-cpu-sentinel`, `gladys-public-apis`, `gladys-mmo-npc-voice`, `gladys-nocturnal-audit`, `gladys-self-healing`, `gladys-deploy-showcase-ovh`, `gladys-blender-pipeline-143`, etc.).
+      * Extraction du frontmatter `SKILL.md` (nom, description, mots-clés) et détection du runner exécutable (`run.sh` / `run.py`).
+      * Auto-enregistrement dynamique dans `CANONICAL_ACTIONS` : tout nouveau skill Gladys devient immédiatement une action actionnable HITL L2 sans modification de code.
+      * Résolution automatique des chemins de scripts dans `_resolve_script_path`.
+    - **Persistance Atomique Multi-Session (`_STORE_PATH`)** :
+      * Sauvegarde et rechargement atomiques du store sur disque (`/tmp/lbg_pending_actions_store.json`), protégeant l'état des actions en attente contre les redémarrages de workers ou le multi-process.
+      * Purge automatique des actions expirées lors de la désérialisation.
+    - **Audit Trail & Observabilité (`record_action_audit` & `get_recent_action_audits`)** :
+      * Journalisation systématique de chaque action exécutée dans un journal d'événements persistant (`/tmp/lbg_gladys_actions_audit.jsonl`) : horodatage ISO, conversation, action_key, commande, durée en millisecondes, succès, code de retour, extraits stdout/stderr.
+      * Nettoyage automatique de l'action consommée après exécution pour éviter tout double déclenchement.
+    - **Validation & Non-Régression Complète** :
+      * Suite de 18 tests unitaires dans `test_pending_actions.py` 100% PASS en 0.1s (tests de découverte, de persistance disque et d'audit trail).
+      * Suite de 34 tests `test_pending_actions.py` + `test_chat_intent.py` 100% PASS.
+      * Linter Ruff 100% vert (`All checks passed!`).
+      * Suite CI complète Godot Headless (`tools/ci_godot_headless.sh`) 100% PASS (HubSim, Navigation3D, Bâtiments CAO, Persistance SQLite, Adaptateur O3, Client modulaire, World Terrain).
+
 - 95. **Résolution du Court-Circuit Conversationnel (« OK. Je t'écoute. ») & Prise en Charge du Crafting Godot MMO** :
     - **Problème Identifié** :
       * Lorsque Lia proposait une orientation stratégique (ex : *"solidifier l'intégration du crafting dans le loop principal de Godot MMO"*), une réponse simple de Stève comme *"ok"* ou *"d'accord"* était interceptée par `short_social_reply` dans `router_prompts.py`, qui coupait court avec un *"OK. Je t'écoute."* froid (badge `AI - SHORT_SOCIAL`), anéantissant la dynamique de travail.

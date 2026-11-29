@@ -152,8 +152,99 @@ class PendingAction:
         }
 
 
-# Mémoire des actions en attente par conversation_id
+# Mémoire des actions en attente par conversation_id (avec persistance atomique)
 _PENDING_STORE: dict[str, PendingAction] = {}
+_STORE_PATH = Path(os.getenv("LBG_PENDING_STORE_PATH", "/tmp/lbg_pending_actions_store.json"))
+_AUDIT_LOG_PATH = Path(os.getenv("LBG_ACTIONS_AUDIT_PATH", "/tmp/lbg_gladys_actions_audit.jsonl"))
+
+
+def _load_store_from_disk() -> dict[str, PendingAction]:
+    """Charge le store persistant depuis le disque en ignorant les actions expirées."""
+    store: dict[str, PendingAction] = {}
+    if not _STORE_PATH.is_file():
+        return store
+    try:
+        data = json.loads(_STORE_PATH.read_text(encoding="utf-8"))
+        now = time.time()
+        for cid, act_dict in data.items():
+            try:
+                act = PendingAction(**act_dict)
+                if not act.is_expired(now):
+                    store[cid] = act
+            except Exception:
+                continue
+    except Exception as e:
+        logger.debug("Lecture store disque: %s", e)
+    return store
+
+
+def _save_store_to_disk() -> None:
+    """Sauvegarde atomique du store non expiré sur le disque."""
+    try:
+        now = time.time()
+        data = {cid: asdict(act) for cid, act in _PENDING_STORE.items() if not act.is_expired(now)}
+        _STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _STORE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(_STORE_PATH)
+    except Exception as e:
+        logger.debug("Écriture store disque: %s", e)
+
+
+def record_action_audit(
+    action: PendingAction,
+    success: bool,
+    returncode: int,
+    duration_ms: int,
+    stdout_snippet: str = "",
+    stderr: str = "",
+) -> dict[str, Any]:
+    """Journalise l'exécution d'une action dans l'audit trail Gladys."""
+    entry = {
+        "timestamp": time.time(),
+        "date_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "action_id": action.action_id,
+        "conversation_id": action.conversation_id,
+        "action_type": action.action_type,
+        "action_key": str(action.context.get("action_key") or ""),
+        "label": action.label,
+        "command": action.command,
+        "success": success,
+        "returncode": returncode,
+        "duration_ms": duration_ms,
+        "stdout_snippet": stdout_snippet[:500] if stdout_snippet else "",
+        "stderr": stderr[:500] if stderr else "",
+    }
+    try:
+        _AUDIT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(_AUDIT_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception as e:
+        logger.warning("Erreur écriture audit log actions Gladys: %s", e)
+    return entry
+
+
+def get_recent_action_audits(limit: int = 10) -> list[dict[str, Any]]:
+    """Récupère les dernières actions exécutées par Gladys."""
+    if not _AUDIT_LOG_PATH.is_file():
+        return []
+    try:
+        lines = _AUDIT_LOG_PATH.read_text(encoding="utf-8").splitlines()
+        entries = []
+        for line in reversed(lines):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entries.append(json.loads(line))
+                if len(entries) >= limit:
+                    break
+            except Exception:
+                continue
+        return entries
+    except Exception as e:
+        logger.warning("Erreur lecture audit log Gladys: %s", e)
+        return []
 
 
 def is_confirmation_affirmative(prompt: str) -> bool:
@@ -178,6 +269,7 @@ def is_confirmation_negative(prompt: str) -> bool:
 def store_pending_action(conversation_id: str, action: PendingAction) -> None:
     cid = (conversation_id or "default").strip() or "default"
     _PENDING_STORE[cid] = action
+    _save_store_to_disk()
     logger.info("Stored pending action %s for conversation %s: %s", action.action_id, cid, action.label)
 
 
@@ -185,9 +277,15 @@ def get_pending_action(conversation_id: str) -> PendingAction | None:
     cid = (conversation_id or "default").strip() or "default"
     action = _PENDING_STORE.get(cid)
     if not action:
+        disk_store = _load_store_from_disk()
+        action = disk_store.get(cid)
+        if action:
+            _PENDING_STORE[cid] = action
+    if not action:
         return None
     if action.is_expired():
         _PENDING_STORE.pop(cid, None)
+        _save_store_to_disk()
         logger.info("Pending action for conversation %s expired", cid)
         return None
     return action
@@ -196,6 +294,7 @@ def get_pending_action(conversation_id: str) -> PendingAction | None:
 def clear_pending_action(conversation_id: str) -> None:
     cid = (conversation_id or "default").strip() or "default"
     _PENDING_STORE.pop(cid, None)
+    _save_store_to_disk()
 
 
 # Catalogue des actions canoniques autorisées (Whitelist sécurisée)
@@ -444,8 +543,87 @@ CANONICAL_ACTIONS: dict[str, dict[str, Any]] = {
 }
 
 
+def discover_gladys_skills(skills_dirs: list[Path] | None = None) -> dict[str, dict[str, Any]]:
+    """Découvre dynamiquement les skills natifs Gladys (SKILL.md + run.sh/run.py)
+
+    et génère leurs spécifications pour le catalogue d'actions canoniques.
+    """
+    if skills_dirs is None:
+        skills_dirs = [
+            Path(__file__).resolve().parents[2] / "skills",
+            Path(__file__).resolve().parents[1] / "skills",
+            Path("/home/lbg/Projets/LBG_Studios/packages/cortex/skills"),
+            Path("/opt/orchestrateur/skills"),
+            Path("/app/skills"),
+        ]
+
+    discovered: dict[str, dict[str, Any]] = {}
+    for base_dir in skills_dirs:
+        if not base_dir.is_dir():
+            continue
+        try:
+            for sk in base_dir.iterdir():
+                if not sk.is_dir() or sk.name.startswith((".", "_")) or sk.name == "learned":
+                    continue
+                skill_file = sk / "SKILL.md"
+                run_sh = sk / "run.sh"
+                run_py = sk / "run.py"
+                runner = run_sh if run_sh.is_file() else (run_py if run_py.is_file() else None)
+                if not runner:
+                    continue
+
+                name = sk.name
+                desc = f"Skill Gladys {sk.name}"
+                if skill_file.is_file():
+                    try:
+                        content = skill_file.read_text(encoding="utf-8", errors="replace")
+                        name_m = re.search(r"^name:\s*(.+)$", content, re.MULTILINE)
+                        desc_m = re.search(r"^description:\s*(.+)$", content, re.MULTILINE)
+                        if name_m:
+                            name = name_m.group(1).strip().strip("\"'")
+                        if desc_m:
+                            desc = desc_m.group(1).strip().strip("\"'")
+                    except Exception:
+                        pass
+
+                key = name.replace("-", "_")
+                if key in discovered:
+                    continue
+
+                keywords = [
+                    rf"\b{re.escape(name)}\b",
+                    rf"\b{re.escape(sk.name)}\b",
+                ]
+                core_part = name.replace("gladys-", "").replace("gladys_", "")
+                if core_part:
+                    kw_variant = re.sub(r"[-_]+", r".*", core_part)
+                    keywords.append(kw_variant)
+
+                discovered[key] = {
+                    "label": f"Skill Gladys : {name}",
+                    "script_names": [f"{sk.name}/{runner.name}", runner.name],
+                    "summary": desc,
+                    "timeout_s": 90,
+                    "keywords": keywords,
+                }
+        except Exception as ex:
+            logger.debug("Erreur scan skills dans %s: %s", base_dir, ex)
+
+    return discovered
+
+
+# Enregistrement dynamique initial des skills Gladys
+try:
+    _discovered = discover_gladys_skills()
+    for _k, _spec in _discovered.items():
+        if _k not in CANONICAL_ACTIONS:
+            CANONICAL_ACTIONS[_k] = _spec
+except Exception as _e_disc:
+    logger.debug("Erreur enregistrement skills Gladys: %s", _e_disc)
+
+
 def _resolve_script_path(script_name: str) -> Path | None:
-    """Recherche le script sur les chemins standards CT100, dev ou skills appris."""
+    """Recherche le script sur les chemins standards CT100, dev ou skills appris/natifs."""
     candidates = [
         Path("/app/scripts") / script_name,
         Path("/opt/orchestrateur/scripts") / script_name,
@@ -454,6 +632,12 @@ def _resolve_script_path(script_name: str) -> Path | None:
         Path("/home/lbg/Projets/LBG_Studios/packages/cortex/infra/scripts") / script_name,
         Path("/home/lbg/projects/LBG_Studios/packages/cortex/infra/scripts") / script_name,
         Path(__file__).resolve().parents[3] / "infra" / "scripts" / script_name,
+        # Skills Gladys natifs
+        Path(__file__).resolve().parents[2] / "skills" / script_name,
+        Path(__file__).resolve().parents[1] / "skills" / script_name,
+        Path("/home/lbg/Projets/LBG_Studios/packages/cortex/skills") / script_name,
+        Path("/opt/orchestrateur/skills") / script_name,
+        Path("/app/skills") / script_name,
         # Skills appris
         Path(__file__).resolve().parents[2] / "skills" / "learned" / script_name / "run.py",
         Path(__file__).resolve().parents[1] / "skills" / "learned" / script_name / "run.py",
@@ -463,6 +647,12 @@ def _resolve_script_path(script_name: str) -> Path | None:
     for c in candidates:
         if c.is_file():
             return c
+    try:
+        p = Path(script_name)
+        if p.is_file():
+            return p
+    except Exception:
+        pass
     return None
 
 
@@ -747,6 +937,17 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             "ms": float(duration_ms),
         },
     ]
+
+    # Journalisation dans l'audit trail et nettoyage de l'action consommée
+    record_action_audit(
+        action=action,
+        success=success,
+        returncode=returncode,
+        duration_ms=duration_ms,
+        stdout_snippet=stdout,
+        stderr=stderr,
+    )
+    clear_pending_action(action.conversation_id)
 
     return {
         "ok": success,

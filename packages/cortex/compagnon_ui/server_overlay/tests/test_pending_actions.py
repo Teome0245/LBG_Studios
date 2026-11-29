@@ -241,6 +241,86 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(act_cheer)
         self.assertEqual(act_cheer.context.get("action_key"), "godot_show_cheer")
 
+    def test_discover_gladys_skills(self) -> None:
+        # Vérifie que les skills natifs Gladys sont découverts
+        skills = pa.discover_gladys_skills()
+        self.assertGreaterEqual(len(skills), 5)
+        # Smoke LAN doit être présent
+        self.assertIn("gladys_smoke_lan", skills)
+        smoke_spec = skills["gladys_smoke_lan"]
+        self.assertIn("Smoke test", smoke_spec["summary"])
+        self.assertTrue(any("smoke" in kw for kw in smoke_spec["keywords"]))
+        # Web search doit être présent
+        self.assertIn("gladys_web_search", skills)
+        self.assertIn("gladys-web-search/run.sh", smoke_spec["script_names"][0] if "smoke" not in smoke_spec["script_names"][0] else skills["gladys_web_search"]["script_names"][0])
+
+    def test_extract_gladys_skill_action(self) -> None:
+        text = "On peut lancer une recherche web souveraine via le skill gladys-web-search. Veux-tu que je déclenche cette recherche ?"
+        act = pa.extract_pending_action_from_assistant_message(text, "conv_skill_test")
+        self.assertIsNotNone(act)
+        self.assertEqual(act.context.get("action_key"), "gladys_web_search")
+        self.assertIn("Skill Gladys", act.label)
+
+    def test_pending_action_disk_persistence(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_store = Path(tmpdir) / "test_store.json"
+            orig_store_path = pa._STORE_PATH
+            pa._STORE_PATH = tmp_store
+            try:
+                # Création d'une action
+                act = pa.PendingAction(
+                    action_id="act_persist_1",
+                    conversation_id="conv_persist",
+                    action_type="script",
+                    label="Action persistante",
+                    summary="Test persistance",
+                    command=["echo", "persist"],
+                )
+                pa.store_pending_action("conv_persist", act)
+                self.assertTrue(tmp_store.is_file())
+
+                # Vidage de la mémoire vive pour forcer la lecture disque
+                pa._PENDING_STORE.clear()
+                retrieved = pa.get_pending_action("conv_persist")
+                self.assertIsNotNone(retrieved)
+                self.assertEqual(retrieved.action_id, "act_persist_1")
+
+                # Nettoyage
+                pa.clear_pending_action("conv_persist")
+                pa._PENDING_STORE.clear()
+                self.assertIsNone(pa.get_pending_action("conv_persist"))
+            finally:
+                pa._STORE_PATH = orig_store_path
+
+    async def test_action_audit_logging(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_audit = Path(tmpdir) / "test_audit.jsonl"
+            orig_audit_path = pa._AUDIT_LOG_PATH
+            pa._AUDIT_LOG_PATH = tmp_audit
+            try:
+                act = pa.PendingAction(
+                    action_id="act_audit_test",
+                    conversation_id="conv_audit",
+                    action_type="script",
+                    label="Action Audit",
+                    summary="Test audit logging",
+                    command=["echo", "audit ok"],
+                )
+                pa.store_pending_action("conv_audit", act)
+                res = await pa.execute_pending_action(act)
+                self.assertTrue(res.get("ok"))
+                self.assertTrue(tmp_audit.is_file())
+
+                audits = pa.get_recent_action_audits(limit=5)
+                self.assertEqual(len(audits), 1)
+                self.assertEqual(audits[0]["action_id"], "act_audit_test")
+                self.assertTrue(audits[0]["success"])
+                self.assertIn("audit ok", audits[0]["stdout_snippet"])
+            finally:
+                pa._AUDIT_LOG_PATH = orig_audit_path
+
 
 if __name__ == "__main__":
     unittest.main()
