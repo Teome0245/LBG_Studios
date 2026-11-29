@@ -129,7 +129,7 @@ export async function proposeAction(text, context = {}) {
       out.json?.error ||
       out.json?.reason ||
       out.json?.detail ||
-      `HTTP ${out.status}`
+      (out.json?.ok === false ? 'Service orchestrateur LBG non disponible' : `HTTP ${out.status}`)
     throw new Error(typeof err === 'string' ? err : JSON.stringify(err))
   }
   return {

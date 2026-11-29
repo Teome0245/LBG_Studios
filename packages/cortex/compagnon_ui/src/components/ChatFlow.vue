@@ -105,18 +105,17 @@ function pickMandate(intent) {
 
 function pickStarter(type) {
   if (type === 'morning') {
-    const morning = recipeChips.find((r) => r.id === 'recipe_morning')
-    if (morning) pickRecipe(morning)
-    else queuePrompt('Fais mon brief du matin.')
+    queuePrompt('Fais mon brief du matin : état du Studio, priorités et alertes.')
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
   } else if (type === 'selfcheck') {
-    const selfcheck = recipeChips.find((r) => r.id === 'recipe_selfcheck')
-    if (selfcheck) pickRecipe(selfcheck)
-    else queuePrompt('Fais un diagnostic santé et infra LAN.')
+    queuePrompt('Fais un diagnostic santé et infra LAN des services actifs.')
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
   } else if (type === 'mmo_voice') {
     queuePrompt('Fais-moi un résumé des voix PNJ du MMO Prime et de ton doublage Lia.')
     window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
   } else if (type === 'chat') {
     queuePrompt('Salut Lia, faisons le point sur le Studio et les prochaines priorités.')
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
   }
 }
 
