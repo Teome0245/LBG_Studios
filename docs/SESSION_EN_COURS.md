@@ -9,6 +9,24 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 85. **Cycle de Vie Réaliste, Transmission d'Héritage & Réincarnation Mnésique (`prime-hub`)** :
+    - **Cadence Démographique & Délais Réalistes Ajustés** :
+      * Espérance de vie moyenne calée à **1440 jours in-game** (~90 jours réels / ~3 mois IRL).
+      * 3 stades circadiens :
+        1. *Apprenti* : Jours 0 à 240 in-game (~15j IRL) — suit un mentor, apprend métiers et blueprints.
+        2. *Maturité* : Jours 240 à 1120 in-game (~55j IRL) — exploite un atelier, ferme d'humidité, patrouille.
+        3. *Aîné* : Jours 1120 à 1440 in-game (~20j IRL) — aîné retraité, conteur à La Perle, transmission.
+      * PNJ piliers protégés du désert : Jax Moro, Capitaine Vael, Soren et l'Ancien Nadir.
+      * Mortalité de vieillesse naturelle au-delà de 75j IRL (~1200j in-game), aléas désert (tempêtes, krayts, eau) et morts au combat (tué par un PNJ ou un joueur).
+      * Renouvellement par dynasties locales + navettes de colons tous les 112 jours in-game (~7j IRL).
+    - **Transmission Déterministe d'Héritage & Réincarnation Cyber-Mnésique** :
+      * Legs prioritaire des bâtiments, blueprints et réputation à l'apprenti désigné (`heir_npc_id`).
+      * Transmission mémorielle diégétique (70% des réflexions du maître vers l'apprenti).
+      * Scellement du noyau au décès (`ghost_[npc_id]_[jour]`) réinjectable dans un nouvel hôte (clone, droïde, colon) avec réminiscences de 70% et légère entropie.
+    - **Persistance & Validation Live** :
+      * Table `npc_lifecycle` active dans SQLite. Test `generative_memory_selftest.gd` 100% vert en 1s.
+      * Déploiement live sur `.246:8787` validé au **Jour 35 (818h in-game)**.
+
 - 84. **Refonte Ergonomique & Épuration des Interfaces (Compagnon UI & Pilot Web)** :
     - **Compagnon UI (`ChatFlow.vue`)** :
       * Épuration complète de l'accueil inspiré de l'ergonomie Cursor / Claude / Antigravity : salutation chaleureuse de Lia (« Bonjour Teome »), suppression du mur de 25+ boutons d'interrupteurs au profit de 4 cartes directes (☀️ Brief du matin, 🔍 Audit Santé LAN, 🎙️ Voix PNJ, 💡 Conception & Code).

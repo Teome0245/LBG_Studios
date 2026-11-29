@@ -50,6 +50,22 @@ CREATE TABLE IF NOT EXISTS npc_memories(
 );
 CREATE INDEX IF NOT EXISTS idx_npc_memories_lookup ON npc_memories(npc_id, timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_npc_memories_reflection ON npc_memories(npc_id, reflected, importance);
+CREATE TABLE IF NOT EXISTS npc_lifecycle(
+	npc_id TEXT PRIMARY KEY,
+	lineage_id TEXT NOT NULL DEFAULT '',
+	generation INTEGER NOT NULL DEFAULT 1,
+	stage TEXT NOT NULL DEFAULT 'maturity',
+	birth_game_day INTEGER NOT NULL DEFAULT 1,
+	death_game_day INTEGER DEFAULT NULL,
+	cause_of_death TEXT DEFAULT '',
+	mentor_npc_id TEXT DEFAULT '',
+	heir_npc_id TEXT DEFAULT '',
+	ghost_core_id TEXT DEFAULT '',
+	reincarnation_status TEXT DEFAULT 'none',
+	meta_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_npc_lifecycle_lineage ON npc_lifecycle(lineage_id);
+CREATE INDEX IF NOT EXISTS idx_npc_lifecycle_stage ON npc_lifecycle(stage);
 """
 
 static var _shared = null

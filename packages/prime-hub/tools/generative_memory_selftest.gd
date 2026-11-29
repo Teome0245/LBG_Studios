@@ -101,6 +101,58 @@ func _init() -> void:
 	print("  - Réplique générée : %s" % dial_res.get("reply"))
 	print("[+] PASS: Intégration de bout en bout HubDialogue <-> HubGenerativeMemory validée")
 
+	# 7. Test Cycle de Vie, Transmission d'Héritage & Réincarnation
+	var master_id := "npc:test_forgeron_old"
+	var apprentice_id := "npc:test_apprenti_young"
+	var reborn_id := "npc:test_reborn_clone"
+
+	gen_svc.active_npcs[master_id] = true
+	gen_svc.active_npcs[apprentice_id] = true
+	gen_svc.active_npcs[reborn_id] = true
+
+	# Enregistrement du maître forgeron (stade aîné, jour de naissance 10)
+	assert(gen_svc.register_npc_lifecycle(master_id, "elder", 10, "", "lineage_forgerons"), "Doit enregistrer le cycle de vie du maître")
+	db.wait_idle(2000)
+
+	var master_info := gen_svc.get_npc_lifecycle(master_id)
+	assert(str(master_info.get("stage", "")) == "elder", "Le stade du maître doit être elder")
+	assert(str(master_info.get("lineage_id", "")) == "lineage_forgerons", "La lignée doit être conservée")
+	print("[+] PASS: Cycle de vie du maître enregistré")
+
+	# Injection de souvenirs de maîtrise pour le maître
+	gen_svc.record_event(master_id, "Le secret de l'alliage de duracier réside dans la trempe à l'huile minérale des dunes.", 10, "reflection", "craft,secret,acier")
+	gen_svc.record_event(master_id, "L'atelier d'Anchor-Ridge doit toujours maintenir une réserve d'eau pour refroidir les lingots.", 9, "reflection", "atelier,survie")
+	db.wait_idle(2000)
+
+	# Décès du maître au Jour 850 (cause: vieillesse naturelle) et transmission à l'apprenti
+	assert(gen_svc.record_death(master_id, 850, "natural_old_age", apprentice_id), "Le décès doit être enregistré")
+	db.wait_idle(2000)
+
+	var trans_res := gen_svc.transmit_inheritance(master_id, apprentice_id, 0.70)
+	assert(bool(trans_res.get("ok", false)), "La transmission d'héritage doit réussir")
+	assert(int(trans_res.get("transmitted_memories", 0)) >= 1, "Au moins 1 souvenir doit être transmis")
+	db.wait_idle(2000)
+
+	var apprentice_mems := gen_svc.retrieve_memories(apprentice_id, "alliage duracier", 2)
+	assert(not apprentice_mems.is_empty(), "L'apprenti doit avoir reçu les enseignements hérités")
+	print("  - Mémoire héritée par l'apprenti : %s" % apprentice_mems[0].get("content"))
+	print("[+] PASS: Transmission d'héritage de maître à apprenti validée (70%% rétention)")
+
+	# Réincarnation mnésique (Ghost Core) dans un nouvel hôte
+	var reinc_res := gen_svc.reincarnate_npc(master_id, reborn_id, 0.70)
+	assert(bool(reinc_res.get("ok", false)), "La réincarnation mnésique doit réussir")
+	assert(int(reinc_res.get("generation", 0)) == 2, "La génération doit être incrémentée à 2")
+	db.wait_idle(2000)
+
+	var reborn_info := gen_svc.get_npc_lifecycle(reborn_id)
+	assert(str(reborn_info.get("reincarnation_status", "")) == "reincarnated", "Le statut doit être reincarnated")
+	assert(str(reborn_info.get("ghost_core_id", "")).begins_with("ghost_"), "Un Ghost Core doit être rattaché")
+
+	var reborn_mems := gen_svc.retrieve_memories(reborn_id, "alliage", 2)
+	assert(not reborn_mems.is_empty(), "L'hôte réincarné doit avoir des réminiscences de sa vie antérieure")
+	print("  - Réminiscence du Ghost Core : %s" % reborn_mems[0].get("content"))
+	print("[+] PASS: Réincarnation cyber-mnésique validée (Ghost Core + Réminiscence)")
+
 	print("\n>>> TOUS LES TESTS STANFORD GENERATIVE AGENTS SONT AU VERT (PASS) <<<")
 	db.shutdown()
 	quit(0)

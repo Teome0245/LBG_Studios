@@ -336,3 +336,139 @@ func _synthesize_reflection(descriptions: Array) -> String:
 	for i in range(sample_size):
 		summary_points.append(descriptions[descriptions.size() - 1 - i])
 	return "Synthèse des récents événements : " + " ; ".join(summary_points) + "."
+
+
+## ============================================================================
+## CYCLE DE VIE, TRANSMISSION D'HÉRITAGE & RÉINCARNATION MNÉSIQUE (SCRAPALTAÏ)
+## ============================================================================
+
+func register_npc_lifecycle(npc_id: String, stage: String = "maturity", birth_day: int = 1, mentor_id: String = "", lineage_id: String = "") -> bool:
+	## Enregistre ou initialise l'état de cycle de vie d'un citoyen PNJ.
+	var db = HubDbScript.get_shared()
+	if db == null or not db.available:
+		return false
+	var safe_nid := HubDbScript.escape_sql(npc_id.strip_edges())
+	var safe_stage := HubDbScript.escape_sql(stage)
+	var safe_mentor := HubDbScript.escape_sql(mentor_id)
+	var final_lineage := lineage_id if not lineage_id.is_empty() else "lineage_" + safe_nid
+	var safe_lineage := HubDbScript.escape_sql(final_lineage)
+
+	var sql := "INSERT OR REPLACE INTO npc_lifecycle(npc_id, lineage_id, generation, stage, birth_game_day, mentor_npc_id, meta_json) VALUES ('%s', '%s', 1, '%s', %d, '%s', '{}');" % [
+		safe_nid, safe_lineage, safe_stage, birth_day, safe_mentor
+	]
+	db.enqueue([sql])
+	return true
+
+
+func get_npc_lifecycle(npc_id: String) -> Dictionary:
+	## Récupère le cycle de vie, la dynastie et le statut mémoriel d'un PNJ.
+	var db = HubDbScript.get_shared()
+	if db == null or not db.available:
+		return {}
+	var safe_nid := HubDbScript.escape_sql(npc_id.strip_edges())
+	var sql := "SELECT npc_id, lineage_id, generation, stage, birth_game_day, death_game_day, cause_of_death, mentor_npc_id, heir_npc_id, ghost_core_id, reincarnation_status FROM npc_lifecycle WHERE npc_id = '%s' LIMIT 1;" % safe_nid
+	var rows: Array = db.query_rows(sql)
+	if rows.is_empty() or typeof(rows[0]) != TYPE_DICTIONARY:
+		return {}
+	return rows[0]
+
+
+func record_death(npc_id: String, death_day: int, cause: String = "natural_old_age", heir_id: String = "") -> bool:
+	## Enregistre le décès d'un PNJ et prépare l'héritage / réincarnation.
+	var db = HubDbScript.get_shared()
+	if db == null or not db.available:
+		return false
+	var safe_nid := HubDbScript.escape_sql(npc_id.strip_edges())
+	var safe_cause := HubDbScript.escape_sql(cause)
+	var safe_heir := HubDbScript.escape_sql(heir_id.strip_edges())
+	var ghost_id := "ghost_" + safe_nid + "_" + str(death_day)
+
+	var sql := "UPDATE npc_lifecycle SET stage = 'deceased', death_game_day = %d, cause_of_death = '%s', heir_npc_id = '%s', ghost_core_id = '%s', reincarnation_status = 'archived' WHERE npc_id = '%s';" % [
+		death_day, safe_cause, safe_heir, ghost_id, safe_nid
+	]
+	db.enqueue([sql])
+	
+	# Enregistrer l'épitaphe dans le flux mémoriel
+	record_event(npc_id, "Décès du citoyen au Jour %d (Cause : %s). Le flux mémoriel est scellé dans la Chronique." % [death_day, cause], 10, "death", "chronicle,legacy")
+	return true
+
+
+func transmit_inheritance(deceased_npc_id: String, heir_npc_id: String, retention_ratio: float = 0.70) -> Dictionary:
+	## Transmet les réflexions et savoirs clés du défunt à son héritier/apprenti.
+	var db = HubDbScript.get_shared()
+	if db == null or not db.available:
+		return {"ok": false, "reason": "no_db"}
+
+	var safe_deceased := HubDbScript.escape_sql(deceased_npc_id.strip_edges())
+	var safe_heir := HubDbScript.escape_sql(heir_npc_id.strip_edges())
+
+	# Récupérer les réflexions d'ordre supérieur du maître disparu
+	var sql := "SELECT content, importance, tags FROM npc_memories WHERE npc_id = '%s' AND event_type IN ('reflection', 'observation') ORDER BY importance DESC LIMIT 10;" % safe_deceased
+	var rows: Array = db.query_rows(sql)
+	if rows.is_empty():
+		return {"ok": false, "reason": "no_memories_found"}
+
+	var count_to_keep := clampi(int(round(float(rows.size()) * retention_ratio)), 1, rows.size())
+	var transmitted_count := 0
+
+	for i in range(count_to_keep):
+		var row: Dictionary = rows[i]
+		var content := str(row.get("content", ""))
+		var imp := clampi(int(row.get("importance", 5)), 1, 10)
+		var legacy_text := "Enseignement hérité de %s : %s" % [deceased_npc_id, content]
+		record_event(heir_npc_id, legacy_text, imp, "inherited_reflection", "legacy,lineage," + deceased_npc_id)
+		transmitted_count += 1
+
+	return {
+		"ok": true,
+		"deceased_id": deceased_npc_id,
+		"heir_id": heir_npc_id,
+		"transmitted_memories": transmitted_count,
+		"retention_ratio": retention_ratio
+	}
+
+
+func reincarnate_npc(deceased_npc_id: String, new_npc_id: String, ghost_core_ratio: float = 0.70) -> Dictionary:
+	## Réincarne le Ghost Core mnésique d'un PNJ dans un nouvel hôte (clone, colon, droïde).
+	var db = HubDbScript.get_shared()
+	if db == null or not db.available:
+		return {"ok": false, "reason": "no_db"}
+
+	var safe_deceased := HubDbScript.escape_sql(deceased_npc_id.strip_edges())
+	var safe_new := HubDbScript.escape_sql(new_npc_id.strip_edges())
+
+	# Récupérer l'état de l'ancien PNJ
+	var deceased_info := get_npc_lifecycle(deceased_npc_id)
+	var lineage := str(deceased_info.get("lineage_id", "lineage_" + safe_deceased))
+	var gen := int(deceased_info.get("generation", 1)) + 1
+	var ghost_id := str(deceased_info.get("ghost_core_id", "ghost_" + safe_deceased))
+
+	# Insérer le nouveau PNJ réincarné
+	var sql_new := "INSERT OR REPLACE INTO npc_lifecycle(npc_id, lineage_id, generation, stage, birth_game_day, mentor_npc_id, ghost_core_id, reincarnation_status) VALUES ('%s', '%s', %d, 'maturity', 1, '%s', '%s', 'reincarnated');" % [
+		safe_new, HubDbScript.escape_sql(lineage), gen, safe_deceased, HubDbScript.escape_sql(ghost_id)
+	]
+	# Mettre à jour l'ancien statut
+	var sql_old := "UPDATE npc_lifecycle SET reincarnation_status = 'reincarnated' WHERE npc_id = '%s';" % safe_deceased
+	db.enqueue([sql_new, sql_old])
+
+	# Transmettre les fragments de mémoire rémanente (70%)
+	var sql_mem := "SELECT content, importance FROM npc_memories WHERE npc_id = '%s' ORDER BY importance DESC LIMIT 12;" % safe_deceased
+	var mem_rows: Array = db.query_rows(sql_mem)
+	var rem_count := 0
+	var count_to_inject := clampi(int(round(float(mem_rows.size()) * ghost_core_ratio)), 1, mem_rows.size())
+
+	for i in range(count_to_inject):
+		var m: Dictionary = mem_rows[i]
+		var txt := str(m.get("content", ""))
+		var reminiscence := "Réminiscence d'une vie antérieure (Ghost Core %s) : %s" % [deceased_npc_id, txt]
+		record_event(new_npc_id, reminiscence, 8, "reminiscence", "ghost_core,reincarnation")
+		rem_count += 1
+
+	return {
+		"ok": true,
+		"source_npc": deceased_npc_id,
+		"reincarnated_npc": new_npc_id,
+		"generation": gen,
+		"ghost_core_id": ghost_id,
+		"injected_reminiscences": rem_count
+	}

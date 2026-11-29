@@ -82,22 +82,39 @@ flowchart TD
 
 ---
 
-## 4. Jalon Majeur : Le Cycle de Vie Complet (À ~11,5 Jours Réels / Jour 189 In-Game)
+## 4. Jalon Majeur : Le Cycle de Vie Complet, Dynasties & Réincarnation (Palier 300 PNJ)
 
-Dès que la population atteint son seuil d'équilibre démographique planétaire (~300 PNJ), le système active le **Cycle de Vie Dynamique** :
+Dès que la population atteint son seuil d'équilibre démographique planétaire (~300 PNJ, prévu vers le Jour 189 in-game / ~11,8 jours réels), le système active le **Cycle de Vie Dynamique** pérennisé dans la table SQLite `npc_lifecycle` :
 
-1. **Vieillissement Circadien & Stades de Vie** :
-   - *Jeunesse & Apprentissage* : Les nouveaux venus apprennent un métier SWG auprès des maîtres formateurs.
-   - *Maturité & Maîtrise* : Exploitation active d'ateliers, comptoirs, fermes d'humidité ou patrouilles de garde.
-   - *Séniorité & Sagesse Nomade* : Retrait progressif de l'artisanat lourd, fréquentation de La Perle, transmission d'histoires et de rumeurs aux voyageurs.
-2. **Mortalité Réelle (Naturelle ou Accidentelle)** :
-   - *Mort Naturelle de Vieillesse* : Fin de vie paisible pour les aînés ayant accompli leur cycle.
-   - *Morts Liées aux Événements & Fléaux* : Tempêtes de sable cataclysmiques (`sandstorm`), attaques de meutes de chacals/krayts, ou pénurie prolongée d'eau lors de blocus de convois.
-3. **Naissances, Dynasties & Nouveaux Colons** :
-   - *Arrivées régulières* : Débarquement de navettes de colons au Starport de Lost Heaven ou intégration d'orphelins du désert par les caravanes nomades.
-4. **Héritage Déterministe & Préservation de la Mémoire** :
-   - *Transmission des biens* : Lorsqu'un artisan disparaît, son atelier, ses stocks de ferraille et sa maison en adobe sont légués à son apprenti ou mis aux enchères de quartier.
-   - *Mémoire collective éternelle* : Le flux mémoriel de l'artisan n'est pas perdu : le **Scribe de Lost Heaven** (`npc:scribe`) archive sa biographie dans la **Chronique de Scrapaltaï** (`prime_hub.sqlite3`), et les anciens compagnons continuent de citer son nom au comptoir de Jax.
+### 4.1. Espérance de Vie Moyenne & Stades Circadiens
+- **Espérance de Vie Moyenne** : **1440 jours in-game** (~90 jours réels / ~3 mois IRL).
+- **Règle des PNJ Piliers (Tier 1)** : Jax Moro, Capitaine Vael, Soren et l'Ancien Nadir disposent du statut d'« Ancre » (immunisés aux décès aléatoires du désert).
+- **Les 3 Stades de Vie** :
+  1. *Apprenti & Formé (`apprentice`)* : Jours 0 à 240 in-game (~15 jours réels). Le jeune citoyen suit un mentor, apprend les métiers et les blueprints SWG.
+  2. *Maturité & Maîtrise (`maturity`)* : Jours 240 à 1120 in-game (~55 jours réels). Exploitation active d'ateliers, fermes d'humidité, comptoirs ou patrouilles.
+  3. *Aîné & Sagesse (`elder`)* : Jours 1120 à 1440 in-game (~20 jours réels). Retrait de l'artisanat lourd, fréquentation de La Perle, transmission des savoirs et contes.
+
+### 4.2. Mortalité Réelle & Causes de Décès
+- *Mort Naturelle de Vieillesse* : Fin de cycle paisible au-delà de 75 jours IRL (~1200 jours in-game).
+- *Aléas et Cataclysmes du Désert* : Tempêtes de sable cataclysmiques (`sandstorm`), attaques de meutes de bêtes (Krayt/chacals), pénurie prolongée d'eau ou effondrement minier.
+- *Morts Violentes / Combats* : PNJ tué lors d'une rixe ou d'un conflit par un autre PNJ ou par un joueur humain (règlements de compte, trahisons, embuscades).
+
+### 4.3. Naissances, Dynasties & Flux Migratoire
+- *Naissances locales (Dynasties)* : Familles établies dans les fermes et maisons en adobe ; transmission du nom de lignée (`lineage_id`) et incrément de génération (`generation`).
+- *Navettes de Colons* : Débarquements réguliers au Starport de Lost Heaven tous les **112 jours in-game** (~7 jours réels) pour apporter du sang neuf, de nouveaux colons et des technologies rares.
+
+### 4.4. Transmission Déterministe d'Héritage
+- *Transmission des biens physiques* : L'atelier, les outils et les stocks de ferraille sont légués à l'apprenti désigné (`heir_npc_id`).
+- *Héritage des secrets de fabrication* : Les plans de craft et 50% de la réputation de faction sont automatiquement transférés.
+- *Transmission Mnésique (Le Maître à l'Élève)* : 70% des réflexions et mémoires clés sont injectées dans le Memory Stream de l'apprenti avec la mention :
+  > *« Enseignement hérité de [Maître] : [Réflexion clé] »*
+
+### 4.5. Réincarnation Cyber-Mnésique (« Ghost Core » de Scrapaltaï)
+- *Le Noyau Mnésique Scellé* : Au décès, le flux Stanford du PNJ est archivé sous un identifiant unique `ghost_[npc_id]_[jour]`.
+- *Réceptacles de Réincarnation* : Ce Ghost Core peut être réactivé dans un clone de colon, un droïde protocolaire ou un vagabond amnésique.
+- *Rétention Mémorielle & Entropie (70%)* : L'hôte conserve **70% des réflexions antérieures** sous forme de réminiscences :
+  > *« Réminiscence d'une vie antérieure (Ghost Core [Défunt]) : [Souvenir d'acier/dunes] »*
+- *Légère dérive de personnalité* : Trait plus froid, nostalgie du désert et fragments de quêtes inachevées.
 
 ---
 

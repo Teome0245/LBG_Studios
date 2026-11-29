@@ -89,22 +89,76 @@
     "trigger_condition": "population_reaches_target_or_day_189",
     "target_population_trigger": 300,
     "eta_irl_days": 11.8,
+    "life_expectancy": {
+      "average_game_days": 1440,
+      "average_irl_days": 90.0,
+      "natural_old_age_threshold_days": 1200,
+      "natural_old_age_threshold_irl_days": 75.0,
+      "anchor_npcs_exempt_from_random_death": [
+        "npc:core3_barman_jax",
+        "npc:capitaine_vael",
+        "npc:mecanicien_soren",
+        "npc:ancien_nadir"
+      ]
+    },
     "features": {
       "aging": {
         "enabled": true,
-        "stages": ["apprentice", "artisan_master", "elder_retired"]
+        "stages": {
+          "apprentice": {
+            "min_day": 0,
+            "max_day": 240,
+            "irl_days": 15.0,
+            "role": "Apprenti & Formé (suit un mentor, apprend métiers et blueprints)",
+            "stat_multiplier": 0.8
+          },
+          "maturity": {
+            "min_day": 240,
+            "max_day": 1120,
+            "irl_days": 55.0,
+            "role": "Maturité & Exploitation (atelier, ferme d'humidité, patrouille)",
+            "stat_multiplier": 1.0
+          },
+          "elder": {
+            "min_day": 1120,
+            "max_day": 1440,
+            "irl_days": 20.0,
+            "role": "Aîné Retraité & Conteur (La Perle, transmission des savoirs)",
+            "stat_multiplier": 0.85
+          }
+        }
       },
       "mortality": {
+        "enabled": true,
         "natural_old_age": true,
-        "environmental_hazards": ["sandstorm", "beast_assault", "water_depletion"]
+        "natural_old_age_threshold_day": 1200,
+        "environmental_hazards": ["sandstorm", "beast_assault", "water_depletion", "mine_collapse"],
+        "combat_hazards": ["killed_by_npc", "killed_by_player"],
+        "hazard_daily_risk_percent": 0.03
       },
       "dynasty_and_recruitment": {
+        "enabled": true,
         "births_and_arrivals": true,
-        "shuttle_colonists_influx": true
+        "lineage_tracking": true,
+        "birth_rate_daily_target": 0.015,
+        "shuttle_colonists_influx": true,
+        "shuttle_arrival_interval_game_days": 112,
+        "shuttle_arrival_interval_irl_days": 7.0
       },
       "inheritance": {
+        "enabled": true,
         "transfer_workshop_and_house": true,
+        "transfer_blueprints_and_recipes": true,
+        "transfer_faction_reputation_ratio": 0.50,
         "preserve_memory_stream_chronicle": true
+      },
+      "reincarnation": {
+        "enabled": true,
+        "modes": ["heir_mentor_teaching", "cyber_ghost_core"],
+        "ghost_core_retention_ratio": 0.70,
+        "ghost_core_reminiscence_chance": 0.85,
+        "personality_drift_entropy": 0.15,
+        "reincarnation_hosts": ["clone_colonist", "cybernetic_husk", "droid_shell", "wandering_scavenger"]
       }
     }
   },
