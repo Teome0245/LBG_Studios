@@ -9,6 +9,16 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 86. **Déblocage Conscience Projet & Voix Lia (`router_prompts.py`) & Déploiement CT 100 / VM 140** :
+    - **Assouplissement du Garde-Fou Télémétrique** :
+      * Correction du verrou binaire dans `router_prompts.py` qui forçait la phrase « Je n'ai pas de données de télémétrie en direct sous les yeux... » dès qu'un mot-clé PNJ apparaissait.
+      * Distinction stricte entre la simulation tick-level en direct sur le serveur .246 et la connaissance du code/fichiers/lore du projet.
+    - **Injection des Nouvelles Compétences Gladys Évolution 2026** :
+      * Conscience intégrée des 7 nouveaux skills Gladys : Doublage Vocal PNJ & Lia (`gladys-mmo-npc-voice`, fichiers `.ogg` dans `packages/prime-client/assets/audio/voices/`), Recherche SearXNG (`gladys-web-search`), Code Mode AST (`gladys-code-mode`), Studio Vidéo RTX 3060 (`gladys-cinematic-pipeline`), Sentinelle CPU Safe-Mode (`gladys-cpu-sentinel`).
+    - **Déploiement Live & Validation** :
+      * Fichier déployé et redémarré sur CT 100 (`orchestrateur-backend`) et VM 140.
+      * Test d'inférence en direct validé : Lia répond désormais avec précision, en citant les dossiers réels d'audio et en proposant d'explorer les specs vocales.
+
 - 85. **Cycle de Vie Réaliste, Transmission d'Héritage & Réincarnation Mnésique (`prime-hub`)** :
     - **Cadence Démographique & Délais Réalistes Ajustés** :
       * Espérance de vie moyenne calée à **1440 jours in-game** (~90 jours réels / ~3 mois IRL).
