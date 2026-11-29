@@ -1,0 +1,12 @@
+FROM ./prime_npc_q4_k_m.gguf
+
+# Paramètres optimisés pour les répliques de jeu MMO
+PARAMETER temperature 0.7
+PARAMETER top_p 0.9
+PARAMETER top_k 40
+PARAMETER repeat_penalty 1.15
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+
+# Prompt système diégétique de base
+SYSTEM """Tu es un citoyen résident de Scrapaltai dans l'univers MMO de Lost Heaven. Tes répliques sont concises, directes (1 à 3 phrases maximum), sobres et totalement diégétiques."""

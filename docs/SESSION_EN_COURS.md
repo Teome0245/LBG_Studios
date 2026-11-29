@@ -9,6 +9,19 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 87. **Pipeline de Fine-Tuning Souverain PNJ Scrapaltaï (Unsloth + Colab/RTX 3060 ➔ Ollama .111)** :
+    - **Dataset Spécialisé Multivers & Diégétique (`tools/unsloth_finetuning/dataset/`)** :
+      * Compilation de 602 dialogues immersifs uniques issus des 71 PNJ réels du catalogue (`catalog_npcs.json`), des PNJ emblématiques (Jax Moro, Capitaine Vael, Soren, Miran, Talen, Scribe), des répliques de cantina, quêtes, rumeurs, transmission d'héritage et réminiscences de Ghost Core.
+      * Format ChatML / ShareGPT optimisé pour l'apprentissage supervisé (SFT).
+    - **Outillage d'Entraînement 0€ (`tools/unsloth_finetuning/`)** :
+      * `finetune_prime_npc_colab.ipynb` : Notebook interactif pour Google Colab (GPU T4 gratuit, 10 à 15 minutes d'entraînement).
+      * `finetune_prime_npc.py` : Script CLI autonome pour entraînement sur GPU local (RTX 3060 12 Go sur `.10`).
+      * Modèle cible : `unsloth/Qwen2.5-1.5B-Instruct` ou `Llama-3.2-1B-Instruct` (ultra-rapide, bilingue, <1.1 Go de RAM).
+    - **Export GGUF Quantifié & Ingestion Ollama** :
+      * Export direct Q4_K_M via Unsloth `model.save_pretrained_gguf`.
+      * `Modelfile` optimisé pour déploiement instantané sur Ollama Light (`192.168.0.111:11434`).
+      * Guide pas à pas complet : `tools/unsloth_finetuning/README.md`.
+
 - 86. **Déblocage Conscience Projet & Voix Lia (`router_prompts.py`) & Déploiement CT 100 / VM 140** :
     - **Assouplissement du Garde-Fou Télémétrique** :
       * Correction du verrou binaire dans `router_prompts.py` qui forçait la phrase « Je n'ai pas de données de télémétrie en direct sous les yeux... » dès qu'un mot-clé PNJ apparaissait.
