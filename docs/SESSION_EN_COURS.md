@@ -9,6 +9,31 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 83. **Extensions Gladys A, B & D : APIs Publiques Gratuites, Pipeline Cinématique RTX 3060 & Sentinelle CPU** :
+    - **Extension A (APIs Publiques Gratuites 0€)** :
+      * Module `tools/gladys_public_apis.py` et skill `packages/cortex/skills/gladys-public-apis/`.
+      * Flux Open-Meteo temps réel (Scrapaltai / Tataouine, Paris), veille officielle Godot Engine RSS et télémétrie spatiale ISS sans clé d'API.
+    - **Extension B (Pipeline Vidéo Cinématique IA SVD / ComfyUI sur RTX 3060)** :
+      * Module `tools/gladys_cinematic_pipeline.py` et skill `packages/cortex/skills/gladys-cinematic-pipeline/`.
+      * Connexion temps réel sur `.10:8188` (12 Go VRAM RTX 3060, ~11.2 Go libres) pour le déclenchement de workflows vidéo SVD-XT (25 frames en 4m42s).
+    - **Extension D (Sentinelle CPU & Safe-Mode Sans GPU)** :
+      * Module `tools/gladys_cpu_sentinel.py` et skill `packages/cortex/skills/gladys-cpu-sentinel/`.
+      * Routage avec bascule automatique entre les nœuds MoE CPU `.110` (Qwen 30B) / `.111` (0.8B) et fallback immédiat en Safe-Mode déterministe local (0.1 ms).
+    - **Documentation & Tests** :
+      * Mise à jour de `docs/GLADYS_EVOLUTION_2026.md` avec les 3 nouvelles sections.
+      * Validation complète : suite backend Cortex **154 tests verts en 6.97s**.
+
+- 82. **Topologie Pilot Live (`#/topology`) : Cartographie des 37 PNJ et Affichage des LLMs Associés** :
+    - **Extension de la Topologie MMO (37 PNJ)** :
+      * Passage de l'ancienne vue statique (17 PNJ pionniers partiels) à la cartographie complète des **30 PNJ actifs de la Phase 3 démographique** + **7 PNJ pionniers du lore**.
+      * Déduplication canonique : fusion de l'ancien nœud statique `jax_moro` et du nœud vivant `barman_jax` en une seule entité canonique unifiée `jax_moro` (Tier 1 `lfm3`, Phase 1, Stanford Memory Stream SQLite).
+    - **Rattachement et Visualisation des LLMs dans l'UI** :
+      * Attribution des métadonnées fines par PNJ : `llm_model` (`lfm3` ou `prime-npc:25m`), `llm_host` (`192.168.0.111:11434`), `llm_tier` (`Tier 1 Quêtes & Métiers` ou `Tier 2/3 Ambiance & Foule`), rôle, zone, et persistance mémoire cognitive.
+      * Mise à jour du composant drawer dans `packages/cortex/pilot_web/topology/topology_graph.js` pour afficher une fiche citoyen détaillée au clic avec bloc dédié "Cerveau LLM assigné".
+    - **Déploiement et Vérification en Direct sur la VM 140 (:8080)** :
+      * Synchronisation par rsync vers `/opt/LBG_IA_MMO/pilot_web/assets/topology_data.json` et `topology_graph.js`.
+      * Validation API temps réel : `curl http://192.168.0.140:8080/v1/pilot/topology?domain=mmo` renvoie bien 70 nœuds MMO dont 37 PNJ complets.
+
 - 81. **Réalisation Complète du Plan d'Évolution Gladys (Phases 1 à 4 : Cerveau, Code Mode, Voix MMO & Sceptique Swarm)** :
     - **Phase 1 (Recherche Web Souveraine SearXNG 0€)** :
       * Déploiement du conteneur `gladys-searxng` sur `.143:8888` (~140 Mo RAM, 0% CPU au repos).

@@ -109,7 +109,38 @@ Inspiré du pattern de la salle de marché avec bot contradicteur dédié : avan
 
 ---
 
-## 6. Répartition des Charges & Optimisation Proxmox (`lbgr720`)
+## 7. Extension A : Connecteur d'APIs Publiques Gratuites (0€ Cloud)
+
+Permet d'injecter des données réelles du monde sans clé d'API dans le briefing de Lia et la simulation météo de *Scrapaltai* :
+* **Module** : [`tools/gladys_public_apis.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_public_apis.py) & skill `gladys-public-apis`.
+* **Flux intégrés** :
+  * Météo Open-Meteo réelle et projection désertique de Tataouine pour Scrapaltai (`weather --city scrapaltai`).
+  * Veille technique officielle Godot Engine RSS (`godot --limit 3`).
+  * Télémétrie spatiale ISS en temps réel (`space`).
+
+---
+
+## 8. Extension B : Pipeline Vidéo Cinématique IA (RTX 3060 ComfyUI)
+
+Orchestre la production d'animations vidéo haute fidélité pour Lia et les cinématiques du MMO :
+* **Module** : [`tools/gladys_cinematic_pipeline.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_cinematic_pipeline.py) & skill `gladys-cinematic-pipeline`.
+* **Capacités** :
+  * Sondage de la VRAM live sur `.10:8188` (12 Go RTX 3060, ~11.2 Go libres).
+  * Soumission de workflows SVD-XT (25 frames en 4m42s) pour la création de teasers et cinématiques.
+
+---
+
+## 9. Extension D : Sentinelle CPU & Safe-Mode Sans GPU
+
+Garantit la résilience de Gladys et Lia en cas de coupure des GPU ou d'indisponibilité des centres neuraux distants :
+* **Module** : [`tools/gladys_cpu_sentinel.py`](file:///home/lbg/Projets/LBG_Studios/tools/gladys_cpu_sentinel.py) & skill `gladys-cpu-sentinel`.
+* **Mécanique** :
+  * Sonde les nœuds neuraux CPU/MoE `.110` (Qwen 30B MoE) et `.111` (0.8B).
+  * Bascule automatique en Safe-Mode local déterministe (0.1 ms de latence) en cas de timeout réseau.
+
+---
+
+## 10. Répartition des Charges & Optimisation Proxmox (`lbgr720`)
 
 Pour préserver la réactivité de la station de dev interactive (**VM 143**) :
 * **VM 143 (`lbg-omarchy`)** : Sanctuarisée pour le développement interactif, l'IDE, la compilation et les tests.

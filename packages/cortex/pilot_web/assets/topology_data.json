@@ -246,9 +246,16 @@
         "terre_one",
         "scrapaltai",
         "tinkling",
-        "craft_artisanat"
+        "craft_artisanat",
+        "ollama_light"
       ],
-      "incoming_count": 4
+      "incoming_count": 4,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "mira_kael": {
       "id": "mira_kael",
@@ -261,9 +268,16 @@
         "khar_zuun",
         "gardiens_canopee",
         "varkoon",
-        "bio_ingenierie"
+        "bio_ingenierie",
+        "ollama_light"
       ],
-      "incoming_count": 4
+      "incoming_count": 4,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "fel_rani": {
       "id": "fel_rani",
@@ -274,9 +288,16 @@
         "scrapaltai",
         "concordat_lost_heaven",
         "scrapaltai",
-        "concordat_lost_heaven"
+        "concordat_lost_heaven",
+        "ollama_light"
       ],
-      "incoming_count": 9
+      "incoming_count": 9,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "bige_coto": {
       "id": "bige_coto",
@@ -289,9 +310,16 @@
         "arvandor",
         "scrapaltai",
         "cercle_diplomates_arvandor",
-        "fel_rani"
+        "fel_rani",
+        "ollama_light"
       ],
-      "incoming_count": 2
+      "incoming_count": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "varkoon": {
       "id": "varkoon",
@@ -305,9 +333,16 @@
         "bio_ingenierie",
         "fel_rani",
         "concordat_lost_heaven",
-        "syndicat_ferrailleurs"
+        "syndicat_ferrailleurs",
+        "ollama_light"
       ],
-      "incoming_count": 9
+      "incoming_count": 9,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "tinkling": {
       "id": "tinkling",
@@ -320,9 +355,16 @@
         "scrapaltai",
         "craft_artisanat",
         "syndicat_ferrailleurs",
-        "fel_rani"
+        "fel_rani",
+        "ollama_light"
       ],
-      "incoming_count": 9
+      "incoming_count": 9,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "dr_azra_veld": {
       "id": "dr_azra_veld",
@@ -335,9 +377,16 @@
         "mor_valoth",
         "scrapaltai",
         "confrerie_brumes_rouges",
-        "bio_ingenierie"
+        "bio_ingenierie",
+        "ollama_light"
       ],
-      "incoming_count": 4
+      "incoming_count": 4,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "phase": 1,
+      "is_live": true,
+      "status": "online"
     },
     "lost_heaven": {
       "id": "lost_heaven",
@@ -458,713 +507,1106 @@
     },
     "prospecteur_durn": {
       "id": "prospecteur_durn",
-      "title": "Durn Vane (Chef Minier)",
+      "title": "Durn Vane",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Prospector",
+      "zone": "Anchor-Ridge — raffinerie rocheuse",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Durn Vane — Prospector. Ancré à Anchor-Ridge — raffinerie rocheuse. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
       "path": "npcs/prospecteur_durn.md",
-      "desc": "Maître mineur d'Anchor-Ridge. Supervise l'extraction sous la falaise nord.",
       "links_to": [
         "anchor_ridge",
-        "craft_artisanat"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "chimiste_sela": {
       "id": "chimiste_sela",
-      "title": "Sela Kore (Affineuse Chimiste)",
+      "title": "Sela Kore",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Refiner",
+      "zone": "Anchor-Ridge — laboratoire de filtrage",
+      "phase": 2,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Sela Kore — Refiner. Ancré à Anchor-Ridge — laboratoire de filtrage. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
       "path": "npcs/chimiste_sela.md",
-      "desc": "Chimiste d'Anchor-Ridge. Purifie les poudres du désert et formule les catalyseurs industriels.",
       "links_to": [
         "anchor_ridge",
-        "bio_ingenierie"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "fermier_valen": {
       "id": "fermier_valen",
-      "title": "Valen Lars (Fermier d'Eau)",
+      "title": "Valen Lars",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Moisture Farmer",
+      "zone": "Ferme d'Humidité — dôme régulateur",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Valen Lars — Moisture Farmer. Ancré à Ferme d'Humidité — dôme régulateur. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
       "path": "npcs/fermier_valen.md",
-      "desc": "Fermier d'humidité veillant sur les condenseurs de rosée et l'eau potable.",
       "links_to": [
         "ferme_humidite",
-        "scrapaltai"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "ferrailleur_kliktik": {
       "id": "ferrailleur_kliktik",
-      "title": "Klik'Tik (Chef Jawa Troqueur)",
+      "title": "Klik'Tik",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Scrapper",
+      "zone": "Camp des Maraudeurs — Grand Canyon",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Klik'Tik — Scrapper. Ancré à Camp des Maraudeurs — Grand Canyon. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
       "path": "npcs/ferrailleur_kliktik.md",
-      "desc": "Chef troqueur Jawa du Grand Canyon, expert en reprogrammation droïde et recyclage.",
       "links_to": [
         "camp_ferrailleurs",
-        "syndicat_ferrailleurs"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "chamane_uror": {
       "id": "chamane_uror",
-      "title": "U'Ror'K (Chamane du Vent Rouge)",
+      "title": "U'Ror'K",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Nomad Shaman",
+      "zone": "Camp du Vent Rouge — Mer de Dunes",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "U'Ror'K — Nomad Shaman. Ancré à Camp du Vent Rouge — Mer de Dunes. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
       "path": "npcs/chamane_uror.md",
-      "desc": "Guide spirituel du clan du Vent Rouge, gardien des coutumes ancestrales et du karma des sables.",
       "links_to": [
         "camp_vent_rouge",
-        "scrapaltai"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "armurier_kane": {
       "id": "armurier_kane",
-      "title": "Kane Rill (Armurier de Bolides)",
+      "title": "Kane Rill",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Armorer",
+      "zone": "Mos Espa — comptoir de l'arène",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Kane Rill — Armorer. Ancré à Mos Espa — comptoir de l'arène. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
       "path": "npcs/armurier_kane.md",
-      "desc": "Spécialiste en blindage composite et propulseurs pour bolides d'arène à Mos Espa.",
       "links_to": [
         "mos_espa_bazar",
-        "craft_artisanat"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "jax_moro": {
       "id": "jax_moro",
-      "title": "Jax Moro (Barman La Perle)",
+      "title": "Jax Moro",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Barman & Tenancier",
+      "zone": "Lost Heaven — La Perle de Scrapaltai (comptoir)",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Jax Moro — Barman emblématique de La Perle de Scrapaltai à Lost Heaven. Source de rafraîchissements, quêtes et rumeurs locales. Animé en direct par le modèle lfm3 sur Ollama Light (.111) avec mémoire cognitive SQLite.",
       "path": "npcs/jax_moro.md",
-      "desc": "Barman emblématique de La Perle de Scrapaltai à Lost Heaven, source de rafraîchissements et de rumeurs.",
       "links_to": [
         "lost_heaven",
-        "concordat_lost_heaven"
+        "scrapaltai",
+        "ollama_light"
       ],
+      "is_live": true,
+      "status": "online",
       "incoming_count": 4
     },
     "capitaine_vael": {
       "id": "capitaine_vael",
-      "title": "Capitaine Vael (Milice Locale)",
+      "title": "Capitaine Vael",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Officier Milice",
+      "zone": "Avant-poste Zalem — route ouest",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Capitaine Vael — Officier Milice. Ancré à Avant-poste Zalem — route ouest. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
       "path": "npcs/capitaine_vael.md",
-      "desc": "Officier commandant le détachement de la milice à l'Avant-poste Zalem.",
       "links_to": [
         "avant_poste_zalem",
-        "concordat_lost_heaven"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "ancien_nadir": {
       "id": "ancien_nadir",
-      "title": "Ancien Nadir (Chef Nomade)",
+      "title": "Ancien Nadir",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Chef Nomade",
+      "zone": "Ksar Nomade — dunes est",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Ancien Nadir — Chef Nomade. Ancré à Ksar Nomade — dunes est. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
       "path": "npcs/ancien_nadir.md",
-      "desc": "Doyen des caravanes du Ksar Nomade, protecteur de l'oasis sacrée.",
       "links_to": [
         "ksar_nomade",
-        "scrapaltai"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
     },
     "guerisseur_miran": {
       "id": "guerisseur_miran",
-      "title": "Miran Sael (Guérisseur du Désert)",
+      "title": "Miran Sael",
       "type": "npc",
+      "domain": "mmo",
+      "role": "Guerisseur Desert",
+      "zone": "Ksar Nomade — tente des soins",
+      "phase": 2,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Miran Sael — Guerisseur Desert. Ancré à Ksar Nomade — tente des soins. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
       "path": "npcs/guerisseur_miran.md",
-      "desc": "Soigneur de la Confrérie au Ksar Nomade, distille les racines et sérums du désert.",
       "links_to": [
         "ksar_nomade",
-        "bio_ingenierie"
+        "scrapaltai",
+        "ollama_light"
       ],
-      "incoming_count": 3
+      "is_live": true,
+      "status": "online"
+    },
+    "daan_oth": {
+      "id": "daan_oth",
+      "title": "Daan Oth",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Informant",
+      "zone": "Lost Heaven — bureau des missions",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Daan Oth — Informant. Ancré à Lost Heaven — bureau des missions. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/daan_oth.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "artisan_trainer_c": {
+      "id": "artisan_trainer_c",
+      "title": "Kell Asa",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Lost Heaven — atelier artisan",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Kell Asa — Trainer. Ancré à Lost Heaven — atelier artisan. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/artisan_trainer_c.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "brawler_trainer_c": {
+      "id": "brawler_trainer_c",
+      "title": "Tobin Ress",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Lost Heaven — hall d'entrainement",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Tobin Ress — Trainer. Ancré à Lost Heaven — hall d'entrainement. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/brawler_trainer_c.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "medic_trainer_c": {
+      "id": "medic_trainer_c",
+      "title": "Odo Merr",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Lost Heaven — clinique",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Odo Merr — Trainer. Ancré à Lost Heaven — clinique. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/medic_trainer_c.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "scout_trainer_c": {
+      "id": "scout_trainer_c",
+      "title": "Yara Nis",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Lost Heaven — hall d'entrainement",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Yara Nis — Trainer. Ancré à Lost Heaven — hall d'entrainement. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/scout_trainer_c.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "mecanicien_soren": {
+      "id": "mecanicien_soren",
+      "title": "Soren Kray",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Mecanicien",
+      "zone": "Avant-poste Zalem — atelier relais",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Soren Kray — Mecanicien. Ancré à Avant-poste Zalem — atelier relais. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/mecanicien_soren.md",
+      "links_to": [
+        "avant_poste_zalem",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "rumeuriste": {
+      "id": "rumeuriste",
+      "title": "Rumeuriste",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Informant",
+      "zone": "Lost Heaven — marche",
+      "phase": 1,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Rumeuriste — Informant. Ancré à Lost Heaven — marche. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/rumeuriste.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "talen_ress": {
+      "id": "talen_ress",
+      "title": "Talen Ress",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Lost Heaven — auberge (formation entertainer)",
+      "phase": 2,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Talen Ress — Trainer. Ancré à Lost Heaven — auberge (formation entertainer). Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/talen_ress.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "scribe": {
+      "id": "scribe",
+      "title": "Scribe",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Scribe",
+      "zone": "Lost Heaven — mairie / archives",
+      "phase": 2,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "Stanford Memory Stream (SQLite)",
+      "desc": "Scribe — Scribe. Ancré à Lost Heaven — mairie / archives. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/scribe.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "sergent_rue": {
+      "id": "sergent_rue",
+      "title": "Sergent de rue",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Guard",
+      "zone": "Lost Heaven — porte / palissade",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Sergent de rue — Guard. Ancré à Lost Heaven — porte / palissade. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/sergent_rue.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "videur": {
+      "id": "videur",
+      "title": "Videur",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Guard",
+      "zone": "Lost Heaven — La Perle de Scrapaltai (entree)",
+      "phase": 2,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Videur — Guard. Ancré à Lost Heaven — La Perle de Scrapaltai (entree). Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/videur.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "artiste_scene": {
+      "id": "artiste_scene",
+      "title": "Artiste de scene",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Entertainer",
+      "zone": "Lost Heaven — La Perle de Scrapaltai (scene)",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Artiste de scene — Entertainer. Ancré à Lost Heaven — La Perle de Scrapaltai (scene). Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/artiste_scene.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "scientist_mos": {
+      "id": "scientist_mos",
+      "title": "Kisreudi Teste",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Scientist",
+      "zone": "Lost Heaven — logements PNJ (Scrapaltai)",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Kisreudi Teste — Scientist. Ancré à Lost Heaven — logements PNJ (Scrapaltai). Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/scientist_mos.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "agent_circulation": {
+      "id": "agent_circulation",
+      "title": "Agent de circulation",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Guard",
+      "zone": "Lost Heaven — port shuttle",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Agent de circulation — Guard. Ancré à Lost Heaven — port shuttle. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/agent_circulation.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "alchemist": {
+      "id": "alchemist",
+      "title": "Alchimiste",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Alchemist",
+      "zone": "Atelier des mixtures",
+      "phase": 3,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Alchimiste — Alchemist. Ancré à Atelier des mixtures. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/alchemist.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "smith": {
+      "id": "smith",
+      "title": "Forgeron",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Smith",
+      "zone": "Forge du bourg",
+      "phase": 3,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Forgeron — Smith. Ancré à Forge du bourg. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/smith.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "guide_quartier": {
+      "id": "guide_quartier",
+      "title": "Guide de quartier",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Guide",
+      "zone": "Lost Heaven — port shuttle",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Guide de quartier — Guide. Ancré à Lost Heaven — port shuttle. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/guide_quartier.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "habitue_cantina": {
+      "id": "habitue_cantina",
+      "title": "Habitue",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Patron",
+      "zone": "Lost Heaven — La Perle de Scrapaltai",
+      "phase": 3,
+      "llm_model": "prime-npc:25m",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 2/3 (Ambiance & Foule)",
+      "memory_stream": "",
+      "desc": "Habitue — Patron. Ancré à Lost Heaven — La Perle de Scrapaltai. Animé en direct par le modèle prime-npc:25m sur Ollama Light (.111).",
+      "path": "npcs/habitue_cantina.md",
+      "links_to": [
+        "lost_heaven",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "artisan_trainer_a": {
+      "id": "artisan_trainer_a",
+      "title": "Bix Torren",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Mos Eisley — tatooine",
+      "phase": 3,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Bix Torren — Trainer. Ancré à Mos Eisley — tatooine. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/artisan_trainer_a.md",
+      "links_to": [
+        "mos_espa_bazar",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
+    },
+    "brawler_trainer_a": {
+      "id": "brawler_trainer_a",
+      "title": "Korr Ven",
+      "type": "npc",
+      "domain": "mmo",
+      "role": "Trainer",
+      "zone": "Mos Eisley — tatooine",
+      "phase": 3,
+      "llm_model": "lfm3",
+      "llm_host": "http://192.168.0.111:11434",
+      "llm_tier": "Tier 1 (Quêtes & Métiers)",
+      "memory_stream": "",
+      "desc": "Korr Ven — Trainer. Ancré à Mos Eisley — tatooine. Animé en direct par le modèle lfm3 sur Ollama Light (.111).",
+      "path": "npcs/brawler_trainer_a.md",
+      "links_to": [
+        "mos_espa_bazar",
+        "scrapaltai",
+        "ollama_light"
+      ],
+      "is_live": true,
+      "status": "online"
     }
   },
   "edges": [
     {
       "source": "craft_artisanat",
-      "target": "tinkling"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "craft_artisanat",
-      "target": "syndicat_ferrailleurs"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "craft_artisanat",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "craft_artisanat",
-      "target": "tinkling"
-    },
-    {
-      "source": "craft_artisanat",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "bio_ingenierie",
-      "target": "varkoon"
+      "target": "varkoon",
+      "relation": null
     },
     {
       "source": "bio_ingenierie",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "bio_ingenierie",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "bio_ingenierie",
-      "target": "varkoon"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "villes_politique",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "villes_politique",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "villes_politique",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "villes_politique",
-      "target": "concordat_lost_heaven"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "syndicat_ferrailleurs"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "varkoon"
+      "target": "varkoon",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "tinkling"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "craft_artisanat"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "villes_politique"
+      "target": "villes_politique",
+      "relation": null
     },
     {
       "source": "scrapaltai",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "syndicat_ferrailleurs"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "syndicat_ferrailleurs"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "fel_rani"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "varkoon"
-    },
-    {
-      "source": "scrapaltai",
-      "target": "tinkling"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "cercle_diplomates_arvandor"
+      "target": "cercle_diplomates_arvandor",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "bige_coto"
+      "target": "bige_coto",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "villes_politique"
+      "target": "villes_politique",
+      "relation": null
     },
     {
       "source": "arvandor",
-      "target": "cercle_diplomates_arvandor"
-    },
-    {
-      "source": "arvandor",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "arvandor",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "arvandor",
-      "target": "fel_rani"
-    },
-    {
-      "source": "arvandor",
-      "target": "bige_coto"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "khar_zuun",
-      "target": "gardiens_canopee"
+      "target": "gardiens_canopee",
+      "relation": null
     },
     {
       "source": "khar_zuun",
-      "target": "varkoon"
+      "target": "varkoon",
+      "relation": null
     },
     {
       "source": "khar_zuun",
-      "target": "mira_kael"
+      "target": "mira_kael",
+      "relation": null
     },
     {
       "source": "khar_zuun",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "khar_zuun",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "khar_zuun",
-      "target": "gardiens_canopee"
-    },
-    {
-      "source": "khar_zuun",
-      "target": "varkoon"
-    },
-    {
-      "source": "khar_zuun",
-      "target": "mira_kael"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "mor_valoth",
-      "target": "confrerie_brumes_rouges"
+      "target": "confrerie_brumes_rouges",
+      "relation": null
     },
     {
       "source": "mor_valoth",
-      "target": "dr_azra_veld"
+      "target": "dr_azra_veld",
+      "relation": null
     },
     {
       "source": "mor_valoth",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "mor_valoth",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "mor_valoth",
-      "target": "confrerie_brumes_rouges"
-    },
-    {
-      "source": "mor_valoth",
-      "target": "dr_azra_veld"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "terre_one",
-      "target": "chantiers_navals_orbitaux"
+      "target": "chantiers_navals_orbitaux",
+      "relation": null
     },
     {
       "source": "terre_one",
-      "target": "garr_vek"
+      "target": "garr_vek",
+      "relation": null
     },
     {
       "source": "terre_one",
-      "target": "tinkling"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "terre_one",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "terre_one",
-      "target": "chantiers_navals_orbitaux"
-    },
-    {
-      "source": "terre_one",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "terre_one",
-      "target": "garr_vek"
-    },
-    {
-      "source": "terre_one",
-      "target": "tinkling"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "cercle_diplomates_arvandor",
-      "target": "arvandor"
+      "target": "arvandor",
+      "relation": null
     },
     {
       "source": "cercle_diplomates_arvandor",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "cercle_diplomates_arvandor",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "cercle_diplomates_arvandor",
-      "target": "villes_politique"
+      "target": "villes_politique",
+      "relation": null
     },
     {
       "source": "cercle_diplomates_arvandor",
-      "target": "arvandor"
-    },
-    {
-      "source": "cercle_diplomates_arvandor",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "cercle_diplomates_arvandor",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "cercle_diplomates_arvandor",
-      "target": "villes_politique"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "gardiens_canopee",
-      "target": "khar_zuun"
+      "target": "khar_zuun",
+      "relation": null
     },
     {
       "source": "gardiens_canopee",
-      "target": "varkoon"
+      "target": "varkoon",
+      "relation": null
     },
     {
       "source": "gardiens_canopee",
-      "target": "mira_kael"
+      "target": "mira_kael",
+      "relation": null
     },
     {
       "source": "gardiens_canopee",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "gardiens_canopee",
-      "target": "khar_zuun"
-    },
-    {
-      "source": "gardiens_canopee",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "gardiens_canopee",
-      "target": "varkoon"
-    },
-    {
-      "source": "gardiens_canopee",
-      "target": "mira_kael"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "concordat_lost_heaven",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "concordat_lost_heaven",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "concordat_lost_heaven",
-      "target": "syndicat_ferrailleurs"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "concordat_lost_heaven",
-      "target": "villes_politique"
-    },
-    {
-      "source": "concordat_lost_heaven",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "concordat_lost_heaven",
-      "target": "villes_politique"
-    },
-    {
-      "source": "concordat_lost_heaven",
-      "target": "syndicat_ferrailleurs"
+      "target": "villes_politique",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "terre_one"
+      "target": "terre_one",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "garr_vek"
+      "target": "garr_vek",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "tinkling"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "craft_artisanat"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "terre_one"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "chantiers_navals_orbitaux",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "chantiers_navals_orbitaux",
-      "target": "garr_vek"
-    },
-    {
-      "source": "chantiers_navals_orbitaux",
-      "target": "syndicat_ferrailleurs"
-    },
-    {
-      "source": "chantiers_navals_orbitaux",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "syndicat_ferrailleurs",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "syndicat_ferrailleurs",
-      "target": "tinkling"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "syndicat_ferrailleurs",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "syndicat_ferrailleurs",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "syndicat_ferrailleurs",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "syndicat_ferrailleurs",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "syndicat_ferrailleurs",
-      "target": "concordat_lost_heaven"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "confrerie_brumes_rouges",
-      "target": "mor_valoth"
+      "target": "mor_valoth",
+      "relation": null
     },
     {
       "source": "confrerie_brumes_rouges",
-      "target": "dr_azra_veld"
+      "target": "dr_azra_veld",
+      "relation": null
     },
     {
       "source": "confrerie_brumes_rouges",
-      "target": "bio_ingenierie"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "confrerie_brumes_rouges",
-      "target": "mor_valoth"
-    },
-    {
-      "source": "confrerie_brumes_rouges",
-      "target": "bio_ingenierie"
-    },
-    {
-      "source": "confrerie_brumes_rouges",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "confrerie_brumes_rouges",
-      "target": "dr_azra_veld"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "garr_vek",
-      "target": "terre_one"
+      "target": "terre_one",
+      "relation": null
     },
     {
       "source": "garr_vek",
-      "target": "chantiers_navals_orbitaux"
+      "target": "chantiers_navals_orbitaux",
+      "relation": null
     },
     {
       "source": "garr_vek",
-      "target": "chantiers_navals_orbitaux"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "garr_vek",
-      "target": "terre_one"
+      "target": "tinkling",
+      "relation": null
     },
     {
       "source": "garr_vek",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "garr_vek",
-      "target": "tinkling"
-    },
-    {
-      "source": "garr_vek",
-      "target": "craft_artisanat"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "mira_kael",
-      "target": "khar_zuun"
+      "target": "khar_zuun",
+      "relation": null
     },
     {
       "source": "mira_kael",
-      "target": "gardiens_canopee"
+      "target": "gardiens_canopee",
+      "relation": null
     },
     {
       "source": "mira_kael",
-      "target": "khar_zuun"
+      "target": "varkoon",
+      "relation": null
     },
     {
       "source": "mira_kael",
-      "target": "gardiens_canopee"
-    },
-    {
-      "source": "mira_kael",
-      "target": "varkoon"
-    },
-    {
-      "source": "mira_kael",
-      "target": "bio_ingenierie"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "fel_rani",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "fel_rani",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "fel_rani",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "fel_rani",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "bige_coto",
-      "target": "arvandor"
+      "target": "arvandor",
+      "relation": null
     },
     {
       "source": "bige_coto",
-      "target": "cercle_diplomates_arvandor"
+      "target": "cercle_diplomates_arvandor",
+      "relation": null
     },
     {
       "source": "bige_coto",
-      "target": "arvandor"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "bige_coto",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "bige_coto",
-      "target": "cercle_diplomates_arvandor"
-    },
-    {
-      "source": "bige_coto",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "varkoon",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "varkoon",
-      "target": "concordat_lost_heaven"
+      "target": "concordat_lost_heaven",
+      "relation": null
     },
     {
       "source": "varkoon",
-      "target": "scrapaltai"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "varkoon",
-      "target": "bio_ingenierie"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "varkoon",
-      "target": "fel_rani"
-    },
-    {
-      "source": "varkoon",
-      "target": "concordat_lost_heaven"
-    },
-    {
-      "source": "varkoon",
-      "target": "syndicat_ferrailleurs"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "tinkling",
-      "target": "scrapaltai"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "tinkling",
-      "target": "syndicat_ferrailleurs"
+      "target": "syndicat_ferrailleurs",
+      "relation": null
     },
     {
       "source": "tinkling",
-      "target": "scrapaltai"
+      "target": "craft_artisanat",
+      "relation": null
     },
     {
       "source": "tinkling",
-      "target": "craft_artisanat"
-    },
-    {
-      "source": "tinkling",
-      "target": "syndicat_ferrailleurs"
-    },
-    {
-      "source": "tinkling",
-      "target": "fel_rani"
+      "target": "fel_rani",
+      "relation": null
     },
     {
       "source": "dr_azra_veld",
-      "target": "mor_valoth"
+      "target": "mor_valoth",
+      "relation": null
     },
     {
       "source": "dr_azra_veld",
-      "target": "confrerie_brumes_rouges"
+      "target": "confrerie_brumes_rouges",
+      "relation": null
     },
     {
       "source": "dr_azra_veld",
-      "target": "mor_valoth"
+      "target": "scrapaltai",
+      "relation": null
     },
     {
       "source": "dr_azra_veld",
-      "target": "scrapaltai"
-    },
-    {
-      "source": "dr_azra_veld",
-      "target": "confrerie_brumes_rouges"
-    },
-    {
-      "source": "dr_azra_veld",
-      "target": "bio_ingenierie"
+      "target": "bio_ingenierie",
+      "relation": null
     },
     {
       "source": "lost_heaven",
@@ -1290,6 +1732,406 @@
       "source": "guerisseur_miran",
       "target": "ksar_nomade",
       "relation": "resides_in"
+    },
+    {
+      "source": "jax_moro",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "jax_moro",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "daan_oth",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "daan_oth",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "daan_oth",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "artisan_trainer_c",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "artisan_trainer_c",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "artisan_trainer_c",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "brawler_trainer_c",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "brawler_trainer_c",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "brawler_trainer_c",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "medic_trainer_c",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "medic_trainer_c",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "medic_trainer_c",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "scout_trainer_c",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "scout_trainer_c",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "scout_trainer_c",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "capitaine_vael",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "capitaine_vael",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "mecanicien_soren",
+      "target": "avant_poste_zalem",
+      "relation": "resides_in"
+    },
+    {
+      "source": "mecanicien_soren",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "mecanicien_soren",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "ancien_nadir",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "ancien_nadir",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "rumeuriste",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "rumeuriste",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "rumeuriste",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "guerisseur_miran",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "guerisseur_miran",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "talen_ress",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "talen_ress",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "talen_ress",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "scribe",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "scribe",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "scribe",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "sergent_rue",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "sergent_rue",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "sergent_rue",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "videur",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "videur",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "videur",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "fermier_valen",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "fermier_valen",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "prospecteur_durn",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "prospecteur_durn",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "chimiste_sela",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "chimiste_sela",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "ferrailleur_kliktik",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "ferrailleur_kliktik",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "chamane_uror",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "chamane_uror",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "artiste_scene",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "artiste_scene",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "artiste_scene",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "armurier_kane",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "armurier_kane",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "scientist_mos",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "scientist_mos",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "scientist_mos",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "agent_circulation",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "agent_circulation",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "agent_circulation",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "alchemist",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "alchemist",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "alchemist",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "smith",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "smith",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "smith",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "guide_quartier",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "guide_quartier",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "guide_quartier",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "habitue_cantina",
+      "target": "lost_heaven",
+      "relation": "resides_in"
+    },
+    {
+      "source": "habitue_cantina",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "habitue_cantina",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "artisan_trainer_a",
+      "target": "mos_espa_bazar",
+      "relation": "resides_in"
+    },
+    {
+      "source": "artisan_trainer_a",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "artisan_trainer_a",
+      "target": "ollama_light",
+      "relation": "inferred_by"
+    },
+    {
+      "source": "brawler_trainer_a",
+      "target": "mos_espa_bazar",
+      "relation": "resides_in"
+    },
+    {
+      "source": "brawler_trainer_a",
+      "target": "scrapaltai",
+      "relation": "in_world"
+    },
+    {
+      "source": "brawler_trainer_a",
+      "target": "ollama_light",
+      "relation": "inferred_by"
     }
   ],
   "broken_links": []

@@ -186,6 +186,23 @@
       }
     });
 
+    // Calcul du degré (nombre de connexions) et de la masse physique de chaque nœud
+    nodes.forEach((n) => {
+      n.degree = 0;
+    });
+    edges.forEach((e) => {
+      e.source.degree = (e.source.degree || 0) + 1;
+      e.target.degree = (e.target.degree || 0) + 1;
+    });
+    nodes.forEach((n) => {
+      let baseMass = 1.0;
+      if (n.type === "planet") baseMass = 45.0; // Scrapaltai : ancre planétaire lourde et stable
+      else if (n.type === "organism") baseMass = 35.0; // Gladys : cœur de l'organisme
+      else if (n.type === "city") baseMass = 12.0; // Lost Heaven, etc.
+      else if (n.type === "machine") baseMass = 8.0;
+      n.mass = baseMass + Math.sqrt(n.degree || 1) * 2.0;
+    });
+
     updateHeaderStats(data);
 
     // Refresh drawer if selected node is live
@@ -448,6 +465,26 @@
         }
         gladysHtml += `</div>`;
         pathEl.innerHTML = gladysHtml;
+      } else if (node.type === "npc") {
+        let npcHtml = `<div style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);border-radius:6px;padding:12px;margin-bottom:8px;">`;
+        npcHtml += `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">`;
+        npcHtml += `<span style="color:#34d399;font-weight:700;font-size:0.9rem;">👤 Citoyen de Scrapaltaï</span>`;
+        if (node.phase) npcHtml += `<span style="background:rgba(16,185,129,0.25);color:#a7f3d0;font-size:0.72rem;padding:2px 6px;border-radius:4px;font-weight:600;">Phase ${node.phase}</span>`;
+        npcHtml += `</div>`;
+        if (node.role) npcHtml += `<div style="font-size:0.84rem;color:#facc15;font-weight:600;margin-bottom:4px;">${node.role}</div>`;
+        if (node.zone) npcHtml += `<div style="font-size:0.8rem;color:#38bdf8;margin-bottom:6px;">📍 ${node.zone}</div>`;
+        if (node.desc) npcHtml += `<div style="font-size:0.82rem;color:#e2e8f0;line-height:1.45;margin-bottom:8px;">${node.desc}</div>`;
+        
+        // Bloc Cerveau LLM Lié
+        npcHtml += `<div style="background:rgba(15,23,42,0.7);border-left:3px solid #38bdf8;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:8px;">`;
+        npcHtml += `<div style="font-size:0.72rem;color:#94a3b8;font-weight:600;margin-bottom:2px;letter-spacing:0.5px;">CERVEAU LLM ASSIGNÉ :</div>`;
+        npcHtml += `<div style="font-size:0.86rem;color:#38bdf8;font-weight:700;">🧠 ${node.llm_model || 'prime-npc:25m'} <span style="font-size:0.72rem;color:#c084fc;font-weight:normal;">(${node.llm_tier || 'Tier 2/3 Foule'})</span></div>`;
+        npcHtml += `<div style="font-size:0.72rem;color:#64748b;font-family:monospace;margin-top:2px;">Hôte : ${node.llm_host || 'http://192.168.0.111:11434'}</div>`;
+        if (node.memory_stream) {
+          npcHtml += `<div style="font-size:0.72rem;color:#fde047;margin-top:3px;">⚡ ${node.memory_stream}</div>`;
+        }
+        npcHtml += `</div></div>`;
+        pathEl.innerHTML = npcHtml;
       } else if (node.desc) {
         pathEl.innerHTML = `<div style="background:rgba(30,41,59,0.5);border:1px solid rgba(148,163,184,0.2);border-radius:6px;padding:10px;margin-bottom:8px;"><div style="font-size:0.86rem;color:#f1f5f9;line-height:1.45;margin-bottom:6px;">${node.desc}</div>${node.zone ? `<div style="font-size:0.78rem;color:#38bdf8;"><strong>Zone :</strong> ${node.zone}</div>` : ''}</div><div style="font-size:0.75rem;color:#94a3b8;">Fiche : docs/lore/${node.path}</div>`;
       } else {
