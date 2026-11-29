@@ -9,6 +9,19 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 102. **Résolution Autonome des Torrents via SearXNG & Pré-Armement des Magnets Réels (`media_search.py` & `core.py`)** :
+    - **Problème Identifié sur Capture Réelle (Prompt « c'est à toi de me trouver le lien »)** :
+      * Après l'échec légitime de l'ActionCard sans URL (suppression du fallback Debian), Stève a légitimement rappelé à Lia son rôle : *"c'est à toi de me trouver le lien"*.
+      * Les LLM locaux (Ollama .110/.111) n'ont pas d'accès direct au web en aveugle ; sans hooking outillé, Lia hallucinait avoir vérifié SearXNG au lieu d'interroger le moteur réel.
+    - **Implémentation Canonique & Câblage Live (`media_search.py` & `core.py`)** :
+      * Détection automatique des demandes de recherche de torrents/médias (y compris anaphoriques sur le contexte de discussion).
+      * Interrogation en direct de l'instance locale SearXNG (`http://192.168.0.143:8888`) en catégorie `files` (indexers BitTorrent réels).
+      * Filtrage et ranking vidéo HD/4K (BDRip, WEB-DL 1080p/2160p, MKV, MP4) avec exclusion des archives/spam.
+      * Extraction des releases et pré-armement immédiat de l'ActionCard L2 `freebox_download_dispatch` avec le vrai magnet résolu.
+    - **Validation & Déploiement CT `.100`** :
+      * Suite de tests unitaires `test_media_search.py` 100% PASS.
+      * Validation en direct dans le conteneur `orchestrateur-backend` sur CT `.100` : sur *"c'est à toi de me trouver le lien"*, SearXNG renvoie instantanément les vraies releases Spider-Man (Across the Spider-Verse, No Way Home) et arme la carte Freebox avec le magnet réel.
+
 - 101. **Suppression du Fallback Debian ISO, Recherche Torrents Réels SearXNG (`categories=files`) & Auto-Résolution Magnet (`freebox_client.py` & `pending_actions.py`)** :
     - **Problème Identifié sur Captures Réelles (Injection d'une ISO Debian au lieu de Spider-Man)** :
       * Stève a validé l'ActionCard L2 pour le téléchargement d'un torrent Spider-Man.

@@ -257,6 +257,34 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
                     "pending_action": direct_action.to_card_dict(),
                 }
 
+    # Phase 2c : Recherche et résolution de liens médias / torrents via SearXNG (.143:8888)
+    try:
+        from src.services.media_search import is_media_torrent_search_request, resolve_media_torrent_search
+    except ImportError:
+        try:
+            from media_search import is_media_torrent_search_request, resolve_media_torrent_search  # type: ignore
+        except ImportError:
+            is_media_torrent_search_request = None  # type: ignore
+            resolve_media_torrent_search = None  # type: ignore
+
+    if is_media_torrent_search_request and resolve_media_torrent_search and is_media_torrent_search_request(prompt):
+        recent_turns = None
+        try:
+            from src.services.conversation_memory import load_conversation_for_ui
+            stored_conv = await load_conversation_for_ui(llm_router, cid)
+            recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
+        except Exception:
+            pass
+
+        media_res = resolve_media_torrent_search(prompt, cid, recent_turns=recent_turns)
+        if media_res:
+            p_act = media_res.get("pending_action")
+            if p_act and hasattr(p_act, "to_card_dict"):
+                if store_pending_action:
+                    store_pending_action(cid, p_act)
+                media_res["pending_action"] = p_act.to_card_dict()
+            return media_res
+
     # Phase 3 : Vérification si le prompt déclenche une intention apprise L2
     try:
         from src.services.intent_forge import match_learned_intent
