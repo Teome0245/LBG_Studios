@@ -533,8 +533,8 @@ func _llm_line(
 		port = 11434 if port == 80 else port
 	if http.connect_to_host(host, port) != OK:
 		return ""
-	# Budget d'inférence : 5500ms pour Tier 1 (1.5B prime-npc:custom sur .110), 900ms pour Tier 2 (25M prime-npc:25m sur .111)
-	var budget_ms := 5500 if is_tier1 else 900
+	# Budget d'inférence : 8000ms pour Tier 1 (1.5B prime-npc:custom sur CPU .110), 1200ms pour Tier 2 (25M prime-npc:25m sur .111)
+	var budget_ms := 8000 if is_tier1 else 1200
 	var env_budget := OS.get_environment("LBG_HUB_LLM_TIMEOUT_MS").strip_edges()
 	if not env_budget.is_empty():
 		budget_ms = int(env_budget)

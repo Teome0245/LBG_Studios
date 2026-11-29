@@ -9,6 +9,22 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29)
+- 93. **Sécurisation de l'Infrastructure 24/7 : Routage PNJ Tier 1 Dédié sur Proxmox `.110` (Suppression Dépendance `.10`)** :
+    - **Alignement Canon & Règle d'Or Infrastructure** :
+      * La machine `.10` (Windows host / RTX 3060) est le poste de travail personnel de l'utilisateur, éteint ou redémarré librement.
+      * Interdiction formelle de faire dépendre le runtime serveur permanent MMO (`.246:8787`) de `.10`. La RTX 3060 reste dédiée aux jobs lourds offline/batch déclenchés par Gladys (fine-tuning QLoRA).
+    - **Routage Permanent des PNJ Tier 1 sur Proxmox CT `.110` (`packages/prime-hub/scripts/hub_dialogue.gd`)** :
+      * Routage par défaut de `LBG_HUB_LLM_TIER1_BASE_URL` calé sur `http://192.168.0.110:11434` (Ollama Heavy, 24 vCPUs).
+      * Modèle ciblé : `prime-npc:custom` (1.5B Q8_0 fusionné et quantifié).
+      * Ajustement du budget d'inférence (`budget_ms = 8000 ms` pour le CPU de `.110`, `num_predict = 45`).
+      * Modèle verrouillé en mémoire vive sur `.110` via `keep_alive = -1`.
+    - **Validation & Déploiement Live sur `.246:8787`** :
+      * Déployé sur `/opt/lbg-prime-hub/scripts/hub_dialogue.gd` et service `lbg-prime-hub` redémarré.
+      * Tests d'invocations réelles concluants :
+        * Jax Moro (`La Perle`) : *« Deux verres de lait chaud et un grain de canne à paille ! »* (génératif, réagit à la commande).
+        * Capitaine Vael (`Avant-poste Zalem`) : *« Le vent a sèché le sable mouvant, la bande des vauriens a disparu sans laisser la moindre trace et le convoi de marchands est rentré sans accident. »*
+      * Totalement autonome, disponible H24 même si la station personnelle `.10` est éteinte.
+
 - 92. **Implémentation & Déploiement des Hooks d'Interactions Publiques dans Godot MMO (`packages/prime-hub`)** :
     - **Fin de l'Illusion / Action Concrète Réalisée** :
       * Face aux promesses répétées en boucle du chat, prise en charge immédiate du code et de l'architecture réelle.
