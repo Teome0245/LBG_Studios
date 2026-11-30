@@ -9,6 +9,14 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 112. **Rendu Vidéo Longue 16:9 Déterministe 30.00 FPS Terminé (`Serveur Dell PowerEdge vs Mini-PC pour l'IA Locale`)** :
+    - **Calcul Vidéo Finalisé** : 14 801 frames rendues en WebGL 1080p déterministe sous Chromium + FFmpeg (durée totale : 493.35s = 8 min 13s, calibrée > 8 min pour les mid-rolls YouTube YPP).
+    - **Fichiers Prêts** :
+      * Vidéo MP4 : `tools/studio_content_engine/output/long_1796071013/long_1796071013_16x9.mp4` (153.9 Mo).
+      * Miniature HD : `tools/studio_content_engine/output/long_1796071013/thumbnail_1280x720.png` (500 Ko).
+      * Description YouTube : `tools/studio_content_engine/output/long_1796071013/youtube_description.txt` (9 chapitres horodatés + sources E-E-A-T + blocs d'affiliation matériel homelab).
+    - **Status** : Prêt pour publication YouTube `@LBG-p8k` (ou révision locale avant téléversement).
+
 - 111. **Refonte UI Compagnon : QuickStarters Découplés & Repli sous Voix (`compagnon_ui`)** :
     - **Demande Produit** : Rapprocher l'interface Compagnon de l'agencement type IDE sombre avec réduction automatique des 4 cartes rapides centrales (*Brief du matin*, *Audit Santé & Infra LAN*, *Voix PNJ & Dialogue*, *Conception & Code*) sous le bouton "Voix" dès qu'une conversation démarre.
     - **Implémentation Modulaire & Unifiée** :
