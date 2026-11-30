@@ -9,6 +9,15 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 109. **Génération du Brouillon Vidéo Longue 16:9 (11.0 min, 1513 mots) & Intégration Roster / Affiliation Hardware** :
+    - **Épisode Produit en Mode Validation Humaine** : `Serveur Dell PowerEdge vs Mini-PC pour l'IA Locale` (durée calibrée à 11,0 minutes pour maximiser le watchtime et l'éligibilité aux coupures mid-rolls YouTube YPP).
+    - **Fichiers Générés** :
+      * Brouillon Markdown : `tools/studio_content_engine/output/long_1796071013/BROUILLON_A_VALIDER.md` (9 chapitres avec infographies, comparatifs, diapositives terminal bash et benchmarks).
+      * JSON Source éditable : `tools/studio_content_engine/output/long_1796071013/script_long.json`.
+    - **Monétisation Directe** : Description YouTube automatiquement enrichie des blocs d'affiliation matériel homelab (serveurs Dell R720, RAM ECC Registered, GPU compacts IA locale, SSD NVMe, Mini-PCs N100).
+    - **Lancement du Rendu Vidéo** : Commande prête pour l'utilisateur :
+      `packages/cortex/.venv/bin/python tools/studio_content_engine/longform_bot.py --render tools/studio_content_engine/output/long_1796071013` (avec `--youtube` pour publication directe).
+
 - 108. **Déblocage TikTok Studio Playwright & Alignement Phase 2 (Usine Vidéo YouTube / TikTok & Monétisation)** :
     - **Diagnostic TikTok** : Le timer systemd `lbg-content-daily.timer` (5×/jour) publiait 100% de ses Shorts sur YouTube (80 vidéos publiées), mais échouait systématiquement sur TikTok avec `BrowserContext.add_cookies: Protocol error (Storage.setCookies): Invalid cookie fields`.
     - **Root Cause & Fix** : Le fichier `tiktok_cookies.txt` contenait des cookies Google hors-domaine (`accounts.google.com`, `__Host-GAPS`, `__Secure-ENID`). En CDP Chromium, un cookie `__Host-` avec domaine explicite fait échouer tout le lot.
