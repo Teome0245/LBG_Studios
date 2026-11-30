@@ -14,6 +14,7 @@
       * Sur la requête combinée : *« normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox . »*, l'ancien flux interceptait l'ordre d'action brute (Phase 2c) avant la recherche média (Phase 2b).
       * L'ActionCard Freebox était donc armée sans magnet et échouait lors de la confirmation (`Aucun lien magnet ou URL de téléchargement fourni`).
     - **Corrections Architecturales Déployées** :
+      * **Synchronisation `src/routers/core.py` vs `src/services/core.py` sur CT `.100`** : `factory.py` monte `src.routers.core` ; la Phase 2b (`media_search`) manquait dans ce routeur, ce qui laissait filer la requête vers le LLM brut qui répondait « Je suis une IA textuelle... ». Fichier synchronisé et conteneur redémarré.
       * **Inversion des priorités dans `core.py`** : `media_search` (Phase 2b) est évalué avant la préparation d'action directe. Si une requête contient une recherche média, elle est d'abord résolue via SearXNG.
       * **Cascade de recherche dans `media_search.py`** : cascade `[Titre] French` -> `[Titre] VF` -> `[Titre]` pour trouver les releases existantes même sans tag VF explicite.
       * **Armement automatique du magnet** : l'ActionCard Freebox est pré-remplie avec le magnet résolu dès la réponse de recherche.
