@@ -170,6 +170,13 @@ def build_youtube_description_with_chapters(episode: dict[str, Any], chapter_tim
 
     lines += [
         "",
+        "💡 MATÉRIEL RECOMMANDÉ & LIENS PARTENAIRES (HOMELAB & IA LOCALE) :",
+        "• Serveur Rack Dell PowerEdge R720 reconditionné (~150€) : idéal pour cluster Proxmox & virtualisation IA",
+        "• RAM Serveur DDR3/DDR4 ECC Registered (64 Go / 128 Go) : bande passante mémoire maximale pour gros modèles MoE",
+        "• Carte GPU compacte IA locale (GTX 1050 Ti / RTX 3060 12 Go VRAM) : accélération matérielle et inference fluide",
+        "• SSD NVMe M.2 haute endurance : débit I/O élevé pour le stockage des checkpoints et bases vectorielles",
+        "• Mini PC Intel N100 (15W 24/7) : nœud basse consommation parfait pour reverse proxy et monitoring LAN",
+        "",
         "🛠️ SOUTENIR & SUIVRE LBG STUDIOS :",
         "• Abonne-toi et active la cloche pour nos prochains guides IA locale, Homelab & Devlog MMO 3D !",
         "• Vitrine officielle & univers Prime : https://laboiteageek.fr",

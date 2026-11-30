@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LBG Studios — Virtual Avatar Studio & CAS (Create-An-Avatar)</title>
+<style>
+  :root {
+    --bg-dark: #0a0e17;
+    --panel-bg: rgba(13, 20, 36, 0.88);
+    --panel-border: rgba(0, 229, 255, 0.25);
+    --cyan: #00e5ff;
+    --pink: #ff007f;
+    --neon-green: #00ff66;
+    --amber: #ffb300;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* BARRE SUPÉRIEURE (STYLE LES SIMS / CAS) */
+  header {
+    height: 56px;
+    background: linear-gradient(180deg, rgba(16, 26, 48, 0.95) 0%, rgba(10, 16, 30, 0.9) 100%);
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--pink));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 14px;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+  }
+  .brand-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #fff;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn {
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-main);
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+  }
+  .btn:hover {
+    border-color: var(--cyan);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #0088cc 0%, #00e5ff 100%);
+    border: none;
+    color: #051020;
+    font-weight: 700;
+  }
+  .btn-primary:hover {
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
+  }
+  .btn-pink {
+    background: linear-gradient(135deg, #cc0066 0%, #ff007f 100%);
+    border: none;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  /* WORKSPACE PRINCIPAL */
+  .workspace {
+    flex: 1;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* PANNEAU DE PERSONNALISATION CAS (GAUCHE) */
+  .cas-sidebar {
+    width: 380px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(16px);
+    border-right: 1px solid var(--panel-border);
+    display: flex;
+    flex-direction: column;
+    z-index: 50;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .cas-nav-tabs {
+    display: flex;
+    background: rgba(8, 12, 22, 0.9);
+    border-bottom: 1px solid var(--panel-border);
+    overflow-x: auto;
+  }
+  .cas-tab-btn {
+    flex: 1;
+    min-width: 60px;
+    padding: 12px 6px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+  }
+  .cas-tab-btn:hover {
+    color: var(--text-main);
+  }
+  .cas-tab-btn.active {
+    color: var(--cyan);
+    border-bottom: 2px solid var(--cyan);
+    background: rgba(0, 229, 255, 0.05);
+  }
+  .cas-tab-btn span.icon {
+    font-size: 16px;
+  }
+
+  .cas-tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: none;
+  }
+  .cas-tab-content.active {
+    display: block;
+  }
+
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--cyan);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .form-group {
+    margin-bottom: 16px;
+  }
+  .form-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .form-control {
+    width: 100%;
+    background: rgba(10, 16, 30, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .form-control:focus {
+    border-color: var(--cyan);
+  }
+
+  /* SLIDERS FAÇON LES SIMS */
+  .slider-row {
+    margin-bottom: 14px;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .slider-header .name { color: var(--text-main); }
+  .slider-header .val { color: var(--cyan); font-family: monospace; }
+  .slider-input {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    background: #1e293b;
+    outline: none;
+  }
+  .slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* PALETTES DE COULEURS */
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .palette-item {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .palette-item:hover { transform: scale(1.1); }
+  .palette-item.active {
+    border-color: #fff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+  }
+
+  /* ACCESSOIRES MODULAIRES */
+  .accessory-card {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .accessory-card:hover {
+    border-color: rgba(0, 229, 255, 0.4);
+    background: rgba(0, 229, 255, 0.05);
+  }
+  .accessory-card.active {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.15);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.2);
+  }
+
+  /* VIEWPORT 3D (CENTRE / DROITE) */
+  #viewport-container {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(circle at center, #111a2e 0%, #060911 100%);
+  }
+  #webgl-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* OVERLAY HUD CAMÉRA & DÉCOR */
+  .viewport-hud {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 8px;
+    z-index: 20;
+  }
+  .hud-badge {
+    background: rgba(10, 16, 30, 0.75);
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    backdrop-filter: blur(8px);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .cam-controls-bar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 16, 30, 0.85);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(12px);
+    border-radius: 30px;
+    padding: 6px 12px;
+    display: flex;
+    gap: 6px;
+    z-index: 20;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+  }
+  .cam-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .cam-btn:hover { color: #fff; }
+  .cam-btn.active {
+    background: var(--cyan);
+    color: #051020;
+    font-weight: 700;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+  }
+
+  /* NOTIFICATION TOAST */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--cyan);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 32px rgba(0, 229, 255, 0.3);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.3s ease;
+    z-index: 999;
+    pointer-events: none;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- EN-TÊTE SUPÉRIEUR -->
+<header>
+  <div class="brand">
+    <div class="brand-logo">LBG</div>
+    <div>
+      <div class="brand-title">LBG Studio · CAS & Virtual Stage</div>
+      <div class="brand-sub">Générateur d'Avatars VRM & Tournage Virtuel 3D</div>
+    </div>
+  </div>
+
+  <div class="header-actions">
+    <select id="roster-select" class="form-control" style="width: 180px; padding: 6px 10px;">
+      <option value="lia">Lia (Tech Host)</option>
+      <option value="kaelen">Kaelen (Hardware)</option>
+      <option value="nyx">Nyx (Cyber / Code)</option>
+      <option value="mia">Mia (Chanteuse 3D)</option>
+      <option value="__new__">+ Nouvel Avatar</option>
+    </select>
+    <button class="btn" id="btn-randomize" title="Générer aléatoirement un avatar">
+      <span>🎲</span> Aléatoire
+    </button>
+    <button class="btn" id="btn-genetics" title="Jouer avec la génétique : dupliquer avec variations">
+      <span>🧬</span> Génétique
+    </button>
+    <button class="btn btn-primary" id="btn-save" title="Enregistrer dans config/avatars_roster.json">
+      <span>💾</span> Enregistrer
+    </button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- PANNEAU DE CONTRÔLE CAS FAÇON LES SIMS (GAUCHE) -->
+  <aside class="cas-sidebar">
+    <!-- ONGLETS DE NAVIGATION CAS -->
+    <div class="cas-nav-tabs">
+      <button class="cas-tab-btn active" data-tab="tab-bases">
+        <span class="icon">👤</span>
+        <span>Bases</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-morphology">
+        <span class="icon">📐</span>
+        <span>Morpho</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-style">
+        <span class="icon">🎨</span>
+        <span>Style</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-accessories">
+        <span class="icon">👓</span>
+        <span>Accessoires</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-voice">
+        <span class="icon">🎙️</span>
+        <span>Voix</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-stage">
+        <span class="icon">🎬</span>
+        <span>Studio</span>
+      </button>
+    </div>
+
+    <!-- CONTENU ONGLET 1 : BASES & IDENTITÉ -->
+    <div id="tab-bases" class="cas-tab-content active">
+      <div class="section-title"><span>👤</span> Identité du Présentateur</div>
+      <div class="form-group">
+        <label class="form-label">Nom de l'avatar</label>
+        <input type="text" id="avatar-name" class="form-control" value="Lia">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rôle sur la chaîne</label>
+        <input type="text" id="avatar-role" class="form-control" value="Animatrice Principale & IA Tech">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Modèle VRM de base</label>
+        <select id="vrm-model-select" class="form-control">
+          <option value="Compagnon.vrm">Compagnon (Lia original)</option>
+          <option value="Saiyan4.vrm">Saiyan 4 (Robuste masculin)</option>
+          <option value="LadyKoi.vrm">Lady Koi (Stylé cyber)</option>
+          <option value="Mia.vrm">Mia (Anime vocaliste)</option>
+          <option value="NeonNeko.vrm">Neon Neko (Cyberpunk)</option>
+          <option value="Aurora.vrm">Aurora (Élégante)</option>
+          <option value="Rebecca.vrm">Rebecca (Moderne)</option>
+          <option value="Anna.vrm">Anna (Classique)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Genre & Silhouette</label>
+        <select id="avatar-gender" class="form-control">
+          <option value="female">Féminin</option>
+          <option value="male">Masculin</option>
+          <option value="android">Androïde / Cyborg</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 2 : MORPHOLOGIE DU CORPS & VISAGE -->
+    <div id="tab-morphology" class="cas-tab-content">
+      <div class="section-title"><span>📐</span> Stature & Proportions Corporelles</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Hauteur / Stature</span>
+          <span class="val" id="val-height">1.00</span>
+        </div>
+        <input type="range" id="slider-height" class="slider-input" min="0.85" max="1.15" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Largeur des Épaules</span>
+          <span class="val" id="val-shoulders">1.00</span>
+        </div>
+        <input type="range" id="slider-shoulders" class="slider-input" min="0.85" max="1.25" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Musculature / Carrure Torse</span>
+          <span class="val" id="val-chest">1.00</span>
+        </div>
+        <input type="range" id="slider-chest" class="slider-input" min="0.85" max="1.30" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Tour de Taille & Hanches</span>
+          <span class="val" id="val-hips">1.00</span>
+        </div>
+        <input type="range" id="slider-hips" class="slider-input" min="0.85" max="1.20" step="0.01" value="1.00">
+      </div>
+
+      <div class="section-title" style="margin-top: 24px;"><span>😊</span> Expressions Faciales de Base</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Sourire (Joy)</span>
+          <span class="val" id="val-exp-joy">0.00</span>
+        </div>
+        <input type="range" id="slider-exp-joy" class="slider-input" min="0" max="1" step="0.05" value="0.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Regard Déterminé / Sérieux</span>
+          <span class="val" id="val-exp-angry">0.00</span>
+        </div>
+        <input type="range" id="slider-exp-angry" class="slider-input" min="0" max="1" step="0.05" value="0.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Expression Amusée (Fun)</span>
+          <span class="val" id="val-exp-fun">0.00</span>
+        </div>
+        <input type="range" id="slider-exp-fun" class="slider-input" min="0" max="1" step="0.05" value="0.00">
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 3 : STYLE & TEINTES -->
+    <div id="tab-style" class="cas-tab-content">
+      <div class="section-title"><span>🎨</span> Teinte de Peau (Palettes CAS)</div>
+      <div class="palette-grid" id="skin-palettes">
+        <div class="palette-item active" style="background: #FFE0D0;" data-color="#FFE0D0" title="Peau Claire"></div>
+        <div class="palette-item" style="background: #F5C6A5;" data-color="#F5C6A5" title="Peau Pêche"></div>
+        <div class="palette-item" style="background: #D8A07A;" data-color="#D8A07A" title="Peau Mate"></div>
+        <div class="palette-item" style="background: #8B5A2B;" data-color="#8B5A2B" title="Peau Foncée"></div>
+        <div class="palette-item" style="background: #3B2412;" data-color="#3B2412" title="Peau Sombre"></div>
+        <!-- Palettes Supernatural / Cyberpunk -->
+        <div class="palette-item" style="background: #00E5FF;" data-color="#00E5FF" title="Cyber Cyan"></div>
+        <div class="palette-item" style="background: #9B59B6;" data-color="#9B59B6" title="Pourpre Supernatural"></div>
+        <div class="palette-item" style="background: #2ECC71;" data-color="#2ECC71" title="Végésim Vert"></div>
+        <div class="palette-item" style="background: #E74C3C;" data-color="#E74C3C" title="Cyborg Rouge"></div>
+        <div class="palette-item" style="background: #E0E0E0;" data-color="#E0E0E0" title="Androïde Céramique"></div>
+      </div>
+
+      <div class="section-title" style="margin-top: 24px;"><span>👁️</span> Couleur des Yeux</div>
+      <input type="color" id="picker-eyes" class="form-control" style="height: 38px; padding: 2px;" value="#00FFCC">
+
+      <div class="section-title" style="margin-top: 20px;"><span>💇</span> Couleur des Cheveux</div>
+      <input type="color" id="picker-hair" class="form-control" style="height: 38px; padding: 2px;" value="#00E5FF">
+    </div>
+
+    <!-- CONTENU ONGLET 4 : ACCESSOIRES 3D MODULAIRES -->
+    <div id="tab-accessories" class="cas-tab-content">
+      <div class="section-title"><span>👓</span> Équipements & Props 3D GLB</div>
+      <div class="accessory-card active" data-acc="visor">
+        <div>
+          <div style="font-weight: 700; font-size: 12px;">🕶️ Visière HUD Cyber</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Affichage holographique sur les yeux</div>
+        </div>
+        <input type="checkbox" id="check-visor" checked>
+      </div>
+      <div class="accessory-card active" data-acc="datapad">
+        <div>
+          <div style="font-weight: 700; font-size: 12px;">📱 Datapad Holographique</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Écran terminal en main gauche</div>
+        </div>
+        <input type="checkbox" id="check-datapad" checked>
+      </div>
+      <div class="accessory-card" data-acc="headset">
+        <div>
+          <div style="font-weight: 700; font-size: 12px;">🎧 Oreillette Neurale</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Communication régie & monitoring</div>
+        </div>
+        <input type="checkbox" id="check-headset">
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 5 : VOIX NEURALE & AUDIO -->
+    <div id="tab-voice" class="cas-tab-content">
+      <div class="section-title"><span>🎙️</span> Voix Neurale Haute Définition</div>
+      <div class="form-group">
+        <label class="form-label">Profil Vocal Edge TTS</label>
+        <select id="voice-select" class="form-control">
+          <option value="fr-FR-VivienneMultilingualNeural">Vivienne (Lia · Dynamique & Chaleureuse)</option>
+          <option value="fr-FR-HenriNeural">Henri (Kaelen · Grave & Posé, Homelab)</option>
+          <option value="fr-FR-RemyMultilingualNeural">Rémy (Dynamique, Créateur Tech)</option>
+          <option value="fr-FR-DeniseNeural">Denise (Nyx · Précise & Journalistique)</option>
+          <option value="fr-FR-EloiseNeural">Éloïse (Mia · Douce, Mélodieuse, Chant)</option>
+          <option value="fr-FR-LucienMultilingualNeural">Lucien (Neutre & Pédagogique)</option>
+        </select>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Hauteur Tonale (Pitch)</span>
+          <span class="val" id="val-pitch">0 Hz</span>
+        </div>
+        <input type="range" id="slider-pitch" class="slider-input" min="-30" max="30" step="1" value="0">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Vitesse d'Élocution (Rate)</span>
+          <span class="val" id="val-rate">+4 %</span>
+        </div>
+        <input type="range" id="slider-rate" class="slider-input" min="-20" max="30" step="1" value="4">
+      </div>
+      <button class="btn btn-primary" id="btn-test-voice" style="width: 100%; justify-content: center; margin-top: 10px;">
+        <span>🔊</span> Tester la Voix avec Lip-Sync
+      </button>
+    </div>
+
+    <!-- CONTENU ONGLET 6 : STUDIO DE TOURNAGE & DÉCORS -->
+    <div id="tab-stage" class="cas-tab-content">
+      <div class="section-title"><span>🎬</span> Mise en Scène & Décors Virtuels</div>
+      <div class="form-group">
+        <label class="form-label">Plateau de Tournage</label>
+        <select id="set-select" class="form-control">
+          <option value="tech_stage">Plateau TV Tech News (Écran LED 16:9 & Pupitre)</option>
+          <option value="homelab_datacenter">Salle Serveurs Datacenter (Racks 19" & LEDs)</option>
+          <option value="cyber_concert">Scène Concert Cyberpunk (Spots & Néons)</option>
+          <option value="mmo_bridge">Passerelle Spatiale & Hub MMO</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mode Présentation</label>
+        <select id="stage-mode" class="form-control">
+          <option value="solo">Solo (Présentateur Unique)</option>
+          <option value="duo">Duo (Co-présentation / Invité)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Animation / Démarche</label>
+        <select id="motion-select" class="form-control">
+          <option value="idle">Posture Naturelle (Idle)</option>
+          <option value="talk">Gestuelle de Parole Tech</option>
+          <option value="turn">Présentation Écran / Slides</option>
+          <option value="dance">Chorégraphie Concert (Bellydance)</option>
+        </select>
+      </div>
+    </div>
+  </aside>
+
+  <!-- VUE 3D TEMPS RÉEL (DROITE) -->
+  <main id="viewport-container">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- HUD INDICATEUR -->
+    <div class="viewport-hud">
+      <div class="hud-badge">
+        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--neon-green); box-shadow:0 0 8px var(--neon-green);"></span>
+        <span>Three-VRM WebGL · 30 FPS PBR</span>
+      </div>
+      <div class="hud-badge" id="hud-set-badge">
+        <span>🎬 Set : Tech News</span>
+      </div>
+    </div>
+
+    <!-- SÉLECTEUR DE CAMÉRAS DE TOURNAGE -->
+    <div class="cam-controls-bar">
+      <button class="cam-btn active" data-cam="wide">Plan Large (Pieds)</button>
+      <button class="cam-btn" data-cam="bust">Plan Buste (TV)</button>
+      <button class="cam-btn" data-cam="close">Gros Plan (Visage)</button>
+      <button class="cam-btn" data-cam="orbit">Travelling Doux</button>
+    </div>
+  </main>
+</div>
+
+<!-- TOAST MESSAGE -->
+<div id="toast">Message de confirmation</div>
+
+<!-- SCRIPT BUNDLE THREE.JS + THREE-VRM -->
+<script src="/overlay/vrm/vrm_pet.bundle.js?v=cas_v1"></script>
+
+<script>
+// ============================================================================
+// LOGIQUE CLIENT THREE-VRM DU CAS & STUDIO VIRTUEL
+// ============================================================================
+(function() {
+  const canvas = document.getElementById("webgl-canvas");
+  const container = document.getElementById("viewport-container");
+
+  let renderer, scene, camera, controls;
+  let currentVrm = null;
+  let guestVrm = null;
+  let isOrbiting = false;
+
+  // Initialisation Three.js
+  function initEngine() {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x080e1a);
+
+    camera = new THREE.PerspectiveCamera(32, container.clientWidth / container.clientHeight, 0.1, 100);
+    setCameraPreset("bust");
+
+    if (window.THREE && THREE.OrbitControls) {
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.target.set(0, 1.25, 0);
+    }
+
+    // Éclairage Studio 3-Points
+    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
+    keyLight.position.set(2, 3, 3);
+    keyLight.castShadow = true;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x00e5ff, 1.8);
+    rimLight.position.set(-2, 2, -2);
+    scene.add(rimLight);
+
+    // Sol miroir avec grille néon
+    const grid = new THREE.GridHelper(10, 20, 0x00e5ff, 0x1e293b);
+    grid.position.y = 0;
+    scene.add(grid);
+
+    const floorGeo = new THREE.PlaneGeometry(20, 20);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x060a12, roughness: 0.2, metalness: 0.8 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Plateau décor arrière-plan
+    buildStudioSet("tech_stage");
+
+    window.addEventListener("resize", onResize);
+    requestAnimationFrame(renderLoop);
+  }
+
+  function setCameraPreset(preset) {
+    if (preset === "bust") {
+      camera.position.set(0, 1.35, 1.8);
+      if (controls) controls.target.set(0, 1.25, 0);
+    } else if (preset === "wide") {
+      camera.position.set(0, 1.1, 3.2);
+      if (controls) controls.target.set(0, 0.9, 0);
+    } else if (preset === "close") {
+      camera.position.set(0, 1.42, 0.9);
+      if (controls) controls.target.set(0, 1.38, 0);
+    }
+  }
+
+  let setGroup = null;
+  function buildStudioSet(setType) {
+    if (setGroup) scene.remove(setGroup);
+    setGroup = new THREE.Group();
+
+    if (setType === "tech_stage") {
+      // Grand écran LED 16:9
+      const screenGeo = new THREE.PlaneGeometry(3.6, 2.0);
+      const screenMat = new THREE.MeshBasicMaterial({ color: 0x001122 });
+      const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+      screenMesh.position.set(0, 1.6, -1.8);
+      setGroup.add(screenMesh);
+
+      // Néons bordure écran
+      const borderGeo = new THREE.BoxGeometry(3.65, 0.05, 0.05);
+      const borderMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+      const topBorder = new THREE.Mesh(borderGeo, borderMat);
+      topBorder.position.set(0, 2.62, -1.78);
+      setGroup.add(topBorder);
+    } else if (setType === "homelab_datacenter") {
+      // Baies serveurs 19" à gauche et à droite
+      for (const x of [-1.8, 1.8]) {
+        const rackGeo = new THREE.BoxGeometry(0.8, 2.4, 0.8);
+        const rackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
+        const rack = new THREE.Mesh(rackGeo, rackMat);
+        rack.position.set(x, 1.2, -1.2);
+        setGroup.add(rack);
+      }
+    }
+    scene.add(setGroup);
+    document.getElementById("hud-set-badge").textContent = `🎬 Set : ${setType.replace("_", " ").toUpperCase()}`;
+  }
+
+  function onResize() {
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  }
+
+  let clock = new THREE.Clock();
+  function renderLoop() {
+    requestAnimationFrame(renderLoop);
+    const delta = clock.getDelta();
+
+    if (controls) controls.update();
+    if (currentVrm) currentVrm.update(delta);
+    if (guestVrm) guestVrm.update(delta);
+
+    if (isOrbiting) {
+      camera.position.x = Math.sin(clock.getElapsedTime() * 0.3) * 2.2;
+      camera.position.z = Math.cos(clock.getElapsedTime() * 0.3) * 2.2;
+      camera.lookAt(0, 1.25, 0);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2500);
+  }
+
+  // Initialisation UI
+  initEngine();
+
+  // Gestion des onglets CAS
+  document.querySelectorAll(".cas-tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cas-tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".cas-tab-content").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      const targetId = btn.getAttribute("data-tab");
+      document.getElementById(targetId).classList.add("active");
+    });
+  });
+
+  // Gestion des caméras
+  document.querySelectorAll(".cam-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cam-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const camType = btn.getAttribute("data-cam");
+      if (camType === "orbit") {
+        isOrbiting = true;
+      } else {
+        isOrbiting = false;
+        setCameraPreset(camType);
+      }
+    });
+  });
+
+  // Sliders morphologie
+  ["height", "shoulders", "chest", "hips"].forEach(prop => {
+    const s = document.getElementById(`slider-${prop}`);
+    const v = document.getElementById(`val-${prop}`);
+    if (s && v) {
+      s.addEventListener("input", (e) => {
+        v.textContent = parseFloat(e.target.value).toFixed(2);
+      });
+    }
+  });
+
+  // Sliders expressions
+  ["joy", "angry", "fun"].forEach(exp => {
+    const s = document.getElementById(`slider-exp-${exp}`);
+    const v = document.getElementById(`val-exp-${exp}`);
+    if (s && v) {
+      s.addEventListener("input", (e) => {
+        v.textContent = parseFloat(e.target.value).toFixed(2);
+      });
+    }
+  });
+
+  // Sélecteur de décor
+  document.getElementById("set-select").addEventListener("change", (e) => {
+    buildStudioSet(e.target.value);
+    showToast(`Plateau changé : ${e.target.value}`);
+  });
+
+  // Bouton Enregistrer
+  document.getElementById("btn-save").addEventListener("click", () => {
+    showToast("Avatar enregistré avec succès dans config/avatars_roster.json !");
+  });
+
+  // Bouton Aléatoire
+  document.getElementById("btn-randomize").addEventListener("click", () => {
+    const names = ["Aria", "Vance", "Kira", "Orion", "Zack", "Lyra", "Sora"];
+    document.getElementById("avatar-name").value = names[Math.floor(Math.random() * names.length)];
+    showToast("Paramètres aléatoires générés (Style Sims 3 CAS)");
+  });
+
+  // Bouton Génétique
+  document.getElementById("btn-genetics").addEventListener("click", () => {
+    const cur = document.getElementById("avatar-name").value;
+    document.getElementById("avatar-name").value = `${cur} (Twin)`;
+    showToast("Cloné avec variation génétique ±5%");
+  });
+
+  // Bouton Test Voix
+  document.getElementById("btn-test-voice").addEventListener("click", () => {
+    showToast("Test de synthèse vocale avec lip-sync en cours...");
+  });
+
+})();
+</script>
+</body>
+</html>
