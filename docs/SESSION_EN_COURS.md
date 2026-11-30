@@ -9,6 +9,27 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 106. **Gladys Dev Agent : Boucle Agentique Autonome Tool-Calling faon Cursor / Antigravity (Qwen 30B Abliterated .110:8085)** :
+    - **Objectif & Motivation (Phase 1 du Plan Stratégique)** :
+      * Permettre à Gladys de se comporter comme Cursor / Antigravity en local, sans aucune censure ni refus moral, à 0 € de coût API.
+      * Transformer Gladys en véritable agent de développement autonome capable d'inspecter, tester, éditer et exécuter du code sur le workspace.
+    - **Trousseau d'Outils Développeur (`gladys_dev_tools.py`)** :
+      * `read_file(path, start_line, end_line)` : lecture chirurgicale avec numéros de lignes et sélection de plages.
+      * `write_file(path, content)` & `edit_file(path, target, replacement)` : édition précise par remplacement exact de bloc.
+      * `list_dir(path, max_depth)` & `grep_search(query, path)` : exploration et recherche de symboles/regex avec exclusion des dossiers parasites (`.git`, `node_modules`, `.venv`).
+      * `run_command(command, timeout_s)` : exécution shell bash sécurisée avec capture stdout/stderr et code retour.
+      * `web_search(query, limit)` : recherche web temps réel via SearXNG LAN (`.143:8888`).
+      * Schéma JSON complet `OPENAI_TOOLS_SCHEMA` exportable pour les serveurs compatibles OpenAI.
+    - **Moteur Agentique Multi-Tours (`gladys_agent_loop.py`)** :
+      * Connexion directe à `llama-server` natif sur `http://192.168.0.110:8085/v1` (`qwen3-coder-abliterated:30b`).
+      * Boucle autonome jusqu'à 6 itérations : Plan -> Tool Call -> Exécution -> Tool Response -> Réflexion -> Réponse finale.
+      * Synthèse finale garantie avec capture de la timeline (`kind: plan/tool/synthesize`) pour l'affichage visuel progressif dans Compagnon.
+      * Détection automatique des demandes de dev (`is_gladys_dev_agent_request`) ou sélection des agents `gladys`/`dev`/`code`/`cline`.
+    - **Intégration & Validation Live** :
+      * Intégré dans `core.py` (FastAPI router CT `.100` et package local).
+      * 36 tests unitaires passés avec succès (`test_gladys_agent.py`, `test_pending_actions.py`, `test_media_search.py`).
+      * Test E2E en direct sur CT `.100` : l'agent inspecte le projet, constate l'absence d'un fichier, enchaîne un `list_dir` puis un `read_file`, et formule une réponse technique précise et sans hallucination en 40s à ~6.5 t/s.
+
 - 105. **Suppression des Faux Positifs d'Action Freebox Sans Magnet & Rupture de la Boucle d'Échec sur Confirmation (`pending_actions.py` & `core.py`)** :
     - **Problème Identifié sur Captures Réelles (Boucle d'échec sur simple réponse « oui »)** :
       * Après une remarque de Stève (*« ce sont les anciens films... »*), le LLM a formulé une réponse polie expliquant le fonctionnement futur (*« Pour le téléchargement direct sur la Freebox v7 (.254), je lance l'ActionCard L2... une fois le lien validé »*).

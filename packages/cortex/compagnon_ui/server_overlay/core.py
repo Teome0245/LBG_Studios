@@ -336,6 +336,31 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             "pending_action": learned_action.to_card_dict(),
         }
 
+    # Phase 3b : Gladys Dev Agent — Boucle agentique outillée locale (Qwen 30b sur .110:8085)
+    try:
+        from src.services.gladys_agent_loop import is_gladys_dev_agent_request, run_gladys_dev_agent
+    except ImportError:
+        try:
+            from gladys_agent_loop import is_gladys_dev_agent_request, run_gladys_dev_agent  # type: ignore
+        except ImportError:
+            is_gladys_dev_agent_request = None  # type: ignore
+            run_gladys_dev_agent = None  # type: ignore
+
+    if is_gladys_dev_agent_request and run_gladys_dev_agent and is_gladys_dev_agent_request(prompt, agent=agent):
+        recent_turns = None
+        try:
+            from src.services.conversation_memory import load_conversation_for_ui
+            stored_conv = await load_conversation_for_ui(llm_router, cid)
+            recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
+        except Exception:
+            pass
+
+        return await run_gladys_dev_agent(
+            prompt,
+            conversation_id=cid,
+            recent_turns=recent_turns,
+        )
+
     result = await llm_router.dispatch(
         prompt,
         mode=mode,
