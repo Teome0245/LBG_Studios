@@ -9,6 +9,24 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 111. **Refonte UI Compagnon : QuickStarters Découplés & Repli sous Voix (`compagnon_ui`)** :
+    - **Demande Produit** : Rapprocher l'interface Compagnon de l'agencement type IDE sombre avec réduction automatique des 4 cartes rapides centrales (*Brief du matin*, *Audit Santé & Infra LAN*, *Voix PNJ & Dialogue*, *Conception & Code*) sous le bouton "Voix" dès qu'une conversation démarre.
+    - **Implémentation Modulaire & Unifiée** :
+      * Création de `packages/cortex/compagnon_ui/src/components/QuickStarters.vue` avec 2 variantes visuelles : `hero` (grosses cartes vitrées d'accueil 2x2) et `compact` (4 mini-pills/badges colorés avec icône et tooltip).
+      * Intégration dans `ChatFlow.vue` en mode `hero` sur l'accueil initial (`messages.length === 0`).
+      * Intégration dans `ChatHeader.vue` en mode `compact` : dès que `hasConversation` (`messages.length > 0`), les 4 actions se réduisent à côté/sous le bouton "Voix" (et en sous-barre mobile/compacte), restant accessibles en 1 clic sans encombrer le flux de discussion.
+      * Build Vite validé (158 modules, 9.3s) et tests backend Cortex 154/154 PASS.
+
+- 110. **Équilibrage Physique Bipolaire du Graphe Topologique Second Brain (`#/topology`)** :
+    - **Constat & Problème Visuel** :
+      * En "Vue Globale", l'attraction centrale unique vers `(cx, cy)` combinée à l'attraction linéaire des liens ressorts et à une répulsion faiblarde entraînait l'effondrement gravitationnel complet du graphe : les deux galaxies ("Organisme Gladys" et "Monde MMO") fusionnaient en une boule dense centrale illisible où tous les nœuds et textes se chevauchaient.
+    - **Résolution Physique dans `pilot_web/topology/topology_graph.js`** :
+      * **Gravité Bi-Polaire** : En mode Vue Globale (`currentDomain === "all"`), Gladys est attirée vers son pôle Nord (`cy - 210`) et Scrapaltaï/MMO vers son pôle Sud (`cy + 200`). Les deux univers conservent leur hémisphère dédié.
+      * **Collision Stricte Anti-Overlap** : Ajout d'une force de répulsion élastique de contact dès que `dist < a.radius + b.radius + 22`, garantissant l'interdiction géométrique de superposition des pastilles et la lisibilité des labels.
+      * **Ressorts Différenciés (Intra vs Inter-Domaine)** : Liens internes de 135px, mais liens passerelles trans-domaines (ex: `.246:8787` vers Scrapaltaï) portés à 380px avec raideur souple (`k=0.004`), évitant toute traction néfaste d'une galaxie sur l'autre.
+      * **Répulsion Globale Aérée & Masses Normalisées** : Répulsion Coulomb douce en $1/(d + 55)$ renforcée (+60% entre domaines opposés) et amortissement par racine carrée de la masse ($\sqrt{mass}$), empêchant l'écrasement sur les ancres.
+      * **Initialisation Géographique Immédiate** : Positionnement dès `initGraphData()` en deux nébuleuses distinctes, et bouton "Recentrer" avec réveil cinétique doux. Tests backend 154/154 PASS.
+
 - 109. **Génération du Brouillon Vidéo Longue 16:9 (11.0 min, 1513 mots) & Intégration Roster / Affiliation Hardware** :
     - **Épisode Produit en Mode Validation Humaine** : `Serveur Dell PowerEdge vs Mini-PC pour l'IA Locale` (durée calibrée à 11,0 minutes pour maximiser le watchtime et l'éligibilité aux coupures mid-rolls YouTube YPP).
     - **Fichiers Générés** :

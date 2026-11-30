@@ -1,9 +1,11 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiUrl } from '@/api/http'
 import ThemeToggle from './ThemeToggle.vue'
+import QuickStarters from './QuickStarters.vue'
 import { useLayout } from '../composables/useLayout'
 import { useInitiative } from '../composables/useInitiative'
+import { useChat } from '../composables/useChat'
 import { PILOT_LINKS } from '../lib/pilotLinks.js'
 import { isTtsEnabled, setTtsEnabled, fetchTtsHealth, stopTts } from '@/lib/tts'
 
@@ -36,6 +38,9 @@ const memTotalMb = ref(null)
 const activeAgent = ref('Compagnon')
 const ttsOn = ref(false)
 const ttsReady = ref(false)
+
+const { messages } = useChat()
+const hasConversation = computed(() => Boolean(messages.value && messages.value.length > 0))
 
 function formatRamGiB(mb) {
   if (mb == null || typeof mb !== 'number') return ''
@@ -194,31 +199,45 @@ onUnmounted(() => {
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
             </svg>
           </button>
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
-            :class="ttsOn ? 'text-teal-300 bg-teal-500/10 border border-teal-500/20' : 'border border-transparent'"
-            :title="ttsOn ? (ttsReady ? 'Couper la voix (TTS LAN)' : 'Voix activée — Piper hors ligne') : 'Activer la voix (TTS LAN Piper)'"
-            @click="toggleTts"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                v-if="ttsOn"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4zM18.364 5.636a9 9 0 010 12.728"
-              />
-              <path
-                v-else
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707A1 1 0 0112 5v14a1 1 0 01-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
-              />
-            </svg>
-            <span class="hidden md:inline text-[10px] font-bold tracking-wide uppercase">Voix</span>
-          </button>
+          <!-- Groupe Voix & 4 Starters Réduits -->
+          <div class="relative flex items-center">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
+              :class="ttsOn ? 'text-teal-300 bg-teal-500/10 border border-teal-500/20' : 'border border-transparent'"
+              :title="ttsOn ? (ttsReady ? 'Couper la voix (TTS LAN)' : 'Voix activée — Piper hors ligne') : 'Activer la voix (TTS LAN Piper)'"
+              @click="toggleTts"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  v-if="ttsOn"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4zM18.364 5.636a9 9 0 010 12.728"
+                />
+                <path
+                  v-else
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707A1 1 0 0112 5v14a1 1 0 01-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
+                />
+              </svg>
+              <span class="hidden md:inline text-[10px] font-bold tracking-wide uppercase">Voix</span>
+            </button>
+
+            <!-- 4 boutons réduits à côté / sous Voix dès le début d'une conversation -->
+            <transition name="fade-slide">
+              <div
+                v-if="hasConversation"
+                class="hidden xl:flex items-center gap-1.5 ml-2 pl-2 border-l border-white/10"
+                title="Actions rapides réduites sous Voix"
+              >
+                <QuickStarters variant="compact" />
+              </div>
+            </transition>
+          </div>
           <button
             type="button"
             class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-colors"
@@ -259,6 +278,14 @@ onUnmounted(() => {
         <span class="text-[9px] font-bold uppercase tracking-wider text-teal-300/90 shrink-0">Self</span>
         <span class="text-[10px] text-slate-400 truncate">{{ selfLine }}</span>
       </div>
+    </div>
+    <!-- Sous-barre compacte sous le header si conversation active (écrans compacts) -->
+    <div
+      v-if="hasConversation"
+      class="xl:hidden flex items-center justify-between px-4 sm:px-6 py-1 bg-slate-950/70 border-t border-white/5 gap-1.5 overflow-x-auto scrollbar-none"
+    >
+      <span class="text-[10px] text-slate-500 font-medium tracking-wide mr-1 shrink-0">Actions rapides :</span>
+      <QuickStarters variant="compact" />
     </div>
   </header>
 </template>

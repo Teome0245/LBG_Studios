@@ -6,6 +6,7 @@ import ActionCard from './ActionCard.vue'
 import ContextJournal from './ContextJournal.vue'
 import ChatBreadcrumbs from './ChatBreadcrumbs.vue'
 import ActivityEncart from './ActivityEncart.vue'
+import QuickStarters from './QuickStarters.vue'
 import { getStudioGoal } from '@/lib/studioGoal'
 import {
   mandateAskIntents,
@@ -351,56 +352,8 @@ function triggerCtrlK() {
           Je suis Lia. Comment puis-je t'aider aujourd'hui sur le Studio ou le MMO ?
         </p>
 
-        <!-- 4 Cartes d'actions directes style Claude/Cursor -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl mx-auto mb-6 text-left">
-          <button
-            type="button"
-            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-teal-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
-            @click="pickStarter('morning')"
-          >
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-lg">☀️</span>
-              <span class="text-xs font-semibold text-white group-hover:text-teal-300 transition-colors">Brief du matin</span>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-snug">Point sur la veille, priorités et métriques du Studio.</p>
-          </button>
-
-          <button
-            type="button"
-            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-cyan-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
-            @click="pickStarter('selfcheck')"
-          >
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-lg">🔍</span>
-              <span class="text-xs font-semibold text-white group-hover:text-cyan-300 transition-colors">Audit Santé & Infra LAN</span>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-snug">Sondes des VM Proxmox, Hub .246 et services actifs.</p>
-          </button>
-
-          <button
-            type="button"
-            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-purple-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
-            @click="pickStarter('mmo_voice')"
-          >
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-lg">🎙️</span>
-              <span class="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">Voix PNJ & Dialogue</span>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-snug">Tester le doublage vocal et les répliques de jeu.</p>
-          </button>
-
-          <button
-            type="button"
-            class="group p-3.5 rounded-2xl border border-white/10 bg-slate-900/50 hover:bg-slate-800/70 hover:border-amber-500/40 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
-            @click="pickStarter('chat')"
-          >
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-lg">💡</span>
-              <span class="text-xs font-semibold text-white group-hover:text-amber-300 transition-colors">Conception & Code</span>
-            </div>
-            <p class="text-[11px] text-slate-400 leading-snug">Échanger sur l'architecture, un bug ou une idée.</p>
-          </button>
-        </div>
+        <!-- 4 Cartes d'actions directes style Claude/Cursor (Mode Hero) -->
+        <QuickStarters variant="hero" />
 
         <!-- Section avancée repliée pour ne jamais perdre les recettes existantes -->
         <details class="w-full max-w-xl mx-auto mb-6 group">

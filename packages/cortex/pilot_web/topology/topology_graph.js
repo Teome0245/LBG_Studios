@@ -75,18 +75,73 @@
     const height = canvas.height || 800;
     const nodeKeys = Object.keys(rawNodes);
 
-    // Positionnement concentrique harmonieux
-    nodeKeys.forEach((key, idx) => {
+    const isDual = currentDomain === "all";
+    const northY = height / 2 - 210;
+    const southY = height / 2 + 200;
+
+    let gladysIdx = 0;
+    let mmoIdx = 0;
+    const gladysKeys = nodeKeys.filter(
+      (k) =>
+        rawNodes[k].domain === "gladys" ||
+        rawNodes[k].type === "organism" ||
+        rawNodes[k].type === "machine" ||
+        rawNodes[k].type === "service"
+    );
+    const totalGladys = gladysKeys.length || 1;
+    const totalMmo = nodeKeys.length - totalGladys || 1;
+
+    // Positionnement bi-polaire harmonieux : Gladys au Nord, MMO Scrapaltai au Sud
+    nodeKeys.forEach((key) => {
       const n = rawNodes[key];
-      const isGladys = n.domain === "gladys" || n.type === "organism" || n.type === "machine";
-      const baseDist = isGladys ? 160 + (idx % 4) * 50 : 260 + (idx % 5) * 60;
-      const angle = (idx / nodeKeys.length) * 2 * Math.PI;
+      const isGladys =
+        n.domain === "gladys" ||
+        n.type === "organism" ||
+        n.type === "machine" ||
+        n.type === "service";
+
+      let initX = width / 2;
+      let initY = height / 2;
+
+      if (isDual) {
+        if (isGladys) {
+          if (n.type === "organism") {
+            initX = width / 2;
+            initY = northY;
+          } else {
+            const angle = (gladysIdx / totalGladys) * 2 * Math.PI;
+            const dist = 110 + (gladysIdx % 3) * 45;
+            initX = width / 2 + Math.cos(angle) * dist + (Math.random() - 0.5) * 20;
+            initY = northY + Math.sin(angle) * (dist * 0.75) + (Math.random() - 0.5) * 20;
+          }
+          gladysIdx++;
+        } else {
+          if (n.type === "planet") {
+            initX = width / 2;
+            initY = southY;
+          } else {
+            const angle = (mmoIdx / totalMmo) * 2 * Math.PI;
+            const dist = 130 + (mmoIdx % 5) * 48;
+            initX = width / 2 + Math.cos(angle) * dist + (Math.random() - 0.5) * 20;
+            initY = southY + Math.sin(angle) * (dist * 0.85) + (Math.random() - 0.5) * 20;
+          }
+          mmoIdx++;
+        }
+      } else {
+        const baseDist = isGladys
+          ? 150 + (gladysIdx % 4) * 45
+          : 220 + (gladysIdx % 5) * 55;
+        const angle = (gladysIdx / nodeKeys.length) * 2 * Math.PI;
+        initX = width / 2 + Math.cos(angle) * baseDist + (Math.random() - 0.5) * 25;
+        initY = height / 2 + Math.sin(angle) * baseDist + (Math.random() - 0.5) * 25;
+        gladysIdx++;
+      }
 
       const nodeObj = {
         id: n.id || key,
         title: n.title || key,
         type: n.type || "default",
-        domain: n.domain || "mmo",
+        domain: n.domain || (isGladys ? "gladys" : "mmo"),
         path: n.path || "",
         desc: n.desc || "",
         host: n.host || "",
@@ -100,8 +155,8 @@
         pos: n.pos,
         linked_studio: n.linked_studio,
         is_live: Boolean(n.is_live),
-        x: width / 2 + Math.cos(angle) * baseDist + (Math.random() - 0.5) * 30,
-        y: height / 2 + Math.sin(angle) * baseDist + (Math.random() - 0.5) * 30,
+        x: initX,
+        y: initY,
         vx: 0,
         vy: 0,
         radius: (COLOR_PALETTE[n.type] || COLOR_PALETTE.default).radius,
@@ -120,14 +175,39 @@
       }
     });
 
+    // Calcul immédiat des masses et connectivités
+    computeNodePhysics();
+
     // Statistiques d'en-tête
     updateHeaderStats(data);
+  }
+
+  function computeNodePhysics() {
+    nodes.forEach((n) => {
+      n.degree = 0;
+    });
+    edges.forEach((e) => {
+      e.source.degree = (e.source.degree || 0) + 1;
+      e.target.degree = (e.target.degree || 0) + 1;
+    });
+    nodes.forEach((n) => {
+      let baseMass = 1.0;
+      if (n.type === "planet") baseMass = 6.0; // Ancre planétaire Scrapaltai
+      else if (n.type === "organism") baseMass = 5.0; // Ancre organisme Gladys
+      else if (n.type === "city") baseMass = 2.5; // Lost Heaven, etc.
+      else if (n.type === "machine") baseMass = 2.0;
+      n.mass = baseMass + Math.sqrt(n.degree || 1) * 0.5;
+    });
   }
 
   function updateGraphData(data) {
     if (!data || !data.nodes) return;
     const rawNodes = data.nodes;
     const rawEdges = data.edges || [];
+
+    const isDual = currentDomain === "all";
+    const northY = (canvas.height || 800) / 2 - 210;
+    const southY = (canvas.height || 800) / 2 + 200;
 
     Object.keys(rawNodes).forEach((key) => {
       const n = rawNodes[key];
@@ -144,13 +224,23 @@
           links_to: n.links_to || nodeMap[key].links_to,
         });
       } else {
+        const isGladys =
+          n.domain === "gladys" ||
+          n.type === "organism" ||
+          n.type === "machine" ||
+          n.type === "service";
+        const targetCenterY = isDual
+          ? isGladys
+            ? northY
+            : southY
+          : (canvas.height || 800) / 2;
         const angle = Math.random() * 2 * Math.PI;
-        const dist = 220;
+        const dist = 130 + Math.random() * 80;
         const nodeObj = {
           id: n.id || key,
           title: n.title || key,
           type: n.type || "default",
-          domain: n.domain || "mmo",
+          domain: n.domain || (isGladys ? "gladys" : "mmo"),
           path: n.path || "",
           desc: n.desc || "",
           host: n.host || "",
@@ -164,8 +254,8 @@
           pos: n.pos,
           linked_studio: n.linked_studio,
           is_live: Boolean(n.is_live),
-          x: canvas.width / 2 + Math.cos(angle) * dist,
-          y: canvas.height / 2 + Math.sin(angle) * dist,
+          x: (canvas.width || 1200) / 2 + Math.cos(angle) * dist,
+          y: targetCenterY + Math.sin(angle) * dist,
           vx: 0,
           vy: 0,
           radius: (COLOR_PALETTE[n.type] || COLOR_PALETTE.default).radius,
@@ -186,23 +276,7 @@
       }
     });
 
-    // Calcul du degré (nombre de connexions) et de la masse physique de chaque nœud
-    nodes.forEach((n) => {
-      n.degree = 0;
-    });
-    edges.forEach((e) => {
-      e.source.degree = (e.source.degree || 0) + 1;
-      e.target.degree = (e.target.degree || 0) + 1;
-    });
-    nodes.forEach((n) => {
-      let baseMass = 1.0;
-      if (n.type === "planet") baseMass = 45.0; // Scrapaltai : ancre planétaire lourde et stable
-      else if (n.type === "organism") baseMass = 35.0; // Gladys : cœur de l'organisme
-      else if (n.type === "city") baseMass = 12.0; // Lost Heaven, etc.
-      else if (n.type === "machine") baseMass = 8.0;
-      n.mass = baseMass + Math.sqrt(n.degree || 1) * 2.0;
-    });
-
+    computeNodePhysics();
     updateHeaderStats(data);
 
     // Refresh drawer if selected node is live
@@ -228,41 +302,73 @@
   }
 
   function simulate() {
-    const repulsion = 1450;
-    const springLen = 140;
-    const springK = 0.035;
-    const damping = 0.80;
-    const maxVelocity = 9.0;
+    const repulsion = 2400;
+    const springLen = 135;
+    const springK = 0.028;
+    const damping = 0.82;
+    const maxVelocity = 7.5;
+    const isDualDomain = currentDomain === "all";
 
-    // Repulsion
+    // 1. Répulsion & Anti-collision (Collision stricte + Coulomb aéré)
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
         const b = nodes[j];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const distSq = dx * dx + dy * dy + 150;
-        const dist = Math.sqrt(distSq);
-        const force = repulsion / distSq;
+        const distSq = dx * dx + dy * dy;
+        const dist = Math.sqrt(distSq) || 1;
+
+        // Force de contact anti-chevauchement (stricte)
+        // Marge de confort pour que les pastilles et textes restent toujours lisibles
+        const minDistance = a.radius + b.radius + 22;
+        if (dist < minDistance) {
+          const overlap = minDistance - dist;
+          const colForce = overlap * 0.32;
+          const cfx = (dx / dist) * colForce;
+          const cfy = (dy / dist) * colForce;
+          a.vx -= cfx;
+          a.vy -= cfy;
+          b.vx += cfx;
+          b.vy += cfy;
+        }
+
+        // Répulsion globale pour aérer le réseau
+        let repFactor = repulsion;
+        if (isDualDomain && a.domain !== b.domain) {
+          // Répulsion renforcée entre les deux galaxies (Gladys vs MMO)
+          repFactor = repulsion * 1.6;
+        }
+        const force = repFactor / (dist + 55);
         const fx = (dx / dist) * force;
         const fy = (dy / dist) * force;
-        const massA = a.mass || 1.0;
-        const massB = b.mass || 1.0;
-        a.vx -= fx / massA;
-        a.vy -= fy / massA;
-        b.vx += fx / massB;
-        b.vy += fy / massB;
+        const massA = Math.max(1, Math.min(a.mass || 1.0, 8));
+        const massB = Math.max(1, Math.min(b.mass || 1.0, 8));
+        a.vx -= fx / Math.sqrt(massA);
+        a.vy -= fy / Math.sqrt(massA);
+        b.vx += fx / Math.sqrt(massB);
+        b.vy += fy / Math.sqrt(massB);
       }
     }
 
-    // Spring attraction along edges
+    // 2. Attraction des ressorts (différenciée : intra-domaine vs pont inter-domaine)
     edges.forEach((e) => {
       const a = e.source;
       const b = e.target;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = (dist - springLen) * springK;
+
+      let sLen = springLen;
+      let sK = springK;
+
+      // Si l'arête relie deux domaines opposés (ex: .246 vers Scrapaltaï)
+      if (isDualDomain && a.domain !== b.domain) {
+        sLen = 380; // Distance de repos large pour préserver les deux pôles
+        sK = 0.004; // Ressort souple pour ne pas comprimer les deux galaxies
+      }
+
+      const force = (dist - sLen) * sK;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
       const massA = a.mass || 1.0;
@@ -270,25 +376,47 @@
       a.vx += fx / massA;
       a.vy += fy / massA;
       b.vx -= fx / massB;
-      b.vy -= fy / massB;
+      b.vy += fy / massB;
     });
 
-    // Center gravity & update
+    // 3. Gravité vers les centres galactiques & stabilisation cinétique
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
+    const northY = cy - 210;
+    const southY = cy + 200;
+
     nodes.forEach((n) => {
       if (n === dragNode) return;
-      const centerFactor = (n.type === "planet" || n.type === "organism") ? 0.005 : 0.0016;
-      n.vx += (cx - n.x) * centerFactor;
-      n.vy += (cy - n.y) * centerFactor;
+
+      let targetX = cx;
+      let targetY = cy;
+
+      if (isDualDomain) {
+        const isGladys =
+          n.domain === "gladys" ||
+          n.type === "organism" ||
+          n.type === "machine" ||
+          n.type === "service";
+        targetY = isGladys ? northY : southY;
+      }
+
+      const isAnchor = n.type === "planet" || n.type === "organism";
+      const centerFactor = isAnchor ? 0.0035 : 0.0012;
+
+      n.vx += (targetX - n.x) * centerFactor;
+      n.vy += (targetY - n.y) * centerFactor;
+
       n.vx *= damping;
       n.vy *= damping;
-      // Clamping vélocité max pour amortir les oscillations violentes
+
+      // Clamping vélocité max pour fluidité sans oscillation
       n.vx = Math.max(-maxVelocity, Math.min(maxVelocity, n.vx));
       n.vy = Math.max(-maxVelocity, Math.min(maxVelocity, n.vy));
+
       // Seuil d'immobilité pour stopper le frétillement résiduel
-      if (Math.abs(n.vx) < 0.009) n.vx = 0;
-      if (Math.abs(n.vy) < 0.009) n.vy = 0;
+      if (Math.abs(n.vx) < 0.01) n.vx = 0;
+      if (Math.abs(n.vy) < 0.01) n.vy = 0;
+
       n.x += n.vx;
       n.y += n.vy;
     });
@@ -543,6 +671,11 @@
 
   function resetView() {
     transform = { x: 0, y: 0, k: 1 };
+    // Réveil doux pour redéployer et stabiliser harmonieusement les deux galaxies
+    nodes.forEach((n) => {
+      n.vx += (Math.random() - 0.5) * 1.5;
+      n.vy += (Math.random() - 0.5) * 1.5;
+    });
   }
 
   function resizeCanvas() {
