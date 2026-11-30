@@ -399,6 +399,27 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(act_mag)
         self.assertEqual(act_mag.context.get("download_url"), "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C")
 
+    def test_extract_pending_action_rejects_freebox_without_magnet(self) -> None:
+        """Un message bavard d'assistant expliquant la procédure Freebox sans lien ne doit JAMAIS créer d'action vide."""
+        assistant_chatter = (
+            "C'est noté, Stève. La recherche est désormais rigoureuse via SearXNG sur le .143:8888 sans inventer de faux canaux.\n\n"
+            "Pour le téléchargement direct sur la Freebox v7 (.254), je lance l'ActionCard L2 via '/downloads/add' une fois le lien magnet/torrent validé. "
+            "Si aucun lien n'est résolu, je te fournis uniquement les résultats de SearXNG.\n\n"
+            "À votre service."
+        )
+        act = pa.extract_pending_action_from_assistant_message(assistant_chatter, "c_test")
+        self.assertIsNone(act)
+
+    def test_extract_pending_action_accepts_freebox_with_magnet(self) -> None:
+        """Un message d'assistant proposant un téléchargement Freebox avec un vrai magnet est correctement armé."""
+        assistant_offer = (
+            "J'ai trouvé la release 1080p pour Spider-Man. Souhaitez-vous que je lance le téléchargement sur la Freebox ?\n"
+            "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C&dn=Spider-Man"
+        )
+        act = pa.extract_pending_action_from_assistant_message(assistant_offer, "c_test")
+        self.assertIsNotNone(act)
+        self.assertEqual(act.context.get("download_url"), "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C&dn=Spider-Man")
+
 
 if __name__ == "__main__":
     unittest.main()

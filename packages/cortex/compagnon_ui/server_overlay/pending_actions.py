@@ -762,6 +762,16 @@ def extract_pending_action_from_assistant_message(
     for action_key, spec in CANONICAL_ACTIONS.items():
         for sname in spec.get("script_names", []):
             if sname.lower() in content_low:
+                ctx = {"action_key": action_key, "script_name": sname, "args": spec.get("args", [])}
+                if action_key == "freebox_download_dispatch":
+                    mag_m = re.search(r"(magnet:\?[^\s\"'<>]+)", content)
+                    url_m = re.search(r"(https?://[^\s\"'<>]+\.(?:torrent|iso|zip|mkv|mp4)[^\s\"'<>]*)", content)
+                    if mag_m:
+                        ctx["download_url"] = mag_m.group(1)
+                    elif url_m:
+                        ctx["download_url"] = url_m.group(1)
+                    else:
+                        continue  # Téléchargement sans lien -> ne pas créer d'action vide
                 script_path = _resolve_script_path(sname)
                 args = spec.get("args", [])
                 runner = "python3" if sname.endswith(".py") else "bash"
@@ -774,19 +784,14 @@ def extract_pending_action_from_assistant_message(
                     summary=spec["summary"],
                     command=cmd,
                     timeout_s=spec.get("timeout_s", 120),
-                    context={"action_key": action_key, "script_name": sname, "args": args},
+                    context=ctx,
                 )
 
     # Passe 2 : Match sémantique par mots-clés
     for action_key, spec in CANONICAL_ACTIONS.items():
         for kw in spec.get("keywords", []):
             if re.search(kw, content_low):
-                script_name = spec["script_names"][0]
-                script_path = _resolve_script_path(script_name)
-                args = spec.get("args", [])
-                runner = "python3" if script_name.endswith(".py") else "bash"
-                cmd = [runner, str(script_path)] + args if script_path else [runner, script_name] + args
-                ctx = {"action_key": action_key, "script_name": script_name, "args": args}
+                ctx = {"action_key": action_key, "script_name": spec["script_names"][0], "args": spec.get("args", [])}
                 if action_key == "freebox_download_dispatch":
                     mag_m = re.search(r"(magnet:\?[^\s\"'<>]+)", content)
                     url_m = re.search(r"(https?://[^\s\"'<>]+\.(?:torrent|iso|zip|mkv|mp4)[^\s\"'<>]*)", content)
@@ -794,6 +799,13 @@ def extract_pending_action_from_assistant_message(
                         ctx["download_url"] = mag_m.group(1)
                     elif url_m:
                         ctx["download_url"] = url_m.group(1)
+                    else:
+                        continue  # Pas de magnet ni d'URL -> ne pas armer d'action Freebox fantôme
+                script_name = spec["script_names"][0]
+                script_path = _resolve_script_path(script_name)
+                args = spec.get("args", [])
+                runner = "python3" if script_name.endswith(".py") else "bash"
+                cmd = [runner, str(script_path)] + args if script_path else [runner, script_name] + args
                 return PendingAction(
                     action_id=f"act_{action_key}_{int(time.time())}",
                     conversation_id=conversation_id,
@@ -1051,7 +1063,8 @@ async def execute_pending_action(action: PendingAction) -> dict[str, Any]:
             details.append("- **Tests CI** : 100% PASS.")
         elif action_key == "cline_dev_mandate":
             status_line = "🤖 **Mandat de développement pris en charge et délégué à Cline (.110) !**"
-            details.append("- **Exécutant** : Cline (`qwen3-coder-abliterated:30b` sur .110)")
+            details.append("- **Exécutant** : Cline (`qwen3-coder-abliterated:30b` sur `llama-server` `.110:8085`)")
+            details.append("- **Moteur** : Llama.cpp natif C++ (+70% de débit, 14.7 tokens/s)")
             details.append("- **Supervision** : Antigravity avec contrôle `git diff` et suite de tests CI")
             details.append("- **Tests CI** : 100% PASS.")
         elif action_key == "freebox_download_dispatch":

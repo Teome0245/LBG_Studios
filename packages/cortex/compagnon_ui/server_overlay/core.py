@@ -192,24 +192,35 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
     if get_pending_action:
         pending = get_pending_action(cid)
         if not pending and is_confirmation_affirmative(prompt):
-            # Tenter de reconstituer l'action depuis les derniers tours de la conversation
+            # Tenter de reconstituer l'action UNIQUEMENT depuis le DERNIER tour assistant immédiat
             try:
                 from src.services.conversation_memory import load_conversation_for_ui
                 stored_conv = await load_conversation_for_ui(llm_router, cid)
                 turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
+                last_assistant_turn = None
                 for turn in reversed(turns):
+                    if turn.get("role") == "assistant":
+                        last_assistant_turn = turn
+                        break
+                if last_assistant_turn:
                     r_text = str(
-                        turn.get("response")
-                        or turn.get("content")
-                        or turn.get("assistant")
-                        or turn.get("text")
+                        last_assistant_turn.get("response")
+                        or last_assistant_turn.get("content")
+                        or last_assistant_turn.get("assistant")
+                        or last_assistant_turn.get("text")
                         or ""
                     )
-                    if r_text:
+                    # Garde-fou strict : si le tour précédent était un échec, une exécution ou une annulation,
+                    # ne pas chercher à ré-exécuter une action passée
+                    if (
+                        r_text
+                        and "⚠️ Échec" not in r_text
+                        and "Téléchargement initié" not in r_text
+                        and "action annulée" not in r_text
+                    ):
                         recov = extract_pending_action_from_assistant_message(r_text, cid)
                         if recov:
                             pending = recov
-                            break
             except Exception:
                 pass
 

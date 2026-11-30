@@ -9,6 +9,19 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 105. **Suppression des Faux Positifs d'Action Freebox Sans Magnet & Rupture de la Boucle d'Échec sur Confirmation (`pending_actions.py` & `core.py`)** :
+    - **Problème Identifié sur Captures Réelles (Boucle d'échec sur simple réponse « oui »)** :
+      * Après une remarque de Stève (*« ce sont les anciens films... »*), le LLM a formulé une réponse polie expliquant le fonctionnement futur (*« Pour le téléchargement direct sur la Freebox v7 (.254), je lance l'ActionCard L2... une fois le lien validé »*).
+      * `extract_pending_action_from_assistant_message` matchait abusivement *"je lance"* et *"Freebox"* sur cette simple explication et créait une `PendingAction(freebox_download_dispatch)` **sans aucun magnet ni URL**.
+      * Dès que Stève répondait *« oui »*, l'action vide tentait de s'exécuter et échouait avec *« Aucun lien magnet ou URL fourni »*.
+      * Pire : en cas de nouveaux *« oui »*, `core.py` remontait dans l'historique de la conversation, retrouvait le même message bavard et ré-exécutait en boucle l'erreur.
+    - **Corrections Architecturales Déployées** :
+      * **Validation Stricte dans `pending_actions.py`** : `extract_pending_action_from_assistant_message` ignore désormais formellement toute action de téléchargement si aucun lien `magnet:` ou URL de média n'est extrait du message de l'assistant. Zéro action Freebox fantôme créée.
+      * **Garde-Fou d'Historique dans `core.py`** : la reconstitution d'action sur un *« oui »* n'inspecte que le tout dernier tour assistant immédiat, et ignore les tours précédents si le dernier message était déjà un échec, une annulation ou une exécution.
+    - **Validation & Déploiement** :
+      * Tests unitaires 100% PASS (30/30) validant le rejet des explications sans magnet et l'acceptation des offres avec magnet.
+      * Déployé sur CT `.100` (`src/services/` et `src/routers/`) et conteneur `orchestrateur-backend` redémarré.
+
 - 104. **Prise en Charge des Requêtes Combinées (Recherche + Lancement) & Inversion des Phases (`core.py`, `media_search.py`)** :
     - **Problème Identifié sur Capture Réelle (Requête combinée Spider-Man)** :
       * Sur la requête combinée : *« normalement, tu est équiper pour, ça fait parti de tes outils, tu peux me trouver ou télécharger le dernier Spider-Man: Brand New Day en VF en torrent ? et lancer le telechargement sur la freebox . »*, l'ancien flux interceptait l'ordre d'action brute (Phase 2c) avant la recherche média (Phase 2b).
@@ -38,6 +51,9 @@
     - **Service Persistant & Production** :
       * Service systemd créé et activé : `/etc/systemd/system/llama-server.service` sur port `:8085` (`enabled`, `active (running)`).
       * Endpoint API OpenAI prêt sur LAN : `http://192.168.0.110:8085/v1` avec modèle `qwen3-coder-abliterated:30b` / `huihui_ai/qwen3-coder-abliterated:30b`.
+      * Contexte calibré à 32 768 tokens (`-c 32768`, KV cache optimisé) pour recevoir les gros prompts système de Cline.
+      * Cline CLI et Extension VS Code reconfigurés et validés E2E (`openai-compatible`, `http://192.168.0.110:8085/v1`, `apiKey: llama`).
+      * Gladys / Orchestrateur Compagnon mis à jour sur CT `.100` (`pending_actions.py`) pour relayer les mandats de dev vers le nouveau runtime accéléré.
 
 - 102. **Résolution Autonome des Torrents via SearXNG & Pré-Armement des Magnets Réels (`media_search.py` & `core.py`)** :
     - **Problème Identifié sur Capture Réelle (Prompt « c'est à toi de me trouver le lien »)** :
