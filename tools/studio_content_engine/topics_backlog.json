@@ -643,42 +643,51 @@
     "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout",
     "category": "Pilier O2 MMO Prime",
     "format": "stage3d",
-    "status": "pending",
-    "published_at": null,
-    "youtube_url": null,
-    "tiktok_status": null
+    "status": "published",
+    "published_at": "2026-11-30T09:53:01.966141",
+    "youtube_url": "https://www.youtube.com/shorts/7cKS3zasfIQ",
+    "tiktok_status": "error"
   },
   {
     "id": 78,
     "topic": "Faire tourner un modèle MoE 30B sur processeur Xeon sans aucune carte graphique",
     "category": "IA Locale & Benchmarks",
     "format": "stage3d",
-    "status": "pending",
-    "published_at": null,
-    "youtube_url": null,
-    "tiktok_status": null
+    "status": "published",
+    "published_at": "2026-11-30T12:39:22.646875",
+    "youtube_url": "https://www.youtube.com/shorts/OMZty1HIUis",
+    "tiktok_status": "error"
   },
   {
     "id": 79,
     "topic": "LIA — Synthwave Overdrive (Concert 3D) | Studio LBG",
     "category": "Live Virtuel Three-VRM",
     "format": "music3d",
-    "status": "pending",
-    "music_preset": "synthwave_energy_show"
+    "status": "published",
+    "music_preset": "synthwave_energy_show",
+    "published_at": "2026-11-30T15:43:29.943286",
+    "youtube_url": "https://www.youtube.com/shorts/lplXGhsq82k",
+    "tiktok_status": "error"
   },
   {
     "id": 80,
     "topic": "Graphe de topologie live : surveiller 17 services et conteneurs Proxmox en 200 millisecondes",
     "category": "Gladys & Observabilité",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-30T18:54:07.805663",
+    "youtube_url": "https://www.youtube.com/shorts/rS8fM7TTEdE",
+    "tiktok_status": "error"
   },
   {
     "id": 81,
     "topic": "Basculer instantanément entre vue 2D tactique et monde Full 3D PBR à 60 FPS sous Godot 4",
     "category": "Moteur Godot 4 & 3D",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-11-30T21:36:32.719933",
+    "youtube_url": "https://www.youtube.com/shorts/bP-pVAYkM3I",
+    "tiktok_status": "success"
   },
   {
     "id": 82,
@@ -698,6 +707,50 @@
     "id": 84,
     "topic": "Découper la mémoire d'un agent IA en silos JSON de 1,5 Ko pour éliminer les hallucinations",
     "category": "RAG & Cerveau Gladys",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 85,
+    "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA #7",
+    "category": "Homelab & Hardware",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 86,
+    "topic": "LIA — Nexura Domina (Drop Electro 3D) | Performance VRM #7",
+    "category": "Clip 3D & Chorégraphie VRM",
+    "format": "music3d",
+    "status": "pending",
+    "music_preset": "nexura_drop_highlight"
+  },
+  {
+    "id": 87,
+    "topic": "Comment nos 10 joueurs IA vivent et commercent dans notre MMO 3D sans tricher #7",
+    "category": "Pilier O3 Joueurs IA",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 88,
+    "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native #7",
+    "category": "Pilier O1 Compagnon & Bureau",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 89,
+    "topic": "LIA — Cantina Lost Heaven (Danses SWG 3D) | Mocap VRM #7",
+    "category": "Chorégraphie MMO & VRM",
+    "format": "music3d",
+    "status": "pending",
+    "music_preset": "swg_cantina_groove"
+  },
+  {
+    "id": 90,
+    "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout #7",
+    "category": "Pilier O2 MMO Prime",
     "format": "stage3d",
     "status": "pending"
   }

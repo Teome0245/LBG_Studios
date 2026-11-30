@@ -474,10 +474,10 @@ func _llm_line(
 	var model := ""
 
 	if is_tier1:
-		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Piliers, Quêtes) : modèle fine-tuné prime-npc:custom sur cluster 24/7 (.110)
+		# Tier 1 (1/3 des PNJ — Métiers, Artisans, Piliers, Quêtes) : modèle fine-tuné prime-npc:custom sur cluster (.111)
 		base = OS.get_environment("LBG_HUB_LLM_TIER1_BASE_URL").strip_edges()
 		if base.is_empty():
-			base = "http://192.168.0.110:11434"
+			base = "http://192.168.0.111:11434"
 		model = OS.get_environment("LBG_HUB_LLM_TIER1_MODEL").strip_edges()
 		if model.is_empty():
 			model = "prime-npc:custom"
