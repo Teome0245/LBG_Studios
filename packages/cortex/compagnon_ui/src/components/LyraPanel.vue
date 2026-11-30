@@ -43,29 +43,35 @@
 
     <div class="flex-1 px-4 py-3 space-y-4 text-xs overflow-y-auto">
 
-      <!-- Sélecteur Mode & Modèle VRM -->
-      <div class="space-y-2 pt-0.5">
-        <div class="flex items-center justify-between text-[11px] bg-slate-950/60 p-1 rounded-lg border border-slate-800/80">
-          <span class="text-slate-400 pl-1.5 font-medium">Mode</span>
-          <div class="flex gap-1">
-            <button
-              type="button"
-              class="px-2 py-0.5 rounded text-[10px] font-semibold transition"
-              :class="avatarMode === 'vrm' ? 'bg-teal-500/25 text-teal-300 border border-teal-500/40 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
-              @click="setAvatarMode('vrm')"
-            >
-              3D VRM
-            </button>
-            <button
-              type="button"
-              class="px-2 py-0.5 rounded text-[10px] font-semibold transition"
-              :class="avatarMode === 'face' ? 'bg-teal-500/25 text-teal-300 border border-teal-500/40 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
-              @click="setAvatarMode('face')"
-            >
-              2D Lyra
-            </button>
+      <!-- Réglages & Animations Avatar (repliés par défaut pour épurer la vue) -->
+      <details class="group space-y-2 pt-0.5">
+        <summary class="flex items-center justify-between text-[11px] bg-slate-950/60 p-2 rounded-lg border border-slate-800/80 cursor-pointer list-none select-none hover:bg-slate-900/60 transition">
+          <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Contrôles, Poses & Modèles VRM</span>
+          <span class="text-slate-500 group-open:rotate-180 transition-transform text-xs">▾</span>
+        </summary>
+        <div class="space-y-2 pt-1.5">
+          <!-- Sélecteur Mode & Modèle VRM -->
+          <div class="flex items-center justify-between text-[11px] bg-slate-950/60 p-1 rounded-lg border border-slate-800/80">
+            <span class="text-slate-400 pl-1.5 font-medium">Mode</span>
+            <div class="flex gap-1">
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded text-[10px] font-semibold transition"
+                :class="avatarMode === 'vrm' ? 'bg-teal-500/25 text-teal-300 border border-teal-500/40 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
+                @click="setAvatarMode('vrm')"
+              >
+                3D VRM
+              </button>
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded text-[10px] font-semibold transition"
+                :class="avatarMode === 'face' ? 'bg-teal-500/25 text-teal-300 border border-teal-500/40 shadow-sm' : 'text-slate-400 hover:text-slate-200'"
+                @click="setAvatarMode('face')"
+              >
+                2D Lyra
+              </button>
+            </div>
           </div>
-        </div>
 
         <!-- Poses expressives (si mode 3D VRM) -->
         <div v-if="avatarMode === 'vrm'" class="space-y-1.5 bg-slate-950/40 p-2 rounded-lg border border-slate-800/60">
@@ -374,6 +380,7 @@
           </div>
         </div>
       </div>
+    </details>
 
       <div
         v-if="initiative"

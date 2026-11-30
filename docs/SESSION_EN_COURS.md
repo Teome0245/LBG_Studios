@@ -1,14 +1,39 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-11-29  
+**Mis à jour** : 2026-12-01  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
-**Fil** : canon O1/O2/O3 — **Gladys Cerveau & Skills : Silos Contextuels par Domaine (`knowledge/domains/`), Standardisation des Skills (`packages/cortex/skills/`) & Intégration Topologie Live Pilot (`#/topology`)**.
+**Fil** : canon O1/O2/O3 — **Usine de Contenu Studio 3D (TikTok / YouTube) & Virtual Avatar Studio CAS (Sims 3/4) avec Roster Modulaire et Décors PBR 30 FPS**.
 
 ---
 
-## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+- 113. **Exécution de la Feuille de Route Vidéo & Studio CAS (`2 puis 4 puis 3 puis 1`)** :
+    - **Étape 1 (Option 2 — Studio CAS VRM 3D `avatar_studio_cas.html` & `avatar_studio_manager.py`)** :
+      * Interface WebGL CAS 3D complète inspirée de *Créer un Sim* des Sims 3/4 (Onglets Bases, Morphologie, Accessoires, Danses/Poses, Voix & Décor).
+      * Roster officiel de 4 avatars configurés : **Lia** (`Compagnon.vrm`, Tech Host), **Kaelen** (`Saiyan4.vrm`, Homelab/Hardware), **Nyx** (`LadyKoi.vrm`, Cyber/Code), **Mia** (`Mia.vrm`, Chanteuse Cyberpunk).
+      * Découverte automatique des 13 modèles VRM et accessoires GLB (`cyber_visor`, `holo_datapad`, `neural_headset`).
+      * Sliders morphologiques interactifs (stature `vrm.scene.scale` et carrure d'épaules).
+      * Serveur FastAPI local `--serve` avec endpoints REST opérationnels : `/api/roster` (lecture), `/api/roster/save` (sauvegarde persistante dans `config/avatars_roster.json`), `/api/roster/clone` (clonage génétique ±5%), `/api/tts/sample` (génération vocale Edge TTS en direct).
+      * Synthèse vocale synchronisée avec lip-sync phonétique animé en direct dans le navigateur.
+    - **Étape 2 (Option 4 — Décors 3D Modulaires & Rendu Visuel PBR)** :
+      * Module `StageSetManager` intégré dans Three.js avec 4 plateaux 3D complets commutables à chaud :
+        - *Plateau TV Tech News* : sol circulaire métallique, anneaux néon, écran LED 16:9 incurvé avec flux data, colonnes lumineuses.
+        - *Datacenter Homelab R720* : 8 baies 19" en allée froide, dizaines de LEDs d'activité réseau clignotantes asynchrones, plafond technique et dalles de salle blanche.
+        - *Scène Concert Cyberpunk* : scène surélevée sol miroir noir, structures truss aluminium, mur de projecteurs spots rotatifs et halo stroboscopique.
+        - *Passerelle Spatiale & Hub MMO* : verrière panoramique donnant sur 1 200 étoiles Three.js et consoles holographiques de bord.
+      * Éclairages PBR (`MeshStandardMaterial`), reflets métalliques et exposition globale de `window.THREE`.
+    - **Étape 3 (Option 3 — Clip Musical 3D & Chorégraphie Terminé)** :
+      * Nouveau preset `mia_cyber_vocalist` (vocaliste virtuelle Mia, 128 BPM, master stéréo, chorégraphie mocap 3D avec micro de scène).
+      * Rendu déterministe finalisé avec succès : 899/899 frames uniques à 30.00 FPS strict (durée : 29.94s, taille : 38.81 Mo, format vertical 1080x1920).
+      * Fichier produit : `tools/studio_content_engine/output/drop_1796080525/drop_1796080525_tiktok.mp4`.
+      * Synchronisation validée vers le stockage partagé `O:\OneDrive\Pictures\IA\Contenue`.
+    - **Étape 4 (Option 1 — Vérification & Validation du Rendu 16:9)** :
+      * Épisode 16:9 vérifié avec `ffprobe` : `tools/studio_content_engine/output/long_1796071013/long_1796071013_16x9.mp4`.
+      * 1920x1080 Full HD, 30.00 FPS strict, 14 800 frames, durée : 493.33s (8 min 13s, au-delà des 8 min pour les coupures publicitaires mid-roll YPP).
+      * Audio master stéréo AAC 44.1 kHz, ~222 kbps, taille totale : 154 Mo.
+      * Miniature 1280x720 et description YouTube prête avec 9 chapitres horodatés, sources et liens partenaires.
 - 112. **Rendu Vidéo Longue 16:9 Déterministe 30.00 FPS Terminé (`Serveur Dell PowerEdge vs Mini-PC pour l'IA Locale`)** :
     - **Calcul Vidéo Finalisé** : 14 801 frames rendues en WebGL 1080p déterministe sous Chromium + FFmpeg (durée totale : 493.35s = 8 min 13s, calibrée > 8 min pour les mid-rolls YouTube YPP).
     - **Fichiers Prêts** :

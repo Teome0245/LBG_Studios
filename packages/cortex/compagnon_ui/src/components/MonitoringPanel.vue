@@ -44,8 +44,9 @@
       </button>
     </header>
 
-    <!-- Onglet 1 : Avatar 3D VRM (Lia) -->
+    <!-- Onglet 1 : Avatar 3D VRM (Lia) & Hub Voix -->
     <div v-show="panelTab === 'avatar'" class="flex-1 px-4 py-3 space-y-4 text-xs overflow-y-auto scrollbar-custom">
+      <CompagnonCardVoice />
       <LyraPanel />
       <!-- Statut Backend rapide sous Lyra -->
       <div class="flex items-center gap-2 pt-2 border-t border-white/5">
@@ -225,6 +226,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { http } from '@/api/http'
+import CompagnonCardVoice from './CompagnonCardVoice.vue'
 import LyraPanel from './LyraPanel.vue'
 import TeamRosterPanel from './TeamRosterPanel.vue'
 import NewAgentStub from './NewAgentStub.vue'
