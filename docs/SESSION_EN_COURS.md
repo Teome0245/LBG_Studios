@@ -9,6 +9,23 @@
 ---
 
 ## Dernières actions réalisées (2026-11-28 / 2026-11-29 / 2026-11-30)
+- 108. **Déblocage TikTok Studio Playwright & Alignement Phase 2 (Usine Vidéo YouTube / TikTok & Monétisation)** :
+    - **Diagnostic TikTok** : Le timer systemd `lbg-content-daily.timer` (5×/jour) publiait 100% de ses Shorts sur YouTube (80 vidéos publiées), mais échouait systématiquement sur TikTok avec `BrowserContext.add_cookies: Protocol error (Storage.setCookies): Invalid cookie fields`.
+    - **Root Cause & Fix** : Le fichier `tiktok_cookies.txt` contenait des cookies Google hors-domaine (`accounts.google.com`, `__Host-GAPS`, `__Secure-ENID`). En CDP Chromium, un cookie `__Host-` avec domaine explicite fait échouer tout le lot.
+    - **Résolution** : Filtrage strict sur `tiktok.com` et respect de la spec RFC 6265bis dans `tools/studio_content_engine/tiktok_playwright_direct.py` et `art_publisher.py`.
+    - **Test E2E Live** : Authentification et injection des 27 cookies TikTok validées par Playwright headless (`https://www.tiktok.com/tiktokstudio/upload` atteint sans redirection login). Les drops quotidiens sont désormais 100% biflux YouTube + TikTok.
+    - **Plan Monétisation & Formats Longs** : Les vidéos longues 16:9 de 7–10 min (`longform_bot.py`) et clips musicaux hebdomadaires de Lia (`cron_weekly_original_clip.py`) sont prêts pour maximiser le watchtime et accélérer l'éligibilité YPP / Creator Rewards.
+
+- 107. **Sanctification Mémoire CT `.110` (Llama.cpp Exclusif), Migration PNJ `prime-npc:custom` sur `.111` & Doublement Swap Proxmox (4 Go)** :
+    - **Problématique & Diagnostic** :
+      * Sur CT `.110` (32 Go RAM), faire cohabiter le daemon Ollama et `llama-server` (contexte 32k, modèle 30b = ~24 Go) entraînait une saturation immédiate de la mémoire et du swap (2 Go saturés à 99.98% dans Proxmox VE), écroulant les débits de 15 t/s à 0.4 t/s.
+    - **Mesures Appliquées & Architecture Sanctifiée** :
+      * **Migration PNJ sur `.111`** : Export du blob GGUF (1.6 Go) et création du modèle `prime-npc:custom` sur Ollama `.111`. Modèle validé fonctionnel en 2.2s.
+      * **Routage Hub Godot mis à jour** : `packages/prime-hub/scripts/hub_dialogue.gd` basculé vers `.111:11434` pour Tier 1 PNJ. CI Headless Godot 100% PASS.
+      * **Extinction Ollama sur `.110`** : `systemctl disable --now ollama.service` sur CT `.110`. Zéro daemon résiduel en concurrence.
+      * **Doublement du Swap à Chaud sur Proxmox** : `pct set 110 -swap 4096` depuis l'hôte `lbgr720` (`192.168.0.201`). Swap passé de 2 Go à 4 Go.
+      * **Résultat Mémoire** : Swap libéré (130 Mo utilisés sur 4 Go, soit 3.1%), RAM disponible à 29.6 Go entièrement sanctuarisée pour `llama-server`.
+
 - 106. **Gladys Dev Agent : Boucle Agentique Autonome Tool-Calling faon Cursor / Antigravity (Qwen 30B Abliterated .110:8085)** :
     - **Objectif & Motivation (Phase 1 du Plan Stratégique)** :
       * Permettre à Gladys de se comporter comme Cursor / Antigravity en local, sans aucune censure ni refus moral, à 0 € de coût API.
