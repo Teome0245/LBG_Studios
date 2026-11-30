@@ -442,10 +442,11 @@ def _parse_netscape_cookies(cookie_file: Path) -> list[dict[str, Any]]:
                 cookie_dict: dict[str, Any] = {
                     "name": name,
                     "value": value,
-                    "domain": domain,
                     "path": path,
                     "secure": secure.upper() == "TRUE",
                 }
+                if not name.startswith("__Host-"):
+                    cookie_dict["domain"] = domain
                 try:
                     exp_ts = int(expires)
                     if exp_ts > 0:

@@ -44,13 +44,18 @@ def _parse_netscape_cookies(cookie_file: Path) -> list[dict[str, Any]]:
             parts = line.split("\t")
             if len(parts) >= 7:
                 domain, flag, path, secure, expires, name, value = parts[:7]
+                # Filtrer les cookies hors domaine TikTok pour éviter les rejets CDP (Storage.setCookies)
+                if "tiktok.com" not in domain:
+                    continue
                 cookie_dict: dict[str, Any] = {
                     "name": name,
                     "value": value,
-                    "domain": domain,
                     "path": path,
                     "secure": secure.upper() == "TRUE",
                 }
+                # RFC 6265bis : Les cookies préfixés __Host- ne doivent pas avoir d'attribut domain
+                if not name.startswith("__Host-"):
+                    cookie_dict["domain"] = domain
                 try:
                     exp_ts = int(expires)
                     if exp_ts > 0:
