@@ -9,6 +9,21 @@
 ---
 
 ## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+- 114. **Refonte Complète du Layout Compagnon IDE 3 Colonnes + Cockpit Bento (`compagnon_ui`, déployé `.100:5174`)** :
+    - **Colonne Gauche unifiée (`LeftSidebarIde.vue` + `MiniTopologyWidget.vue`)** :
+      * En-tête `Compagnon DEV` + statut en haut à gauche, actions `New Agent` / `Search` (filtre live), historique `Today / Older / Archived`, mini-graphe **Topologie Second Brain live** (`/api/pilot/topology` en Canvas) en bas à gauche, et profil `Stève DESHARCHES` avec menu Studio complet.
+    - **Colonne Centrale épurée style IDE (`CenterTabBar.vue`, `ChatInput.vue`, `ChatFlow.vue`, `QuickStarters.vue`)** :
+      * Thème gris carbone (`#121316` / `#16171b`) et correction `@source` Tailwind v4 dans `style.css` (exclusion du legacy `ChatPanel.vue` Latin-1 qui empêchait la compilation des nouveaux utilitaires).
+      * Barre d'onglets fine (`New Agent ×`, `+`, pilule **CPU / RAM** compacte, toggle Cockpit et menu `⋯`).
+      * Boîte de saisie style Cursor en haut à l'accueil (au-dessus des 4 cartes d'action rapide) et bascule fluide en bas dès le 1er message via CSS flex `order` (sans démonter `ChatInput`/`ChatFlow`). Suppression du doublon "Bonjour Stève" au centre.
+    - **Cockpit Droit Bento (`CompagnonBentoCockpit.vue`, ouvert par défaut)** :
+      * Haut-gauche : `CompagnonCardVoice.vue` (**Bonjour Stève** + bouton **`🔊 VOIX`** + **repli automatique des 4 boutons** sous Voix dès le début d'une conversation).
+      * Haut-droite : **Bureau 2D Phaser** en direct (iframe avec reload/plein écran au survol).
+      * Milieu-gauche : **Conscience 3D** (`LyraConscience3D.vue` en mode `compact` temps réel Three.js).
+      * Bas-gauche : **Mini-Terminal interactif** (`MiniTerminalWidget.vue` relié à `useActivity` + commandes rapides).
+      * Bas-droite : **Lia 3D corps entier** (`VrmStageWidget.vue`, scène détourée sans accordéon encombrant, pilule `• Lia · • Cline · • Hub` et tiroir `⚙` pour poses/accessoires/modèles/MAJ). Masquage automatique du pet flottant `LyraWidget` sur `/` quand le cockpit est ouvert.
+    - **Validation & Déploiement** : Build Vite validé (`129.16 kB` CSS / `1 008 kB` JS), Pytest backend Cortex `154/154 PASS`, déployé en direct sur `lbg-frontend` (CT `.100:5174`) + sync `/opt/orchestrateur/frontend/`.
+
 - 113. **Exécution de la Feuille de Route Vidéo & Studio CAS (`2 puis 4 puis 3 puis 1`)** :
     - **Étape 1 (Option 2 — Studio CAS VRM 3D `avatar_studio_cas.html` & `avatar_studio_manager.py`)** :
       * Interface WebGL CAS 3D complète inspirée de *Créer un Sim* des Sims 3/4 (Onglets Bases, Morphologie, Accessoires, Danses/Poses, Voix & Décor).

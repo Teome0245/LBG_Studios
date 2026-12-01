@@ -50,6 +50,13 @@ async function ensureMissionWatchArmed() {
   return requestNotify() || listWatches()[0] || null
 }
 
+const props = defineProps({
+  positionMode: {
+    type: String,
+    default: 'bottom', // 'top' | 'bottom' | 'fixed'
+  },
+})
+
 const AGENT_KEY = 'lbg_orch_input_agent'
 const MODEL_KEY = 'lbg_orch_input_model'
 const PROFILE_KEY = 'lbg_orch_input_profile'
@@ -544,61 +551,20 @@ function onPilotageAsk(prompt) {
 
 <template>
   <div
-    class="fixed bottom-0 right-0 p-3 sm:p-6 flex justify-center bg-gradient-to-t from-slate-950 via-slate-950/80 to-transparent z-20 transition-all duration-300 pointer-events-none"
-    :class="offsetClass"
+    :class="props.positionMode === 'fixed'
+      ? ['fixed bottom-0 right-0 p-3 sm:p-5 flex justify-center bg-gradient-to-t from-[#121316] via-[#121316]/80 to-transparent z-20 transition-all duration-300 pointer-events-none', offsetClass]
+      : props.positionMode === 'top'
+        ? 'w-full px-4 sm:px-6 pt-4 pb-1 flex justify-center shrink-0 z-10'
+        : 'w-full px-4 sm:px-6 pb-3 pt-2 flex justify-center shrink-0 border-t border-white/5 bg-[#141519]/80 z-10'"
   >
-    <div class="w-full max-w-4xl glass-card rounded-3xl p-3 shadow-2xl border border-white/15 flex flex-col gap-2 pointer-events-auto backdrop-blur-2xl">
+    <div
+      class="w-full max-w-3xl rounded-xl border border-white/10 bg-[#1d1f24] focus-within:border-white/20 shadow-xl flex flex-col gap-1.5 pointer-events-auto transition-colors"
+      :class="props.positionMode === 'top' ? 'p-3' : 'p-2.5'"
+    >
       <PilotagePalette ref="paletteRef" @ask="onPilotageAsk" />
 
-      <!-- Sélecteurs + ouverture palette (pas de barre d’actions rapides) -->
-      <div class="flex flex-wrap items-center gap-2 px-1">
-        <details class="group/settings flex-1 min-w-0">
-          <summary class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold cursor-pointer select-none list-none inline-flex items-center gap-1.5 hover:text-slate-300 [&::-webkit-details-marker]:hidden">
-            <span>Réglages</span>
-            <span class="normal-case tracking-normal font-mono text-slate-600 group-open/settings:hidden">agent · mode · persona</span>
-          </summary>
-          <div class="flex flex-wrap items-center gap-2 pt-1.5 text-xs">
-            <label class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              Agent
-              <select
-                v-model="selectedAgent"
-                class="bg-slate-900/90 border border-white/10 rounded-lg px-2 py-0.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
-              >
-                <option v-for="o in agentOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </label>
-            <label class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              Mode
-              <select
-                v-model="selectedModel"
-                class="bg-slate-900/90 border border-white/10 rounded-lg px-2 py-0.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
-              >
-                <option v-for="o in modelOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </label>
-            <label class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-              Persona
-              <select
-                v-model="selectedProfile"
-                class="bg-slate-900/90 border border-white/10 rounded-lg px-2 py-0.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 cursor-pointer"
-              >
-                <option v-for="o in profileOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </label>
-          </div>
-        </details>
-        <button
-          type="button"
-          class="text-[10px] font-mono text-slate-500 hover:text-teal-300 border border-transparent hover:border-white/10 rounded-md px-1.5 py-0.5 cursor-pointer transition-colors"
-          title="Palette de pilotage (Ctrl+K)"
-          @click="paletteRef?.openPalette()"
-        >
-          <kbd class="text-[9px]">Ctrl+K</kbd>
-        </button>
-      </div>
-
       <!-- Aperçus images jointes -->
-      <div v-if="pendingImages.length" class="flex flex-wrap items-center gap-2 px-1">
+      <div v-if="pendingImages.length" class="flex flex-wrap items-center gap-2 px-1 pb-1">
         <div
           v-for="(src, idx) in pendingImages"
           :key="idx"
@@ -607,11 +573,11 @@ function onPilotageAsk(prompt) {
           <img
             :src="src"
             alt="À envoyer"
-            class="h-14 w-14 rounded-xl object-cover border border-white/15 shadow"
+            class="h-12 w-12 rounded-lg object-cover border border-white/15 shadow"
           />
           <button
             type="button"
-            class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-slate-900 border border-white/20 text-[10px] text-slate-200 hover:bg-rose-600/80 cursor-pointer"
+            class="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-slate-900 border border-white/20 text-[10px] text-slate-200 hover:bg-rose-600/80 cursor-pointer flex items-center justify-center"
             title="Retirer"
             @click="removePendingImage(idx)"
           >×</button>
@@ -623,67 +589,110 @@ function onPilotageAsk(prompt) {
         >Tout retirer</button>
       </div>
 
-      <!-- Zone de texte et actions -->
-      <div class="flex items-end gap-2 sm:gap-3 bg-slate-950/40 rounded-2xl p-1.5 border border-white/5 focus-within:border-white/15 transition-colors">
-        <input
-          ref="fileInputRef"
-          type="file"
-          accept="image/*"
-          multiple
-          class="hidden"
-          @change="onPickFiles"
-        />
-        <button
-          type="button"
-          title="Joindre une image (analyse vision)"
-          class="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/5 hover:border-emerald-500/40 disabled:opacity-30 transition-all cursor-pointer"
-          :disabled="loading || proposing || pendingImages.length >= MAX_IMAGES"
-          @click="fileInputRef?.click()"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          :title="voiceState === 'listening' ? 'Écoute vocale en cours… (Clique pour couper)' : 'Parler au Compagnon (Push-to-Talk / Micro)'"
-          class="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-xl border transition-all cursor-pointer relative"
-          :class="voiceState === 'listening'
-            ? 'border-rose-500 bg-rose-500/20 text-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.4)] animate-pulse'
-            : 'border-white/10 text-slate-300 hover:bg-white/5 hover:border-emerald-500/40'"
-          :disabled="loading || proposing"
-          @click="toggleVoice"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-          </svg>
-          <span v-if="voiceState === 'listening'" class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-        </button>
-        <textarea
-          v-model="input"
-          rows="1"
-          class="flex-1 bg-transparent border-none focus:ring-0 text-slate-100 placeholder-slate-500 text-sm py-2 px-3 resize-none overflow-hidden max-h-48 scrollbar-custom"
-          placeholder="Demande, planifie, code ou agis… (Entrée pour envoyer)"
-          @keydown.enter.exact.prevent="send"
-          @paste="onPaste"
-          @input="$event.target.style.height = 'auto'; $event.target.style.height = $event.target.scrollHeight + 'px'"
-        />
+      <!-- Zone de saisie principale style Cursor -->
+      <textarea
+        v-model="input"
+        :rows="props.positionMode === 'top' ? 3 : 2"
+        class="w-full bg-transparent border-none focus:ring-0 focus:outline-none text-slate-100 placeholder-slate-500 text-sm px-1.5 py-1 resize-none overflow-y-auto max-h-44 scrollbar-custom"
+        placeholder="Plan, Build, / for skills, @ for context…"
+        @keydown.enter.exact.prevent="send"
+        @paste="onPaste"
+        @input="$event.target.style.height = 'auto'; $event.target.style.height = Math.min($event.target.scrollHeight, 176) + 'px'"
+      />
 
-        <button
-          type="button"
-          @click="send"
-          :disabled="!canSend()"
-          class="h-9 w-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-sky-600 hover:bg-sky-500 text-white disabled:opacity-30 disabled:grayscale transition-all shadow-md shadow-sky-950/40 active:scale-90 cursor-pointer"
-          title="Envoyer / Exécuter (Entrée)"
-        >
-          <svg v-if="!loading && !proposing" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-            <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-          </svg>
-          <svg v-else class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-        </button>
+      <!-- Barre inférieure style Cursor : Agent / Modèle / Persona à gauche — Image / Micro / Envoyer à droite -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/6 px-0.5">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <label class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#262930] border border-white/10 text-slate-300 hover:border-white/20 cursor-pointer">
+            <span class="text-slate-400 text-[11px]">∞</span>
+            <select
+              v-model="selectedAgent"
+              class="bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none cursor-pointer pr-0.5"
+              title="Agent actif"
+            >
+              <option v-for="o in agentOptions" :key="o.value" :value="o.value" class="bg-[#181a20] text-slate-200">{{ o.label }}</option>
+            </select>
+          </label>
+
+          <select
+            v-model="selectedModel"
+            class="bg-transparent hover:bg-white/5 rounded-md px-1.5 py-0.5 text-[11px] text-slate-400 hover:text-slate-200 focus:outline-none cursor-pointer"
+            title="Niveau modèle"
+          >
+            <option v-for="o in modelOptions" :key="o.value" :value="o.value" class="bg-[#181a20] text-slate-200">{{ o.label }}</option>
+          </select>
+
+          <select
+            v-model="selectedProfile"
+            class="hidden sm:inline-block bg-transparent hover:bg-white/5 rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:text-slate-200 focus:outline-none cursor-pointer"
+            title="Persona"
+          >
+            <option v-for="o in profileOptions" :key="o.value" :value="o.value" class="bg-[#181a20] text-slate-200">{{ o.label }}</option>
+          </select>
+
+          <button
+            type="button"
+            class="text-[10px] font-mono text-slate-500 hover:text-teal-300 px-1.5 py-0.5 rounded hover:bg-white/5 cursor-pointer transition-colors"
+            title="Palette de pilotage (Ctrl+K)"
+            @click="paletteRef?.openPalette()"
+          >
+            Ctrl+K
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/*"
+            multiple
+            class="hidden"
+            @change="onPickFiles"
+          />
+          <button
+            type="button"
+            title="Joindre une image (analyse vision)"
+            class="h-7 w-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/8 disabled:opacity-30 transition-colors cursor-pointer"
+            :disabled="loading || proposing || pendingImages.length >= MAX_IMAGES"
+            @click="fileInputRef?.click()"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            :title="voiceState === 'listening' ? 'Écoute vocale en cours… (Clique pour couper)' : 'Parler au Compagnon (Push-to-Talk / Micro)'"
+            class="h-7 w-7 flex items-center justify-center rounded-full border transition-all cursor-pointer relative"
+            :class="voiceState === 'listening'
+              ? 'border-rose-500 bg-rose-500/20 text-rose-300 shadow-[0_0_10px_rgba(244,63,94,0.4)] animate-pulse'
+              : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'"
+            :disabled="loading || proposing"
+            @click="toggleVoice"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+            </svg>
+            <span v-if="voiceState === 'listening'" class="absolute top-0 right-0 h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
+          </button>
+
+          <button
+            type="button"
+            @click="send"
+            :disabled="!canSend()"
+            class="h-7 px-2.5 flex items-center justify-center rounded-lg bg-teal-600 hover:bg-teal-500 text-white disabled:opacity-30 disabled:grayscale transition-all active:scale-95 cursor-pointer text-xs font-medium"
+            title="Envoyer / Exécuter (Entrée)"
+          >
+            <svg v-if="!loading && !proposing" xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+            </svg>
+            <svg v-else class="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
   </div>

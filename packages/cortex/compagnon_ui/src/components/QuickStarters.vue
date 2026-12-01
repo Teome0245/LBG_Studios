@@ -74,27 +74,29 @@ function executeStarter(starter) {
 </script>
 
 <template>
-  <!-- 1. Mode HERO : Grosses cartes 2x2 pour l'écran d'accueil vide -->
+  <!-- 1. Mode HERO : Grosses cartes 2x2 dans un écrin sombre façon maquette -->
   <div
     v-if="variant === 'hero'"
-    class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl mx-auto mb-6 text-left"
+    class="w-full max-w-xl mx-auto mb-5 p-3.5 rounded-2xl bg-[#070e1d]/95 border border-white/8 shadow-2xl text-left"
   >
-    <button
-      v-for="s in STARTERS"
-      :key="s.id"
-      type="button"
-      class="group p-3.5 rounded-2xl border bg-slate-900/50 hover:bg-slate-800/70 transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
-      :class="s.colorBorder"
-      @click="executeStarter(s)"
-    >
-      <div class="flex items-center gap-2 mb-1">
-        <span class="text-lg">{{ s.icon }}</span>
-        <span class="text-xs font-semibold text-white transition-colors" :class="s.colorHoverText">
-          {{ s.title }}
-        </span>
-      </div>
-      <p class="text-[11px] text-slate-400 leading-snug">{{ s.description }}</p>
-    </button>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <button
+        v-for="s in STARTERS"
+        :key="s.id"
+        type="button"
+        class="group p-3.5 rounded-xl border border-white/10 bg-[#0d1629]/90 hover:bg-[#121f38] transition-all text-left flex flex-col justify-between shadow-sm cursor-pointer"
+        :class="s.colorBorder"
+        @click="executeStarter(s)"
+      >
+        <div class="flex items-center gap-2 mb-1.5">
+          <span class="text-base leading-none">{{ s.icon }}</span>
+          <span class="text-xs font-semibold text-white transition-colors" :class="s.colorHoverText">
+            {{ s.title }}
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-snug">{{ s.description }}</p>
+      </button>
+    </div>
   </div>
 
   <!-- 2. Mode COMPACT : 4 mini-pills / badges pour se nicher sous le bouton "Voix" -->

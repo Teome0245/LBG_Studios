@@ -297,8 +297,11 @@ function triggerCtrlK() {
 </script>
 
 <template>
-  <div class="flex-1 overflow-y-auto scrollbar-custom p-4 sm:p-6" ref="scrollRef">
-    <div class="max-w-4xl mx-auto space-y-6 pb-48">
+  <div class="flex-1 overflow-y-auto scrollbar-custom px-4 sm:px-6 py-4" ref="scrollRef">
+    <div
+      class="max-w-3xl mx-auto space-y-5"
+      :class="messages.length === 0 ? 'h-full flex flex-col justify-center pb-8' : 'pb-6'"
+    >
 
       <ChatBreadcrumbs v-if="messages.length > 0" v-model="viewFilter" :counts="crumbCounts" />
 
@@ -309,8 +312,8 @@ function triggerCtrlK() {
       >
         <button
           type="button"
-          class="rounded-lg border px-2.5 py-1 text-[10px] transition-colors"
-          :class="showTelemetry ? 'border-cyan-400/50 bg-cyan-950/40 text-cyan-200' : 'border-white/10 bg-slate-950/40 text-slate-400 hover:text-slate-200'"
+          class="rounded-lg border px-2.5 py-1 text-[10px] transition-colors cursor-pointer"
+          :class="showTelemetry ? 'border-cyan-400/50 bg-cyan-950/40 text-cyan-200' : 'border-white/10 bg-[#1a1c22] text-slate-400 hover:text-slate-200'"
           :title="showTelemetry ? 'Masquer la télémétrie interne' : 'Afficher la télémétrie interne (Timeline, réflexion, contexte)'"
           @click="toggleTelemetry"
         >
@@ -318,7 +321,7 @@ function triggerCtrlK() {
         </button>
         <button
           type="button"
-          class="rounded-lg border border-white/10 bg-slate-950/40 px-2.5 py-1 text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors"
+          class="rounded-lg border border-white/10 bg-[#1a1c22] px-2.5 py-1 text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors cursor-pointer"
           title="Compacte le fil, garde mandat"
           @click="onBreathe"
         >
@@ -326,7 +329,7 @@ function triggerCtrlK() {
         </button>
         <button
           type="button"
-          class="rounded-lg border border-white/10 bg-slate-950/40 px-2.5 py-1 text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors"
+          class="rounded-lg border border-white/10 bg-[#1a1c22] px-2.5 py-1 text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-100 transition-colors cursor-pointer"
           title="Nouvelle conversation"
           @click="onNewThread"
         >
@@ -334,25 +337,9 @@ function triggerCtrlK() {
         </button>
       </div>
 
-      <!-- Empty state chaleureux : les 30 premières secondes sentent un compagnon -->
-      <div v-if="messages.length === 0" class="flex flex-col items-center justify-center text-center py-12 sm:py-20 animate-slide-up">
-        <div class="relative mb-5">
-          <div class="h-20 w-20 rounded-3xl bg-gradient-to-tr from-emerald-500/20 via-teal-500/15 to-sky-500/10 border border-white/15 flex items-center justify-center shadow-2xl overflow-hidden ring-1 ring-white/10">
-            <img src="/assets/icons/256/orchestrateur_happy.png" alt="Compagnon" class="w-16 h-16 object-contain" />
-          </div>
-          <span class="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-slate-900 border-2 border-slate-950 flex items-center justify-center">
-            <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse-soft"></span>
-          </span>
-        </div>
-
-        <h1 class="text-2xl sm:text-3xl font-extrabold font-outfit text-white tracking-tight mb-2">
-          Bonjour Stève
-        </h1>
-        <p class="text-sm sm:text-base text-slate-300 max-w-lg mx-auto leading-relaxed mb-8">
-          Je suis Lia. Comment puis-je t'aider aujourd'hui sur le Studio ou le MMO ?
-        </p>
-
-        <!-- 4 Cartes d'actions directes style Claude/Cursor (Mode Hero) -->
+      <!-- Empty state épuré : les 4 cartes centrales (Bonjour Stève + Voix sont dans le cockpit droit) -->
+      <div v-if="messages.length === 0" class="flex flex-col items-center justify-center text-center py-4 animate-slide-up">
+        <!-- 4 Cartes d'actions directes style maquette (Mode Hero) -->
         <QuickStarters variant="hero" />
 
         <!-- Section avancée repliée pour ne jamais perdre les recettes existantes -->

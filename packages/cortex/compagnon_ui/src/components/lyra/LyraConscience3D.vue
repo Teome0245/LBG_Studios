@@ -20,6 +20,10 @@ const props = defineProps({
   interactive: {
     type: Boolean,
     default: true
+  },
+  compact: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -95,7 +99,7 @@ function initThree() {
 
   // Camera
   camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100)
-  camera.position.set(0, 1.5, 6.2)
+  camera.position.set(0, props.compact ? 0.6 : 1.5, props.compact ? 5.6 : 6.2)
 
   // Renderer
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -441,13 +445,43 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative w-full h-full flex flex-col overflow-hidden select-none bg-slate-950/80 rounded-3xl border border-white/5">
+  <div
+    class="relative w-full h-full flex flex-col overflow-hidden select-none"
+    :class="compact ? 'bg-[#040914] rounded-xl border border-white/8' : 'bg-slate-950/80 rounded-3xl border border-white/5'"
+  >
     
     <!-- Canvas WebGL Container -->
-    <div ref="containerRef" class="w-full h-full min-h-[380px] cursor-grab active:cursor-grabbing"></div>
+    <div
+      ref="containerRef"
+      class="w-full h-full cursor-grab active:cursor-grabbing"
+      :class="compact ? 'min-h-0' : 'min-h-[380px]'"
+    ></div>
 
-    <!-- Top Overlay HUD : Titre et état émotionnel -->
-    <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+    <!-- Mode Compact : mini bandeau HUD discret (style maquette Cockpit) -->
+    <template v-if="compact">
+      <div class="absolute top-1.5 left-2 right-2 flex items-center justify-between pointer-events-none">
+        <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-950/75 border border-white/10 text-[9px] text-slate-300 backdrop-blur-sm">
+          <span class="h-1.5 w-1.5 rounded-full bg-teal-400 animate-pulse"></span>
+          <span class="font-semibold">Conscience 3D</span>
+        </div>
+        <div class="flex items-center gap-1 pointer-events-auto">
+          <button
+            type="button"
+            class="px-1.5 py-0.5 rounded bg-slate-950/75 border border-white/10 text-[9px] text-cyan-300 hover:bg-cyan-500/20 transition-colors cursor-pointer"
+            title="Déclencher une pulsion synaptique"
+            @click="triggerPulse()"
+          >⚡</button>
+          <router-link
+            to="/brain"
+            class="px-1.5 py-0.5 rounded bg-slate-950/75 border border-white/10 text-[9px] text-slate-300 hover:text-white transition-colors"
+            title="Ouvrir la Conscience 3D en plein écran"
+          >↗</router-link>
+        </div>
+      </div>
+    </template>
+
+    <!-- Top Overlay HUD : Titre et état émotionnel (mode plein écran) -->
+    <div v-if="!compact" class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
       <div class="flex items-center gap-3 glass-panel px-4 py-2 rounded-2xl border border-white/10 pointer-events-auto backdrop-blur-md">
         <span class="text-xl">🧠</span>
         <div>
@@ -502,7 +536,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Bottom Overlay HUD : Focus Pôles & Flux de Pensée -->
-    <div class="absolute bottom-4 left-4 right-4 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-3 pointer-events-none">
+    <div v-if="!compact" class="absolute bottom-4 left-4 right-4 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-3 pointer-events-none">
       
       <!-- Pôles Switcher -->
       <div class="flex items-center gap-1.5 glass-panel p-1.5 rounded-2xl border border-white/10 pointer-events-auto backdrop-blur-md">

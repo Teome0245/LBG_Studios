@@ -26,19 +26,24 @@
     >✕</button>
   </div>
   <router-view />
-  <LyraWidget />
+  <LyraWidget v-if="showFloatingPet" />
   <InitiativeToast />
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import LyraWidget from './components/LyraWidget.vue'
 import InitiativeToast from './components/InitiativeToast.vue'
 import { PILOT_NAV } from './lib/pilotLinks.js'
 import { useLayout } from './composables/useLayout.js'
 import { consumeAgirDeepLink } from './lib/consumeAgirDeepLink.js'
 
-const { pilotBannerDismissed, dismissPilotBanner } = useLayout()
+const route = useRoute()
+const { pilotBannerDismissed, dismissPilotBanner, cockpitOpen } = useLayout()
+
+// Masquer la pastille flottante bas-droite quand le Cockpit Bento (avec Lia 3D corps entier) est affiché sur /
+const showFloatingPet = computed(() => !(route.path === '/' && cockpitOpen.value))
 
 onMounted(() => {
   consumeAgirDeepLink()
