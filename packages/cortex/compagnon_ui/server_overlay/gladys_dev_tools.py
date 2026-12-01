@@ -414,6 +414,51 @@ async def convert_3d_to_vrm_blender(
         return {"ok": False, "error": f"Erreur conversion Blender : {type(exc).__name__}: {exc}"}
 
 
+async def video_to_vrma(
+    name: str,
+    video_path: str | None = None,
+    bvh_path: str | None = None,
+    label: str | None = None,
+    max_seconds: float = 20.0,
+) -> dict[str, Any]:
+    """Convertit une vidéo (libre/perso) ou un .bvh en animation .vrma prête pour Lia."""
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "video_to_vrma.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    cmd = [python_exe, str(script), "--name", name, "--max-seconds", str(max_seconds)]
+    if bvh_path:
+        cmd.extend(["--bvh", bvh_path])
+    elif video_path:
+        cmd.extend(["--video", video_path])
+    else:
+        return {"ok": False, "error": "Spécifie video_path ou bvh_path."}
+    if label:
+        cmd.extend(["--label", label])
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=240.0)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            return {"ok": False, "error": f"video_to_vrma rc={proc.returncode}: {stderr[-400:] or stdout[-400:]}"}
+        try:
+            return json.loads(stdout)
+        except Exception:
+            return {"ok": True, "stdout": stdout[-1000:]}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur video_to_vrma : {type(exc).__name__}: {exc}"}
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
@@ -425,6 +470,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "web_search": web_search,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
+    "video_to_vrma": video_to_vrma,
 }
 
 
@@ -577,6 +623,24 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "mode": {"type": "string", "enum": ["model", "anim"]},
                 },
                 "required": ["source_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "video_to_vrma",
+            "description": "Convertit une vidéo libre/perso ou un .bvh en clip .vrma pour Lia.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "video_path": {"type": "string"},
+                    "bvh_path": {"type": "string"},
+                    "label": {"type": "string"},
+                    "max_seconds": {"type": "number"},
+                },
+                "required": ["name"],
             },
         },
     },

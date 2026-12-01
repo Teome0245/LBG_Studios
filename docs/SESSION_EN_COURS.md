@@ -9,6 +9,15 @@
 ---
 
 ## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+- 117. **Pack Mixamo 34 clips + Mode Show Lia & Pipeline local `vidéo → .bvh → .vrma` (RTMPose ONNX + Blender 5.2)** :
+    - **Pack Mixamo & Auto-Show (`VrmStageWidget.vue` + `mixamo_pack.json`)** :
+      * Manifeste dynamique `mixamo_pack.json` (synchronisé `compagnon_ui` + `compagnon-desktop`) : 34 clips Mixamo vérifiés en 3 catégories (`Attitudes`, `Catwalk & Poses`, `Danses Mixamo`) + onglet `Clips Vidéo (Perso)`.
+      * Bouton `🎬 Show` dans la pilule Lia 3D : enchaînement automatique fluide des animations toutes les 13 s (web + bureau Windows `:8765`), plus tiroir 1-clic et sync du dernier `vrm_pet.bundle.js`.
+    - **Pipeline Mocap local (`tools/studio_content_engine/video_to_vrma.py`)** :
+      * Extraction pose humaine via **OpenCV + RTMPose ONNX (`rtmlib`, CPU 0 €)** → solveur cinématique hiérarchique 19 bones VRM 1.0 lissé EMA → `.bvh` (Euler ZXY) → conversion `.vrma` par **Blender 5.2 + VRM Add-on** (`blender_vrm_factory.py`) → copie auto + inscription dans `mixamo_pack.json`.
+      * Validé E2E sur `--demo` (`demo_lia_wave.vrma`, 83,2 Ko, 19 bones) et sur vidéo `.mp4` réelle (28 frames → 83,2 Ko `.vrma`).
+    - **Exposition à Gladys** : outil `video_to_vrma` ajouté dans `gladys_dev_tools.py`, worker `.143:8095` rechargé, et déployé sur `.100` (`deploy_compagnon_100.sh --smoke`).
+
 - 116. **Routeur d'intention unique (`route_turn.py`), durcissement Gladys Dev Agent, worker `.143:8095` et correctif boucle DNS CT150↔CT153** :
     - **Porte unique Compagnon (`packages/cortex/compagnon_ui/server_overlay/route_turn.py` + `core.py`)** :
       * Fonction pure `route_turn(prompt, *, agent, has_pending, last_assistant) -> Route` (`confirm | cancel | media_search | direct_action | learned_intent | dev_agent | talk`).

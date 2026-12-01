@@ -29,6 +29,102 @@ const quickPoses = [
   { id: 'idle', label: '🧘 Repos', ms: 0 },
 ]
 
+// Pack Mixamo & clips perso (.vrma) chargé dynamiquement depuis /vrm/animations/mixamo_pack.json
+const packCategories = ref([
+  {
+    id: 'attitudes',
+    label: 'Attitudes',
+    icon: '✨',
+    clips: [
+      { id: 'idle_female', label: 'Repos naturel', file: 'Female_Locomotion_Pack_idle.vrma', ms: 0 },
+      { id: 'idle_stretch', label: 'Étirement', file: 'idle_stretch.vrma', ms: 8000 },
+      { id: 'wave_right', label: 'Saluer', file: 'wave_right.vrma', ms: 5000 },
+      { id: 'bashful', label: 'Timide / Sourire', file: 'Bashful.vrma', ms: 8000 },
+    ],
+  },
+  {
+    id: 'poses',
+    label: 'Catwalk & Poses',
+    icon: '💃',
+    clips: [
+      { id: 'catwalk', label: 'Catwalk', file: 'Catwalk Walking.vrma', ms: 12000 },
+      { id: 'standing_pose', label: 'Pose debout 1', file: 'Female Standing Pose.vrma', ms: 8000 },
+    ],
+  },
+  {
+    id: 'danses',
+    label: 'Danses Mixamo',
+    icon: '🎵',
+    clips: [
+      { id: 'jazz1', label: 'Jazz Dance 1', file: 'Jazz Dancing.vrma', ms: 14000 },
+      { id: 'bellydance', label: 'Bellydance', file: 'Bellydancing.vrma', ms: 14000 },
+      { id: 'samba1', label: 'Samba 1', file: 'Samba Dancing1.vrma', ms: 14000 },
+      { id: 'hiphop', label: 'Hip Hop', file: 'Hip Hop Dancing.vrma', ms: 14000 },
+    ],
+  },
+  { id: 'perso', label: 'Clips Vidéo (Perso)', icon: '🎬', clips: [] },
+])
+const activePackCategory = ref('danses')
+const currentClipLabel = ref('')
+const autoShowEnabled = ref(false)
+let autoShowTimer = null
+let autoShowIndex = 0
+
+const activeCategoryClips = computed(() => {
+  const found = packCategories.value.find((c) => c.id === activePackCategory.value)
+  return found ? found.clips : []
+})
+
+async function loadMixamoPack() {
+  try {
+    const resp = await fetch(`/vrm/animations/mixamo_pack.json?v=${Date.now()}`)
+    if (!resp.ok) return
+    const data = await resp.json()
+    if (Array.isArray(data?.categories) && data.categories.length > 0) {
+      packCategories.value = data.categories
+    }
+  } catch (_) {
+    /* fallback par défaut conservé */
+  }
+}
+
+function playPackClip(clip) {
+  if (!clip?.file) return
+  currentClipLabel.value = clip.label || clip.file
+  triggerPose(clip.file, clip.ms ?? 12000)
+}
+
+function stopAutoShow() {
+  autoShowEnabled.value = false
+  if (autoShowTimer) {
+    clearInterval(autoShowTimer)
+    autoShowTimer = null
+  }
+}
+
+function stepAutoShow() {
+  let pool = activeCategoryClips.value
+  if (!pool.length) {
+    pool = packCategories.value.flatMap((c) => c.clips || [])
+  }
+  if (!pool.length) return
+  const clip = pool[autoShowIndex % pool.length]
+  autoShowIndex += 1
+  playPackClip(clip)
+}
+
+function toggleAutoShow() {
+  if (autoShowEnabled.value) {
+    stopAutoShow()
+    currentClipLabel.value = ''
+    triggerPose('Female_Locomotion_Pack_idle.vrma', 0)
+    return
+  }
+  autoShowEnabled.value = true
+  stepAutoShow()
+  autoShowTimer = setInterval(stepAutoShow, 13000)
+}
+
 const { messages, queuePrompt } = useChat()
 
 let vrmInst = null
@@ -207,12 +303,13 @@ async function syncMood() {
 }
 
 onMounted(async () => {
-  await initVrm()
+  await Promise.all([initVrm(), loadMixamoPack()])
   await syncMood()
   pollTimer = setInterval(syncMood, 8000)
 })
 
 onBeforeUnmount(() => {
+  stopAutoShow()
   if (pollTimer) clearInterval(pollTimer)
   if (vrmInst?.destroy) {
     try {
@@ -240,6 +337,17 @@ onBeforeUnmount(() => {
       >
         <span class="h-1.5 w-1.5 rounded-full" :class="b.dot"></span>
         <span>{{ b.label }}</span>
+      </button>
+
+      <!-- Bouton Show Auto-Clips Mixamo -->
+      <button
+        type="button"
+        class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium transition-colors cursor-pointer"
+        :class="autoShowEnabled ? 'bg-pink-500/25 text-pink-200 border border-pink-400/40' : 'text-slate-400 hover:text-pink-300 hover:bg-white/10'"
+        :title="autoShowEnabled ? 'Arrêter le Show Mixamo' : 'Lancer le Show Auto-Clips Mixamo sur Lia'"
+        @click="toggleAutoShow"
+      >
+        {{ autoShowEnabled ? '⏹ Show' : '🎬 Show' }}
       </button>
 
       <!-- Engrenage discret pour les contrôles VRM complets -->
@@ -331,7 +439,51 @@ onBeforeUnmount(() => {
       </div>
 
       <div>
-        <div class="text-[10px] text-slate-400 mb-1.5">Poses & Animations</div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] text-slate-400">Pack Mixamo & Clips (.vrma)</span>
+          <button
+            type="button"
+            class="px-1.5 py-0.5 rounded text-[9px] border cursor-pointer transition-colors"
+            :class="autoShowEnabled ? 'bg-pink-500/25 border-pink-400/50 text-pink-200' : 'bg-white/5 border-white/10 text-slate-300 hover:text-pink-200'"
+            @click="toggleAutoShow"
+          >
+            {{ autoShowEnabled ? '⏹ Stop Show' : '▶ Auto-Show' }}
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-1 mb-1.5">
+          <button
+            v-for="cat in packCategories"
+            :key="cat.id"
+            type="button"
+            class="px-1.5 py-0.5 rounded text-[9px] border cursor-pointer transition-colors"
+            :class="activePackCategory === cat.id ? 'bg-teal-500/25 border-teal-400/50 text-teal-200' : 'bg-white/5 border-white/10 text-slate-400 hover:text-slate-200'"
+            @click="activePackCategory = cat.id"
+          >
+            {{ cat.icon }} {{ cat.label }} ({{ cat.clips.length }})
+          </button>
+        </div>
+
+        <div v-if="activeCategoryClips.length" class="grid grid-cols-2 gap-1 max-h-36 overflow-y-auto pr-0.5">
+          <button
+            v-for="clip in activeCategoryClips"
+            :key="clip.id"
+            type="button"
+            class="py-1 px-1.5 rounded border text-[10px] text-left cursor-pointer transition-colors truncate"
+            :class="currentClipLabel === clip.label ? 'border-pink-400/60 bg-pink-500/20 text-pink-100' : 'border-white/10 bg-white/5 hover:bg-teal-500/15 hover:border-teal-400/40 text-slate-200'"
+            :title="clip.file"
+            @click="playPackClip(clip)"
+          >
+            {{ clip.label }}
+          </button>
+        </div>
+        <div v-else class="text-[10px] text-slate-500 italic py-1">
+          Aucun clip perso encore converti — utilise `video_to_vrma.py` ou demande à Gladys.
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] text-slate-400 mb-1.5">Poses rapides</div>
         <div class="grid grid-cols-2 gap-1">
           <button
             v-for="p in quickPoses"

@@ -1,0 +1,244 @@
+{
+  "version": "1.0.0",
+  "pack_name": "Lia Mixamo & Custom VRMA Pack",
+  "categories": [
+    {
+      "id": "attitudes",
+      "label": "Attitudes",
+      "icon": "✨",
+      "clips": [
+        {
+          "id": "idle_female",
+          "label": "Repos naturel",
+          "file": "Female_Locomotion_Pack_idle.vrma",
+          "ms": 0
+        },
+        {
+          "id": "idle_stretch",
+          "label": "Étirement",
+          "file": "idle_stretch.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "wave_right",
+          "label": "Saluer",
+          "file": "wave_right.vrma",
+          "ms": 5000
+        },
+        {
+          "id": "thinking",
+          "label": "Réfléchir",
+          "file": "Thinking.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "bashful",
+          "label": "Timide / Sourire",
+          "file": "Bashful.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "cheering",
+          "label": "Enthousiaste",
+          "file": "Cheering.vrma",
+          "ms": 7000
+        },
+        {
+          "id": "victory",
+          "label": "Victoire",
+          "file": "Victory.vrma",
+          "ms": 7000
+        },
+        {
+          "id": "clapping",
+          "label": "Applaudir",
+          "file": "clapping.vrma",
+          "ms": 6000
+        },
+        {
+          "id": "talking_phone",
+          "label": "Au téléphone",
+          "file": "Talking On Phone.vrma",
+          "ms": 10000
+        },
+        {
+          "id": "meeting_female",
+          "label": "Réunion studio",
+          "file": "Having A Meeting, Female.vrma",
+          "ms": 10000
+        },
+        {
+          "id": "yawn",
+          "label": "Bâiller",
+          "file": "Yawn.vrma",
+          "ms": 7000
+        },
+        {
+          "id": "taunt",
+          "label": "Taquine",
+          "file": "Taunt.vrma",
+          "ms": 7000
+        }
+      ]
+    },
+    {
+      "id": "poses",
+      "label": "Catwalk & Poses",
+      "icon": "💃",
+      "clips": [
+        {
+          "id": "catwalk",
+          "label": "Catwalk",
+          "file": "Catwalk Walking.vrma",
+          "ms": 12000
+        },
+        {
+          "id": "female_walk",
+          "label": "Marche fluide",
+          "file": "Female_Locomotion_Pack_walking.vrma",
+          "ms": 10000
+        },
+        {
+          "id": "standing_pose",
+          "label": "Pose debout 1",
+          "file": "Female Standing Pose.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "standing_pose2",
+          "label": "Pose debout 2",
+          "file": "Female Standing Pose2.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "dynamic_pose",
+          "label": "Pose dynamique",
+          "file": "Female Dynamic Pose.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "dance_pose",
+          "label": "Pose danse 1",
+          "file": "Female Dance Pose.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "dance_pose1",
+          "label": "Pose danse 2",
+          "file": "Female Dance Pose1.vrma",
+          "ms": 8000
+        },
+        {
+          "id": "crouch_pose",
+          "label": "Pose accroupie",
+          "file": "Female Crouch Pose.vrma",
+          "ms": 8000
+        }
+      ]
+    },
+    {
+      "id": "danses",
+      "label": "Danses Mixamo",
+      "icon": "🎵",
+      "clips": [
+        {
+          "id": "jazz1",
+          "label": "Jazz Dance 1",
+          "file": "Jazz Dancing.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "jazz2",
+          "label": "Jazz Dance 2",
+          "file": "Jazz Dancing2.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "jazz3",
+          "label": "Jazz Dance 3",
+          "file": "Jazz Dancing3.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "bellydance",
+          "label": "Bellydance",
+          "file": "Bellydancing.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "samba1",
+          "label": "Samba 1",
+          "file": "Samba Dancing1.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "samba_pack",
+          "label": "Samba Groove",
+          "file": "Free_Test_Pack_samba dancing.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "salsa",
+          "label": "Salsa",
+          "file": "salsa.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "hiphop",
+          "label": "Hip Hop",
+          "file": "Hip Hop Dancing.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "arms_hiphop",
+          "label": "Arms Hip Hop",
+          "file": "Arms Hip Hop Dance.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "maraschino",
+          "label": "Pop Maraschino",
+          "file": "Dancing Maraschino Step.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "cancan",
+          "label": "Can-Can",
+          "file": "Can Can.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "macarena",
+          "label": "Macarena",
+          "file": "Macarena Dance.vrma",
+          "ms": 14000
+        },
+        {
+          "id": "moonwalk",
+          "label": "Moonwalk",
+          "file": "swg_moonwalk.vrma",
+          "ms": 12000
+        },
+        {
+          "id": "dancing",
+          "label": "Freestyle",
+          "file": "Dancing.vrma",
+          "ms": 14000
+        }
+      ]
+    },
+    {
+      "id": "perso",
+      "label": "Clips Vidéo (Perso)",
+      "icon": "🎬",
+      "clips": [
+        {
+          "id": "demo_lia_wave",
+          "label": "Démo Salut Mocap",
+          "file": "demo_lia_wave.vrma",
+          "ms": 4000
+        }
+      ]
+    }
+  ]
+}
