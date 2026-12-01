@@ -19,15 +19,26 @@ logger = logging.getLogger("lbg.gladys.dev_tools")
 
 
 def get_workspace() -> Path:
-    """Détecte dynamiquement le workspace actif selon l'environnement (local .143, CT .100 /app, ou env)."""
+    """Détecte dynamiquement le workspace actif avec priorité stricte au checkout réel du dépôt.
+
+    Évite le piège du conteneur (/app) si le montage hôte ou LBG_WORKSPACE_ROOT existe.
+    """
     env_w = os.getenv("LBG_WORKSPACE_ROOT")
     if env_w and Path(env_w).is_dir():
         return Path(env_w).resolve()
 
-    for candidate in ("/home/lbg/Projets/LBG_Studios", "/app", "."):
-        p = Path(candidate)
-        if p.is_dir():
+    # Priorité aux chemins réels du monorepo sur l'hôte / dev
+    for candidate in (
+        "/home/lbg/Projets/LBG_Studios",
+        "/home/lbg/projects/LBG_Studios",
+        Path.cwd().resolve(),
+        "/app",
+    ):
+        p = Path(candidate) if isinstance(candidate, str) else candidate
+        # Si le dossier contient pyproject.toml ou packages/, c'est notre vrai repo
+        if p.is_dir() and ((p / "packages").is_dir() or (p / "pyproject.toml").is_file()):
             return p.resolve()
+
     return Path.cwd().resolve()
 
 
@@ -49,18 +60,28 @@ IGNORED_DIRS = {
 
 
 def _resolve_safe_path(rel_or_abs_path: str) -> Path:
-    """Résout le chemin absolu en s'appuyant sur le workspace actif."""
+    """Résout le chemin absolu en s'appuyant sur le workspace actif.
+
+    Si LBG_GLADYS_STRICT_WORKSPACE=1 (mode worker distant .143), interdit tout accès
+    hors du répertoire du workspace pour éviter toute sortie de bac à sable.
+    """
     ws = get_workspace()
     p = Path(rel_or_abs_path)
     if not p.is_absolute():
         p = (ws / p).resolve()
     else:
         p = p.resolve()
+    if (os.getenv("LBG_GLADYS_STRICT_WORKSPACE") or "").strip() == "1":
+        if not p.is_relative_to(ws):
+            raise PermissionError(f"Chemin hors du workspace autorisé ({ws}) : {rel_or_abs_path}")
     return p
 
 
+DEFAULT_READ_MAX_LINES = 150
+
+
 async def read_file(path: str, start_line: int | None = None, end_line: int | None = None) -> dict[str, Any]:
-    """Lit le contenu d'un fichier texte avec support de plage de lignes."""
+    """Lit le contenu d'un fichier texte avec pagination automatique (150 lignes max par appel pour préserver le contexte 32k)."""
     try:
         resolved = _resolve_safe_path(path)
         if not resolved.is_file():
@@ -71,10 +92,23 @@ async def read_file(path: str, start_line: int | None = None, end_line: int | No
 
         total_lines = len(lines)
         s = max(1, start_line or 1)
-        e = min(total_lines, end_line or total_lines)
+        if end_line is not None:
+            e = min(total_lines, max(s, end_line))
+            # Plafond de sécurité sur la plage demandée
+            if (e - s + 1) > DEFAULT_READ_MAX_LINES:
+                e = s + DEFAULT_READ_MAX_LINES - 1
+        else:
+            e = min(total_lines, s + DEFAULT_READ_MAX_LINES - 1)
 
         selected = lines[s - 1 : e]
         content_with_nums = "".join(f"{i + s}: {line}" for i, line in enumerate(selected))
+
+        truncated = (e < total_lines)
+        hint = (
+            f"\n[Note: affichage borné lignes {s} à {e} sur {total_lines}. "
+            f"Pour lire la suite : read_file(path='{path}', start_line={e + 1})]"
+            if truncated else ""
+        )
 
         return {
             "ok": True,
@@ -82,7 +116,8 @@ async def read_file(path: str, start_line: int | None = None, end_line: int | No
             "start_line": s,
             "end_line": e,
             "total_lines": total_lines,
-            "content": content_with_nums,
+            "truncated": truncated,
+            "content": content_with_nums + hint,
         }
     except Exception as exc:
         return {"ok": False, "error": f"Erreur lors de la lecture : {type(exc).__name__}: {exc}"}
@@ -105,7 +140,7 @@ async def write_file(path: str, content: str, overwrite: bool = True) -> dict[st
 
 
 async def edit_file(path: str, target: str, replacement: str) -> dict[str, Any]:
-    """Remplace un bloc de code exact par un nouveau bloc (style Cursor / Antigravity)."""
+    """Remplace un bloc de code par un nouveau bloc avec tolérance aux légères variations d'espaces/lignes."""
     try:
         resolved = _resolve_safe_path(path)
         if not resolved.is_file():
@@ -114,16 +149,64 @@ async def edit_file(path: str, target: str, replacement: str) -> dict[str, Any]:
         with open(resolved, "r", encoding="utf-8") as f:
             current = f.read()
 
-        if target not in current:
-            return {"ok": False, "error": f"Le bloc cible 'target' n'a pas été trouvé dans {path}."}
+        # 1. Correspondance exacte standard
+        if target in current:
+            count = current.count(target)
+            updated = current.replace(target, replacement, 1)
+            with open(resolved, "w", encoding="utf-8") as f:
+                f.write(updated)
+            return {"ok": True, "path": str(resolved), "replacements": 1, "remaining_occurrences": count - 1, "matched_mode": "exact"}
 
-        count = current.count(target)
-        updated = current.replace(target, replacement, 1)
+        # 2. Tolérance retours à la ligne (\r\n vs \n)
+        norm_current = current.replace("\r\n", "\n")
+        norm_target = target.replace("\r\n", "\n")
+        norm_replacement = replacement.replace("\r\n", "\n")
+        if norm_target in norm_current:
+            count = norm_current.count(norm_target)
+            updated = norm_current.replace(norm_target, norm_replacement, 1)
+            with open(resolved, "w", encoding="utf-8") as f:
+                f.write(updated)
+            return {"ok": True, "path": str(resolved), "replacements": 1, "remaining_occurrences": count - 1, "matched_mode": "line_ending_normalized"}
 
-        with open(resolved, "w", encoding="utf-8") as f:
-            f.write(updated)
+        # 3. Tolérance espaces de fin de ligne (trailing spaces sur chaque ligne)
+        lines_current = norm_current.splitlines()
+        lines_target = norm_target.splitlines()
+        rstripped_target = [l.rstrip() for l in lines_target]
 
-        return {"ok": True, "path": str(resolved), "replacements": 1, "remaining_occurrences": count - 1}
+        target_len = len(lines_target)
+        found_idx = -1
+        for i in range(len(lines_current) - target_len + 1):
+            slice_stripped = [l.rstrip() for l in lines_current[i : i + target_len]]
+            if slice_stripped == rstripped_target:
+                found_idx = i
+                break
+
+        if found_idx != -1:
+            # Recomposer avec le replacement
+            rep_lines = norm_replacement.splitlines()
+            new_lines = lines_current[:found_idx] + rep_lines + lines_current[found_idx + target_len :]
+            updated = "\n".join(new_lines)
+            if norm_current.endswith("\n"):
+                updated += "\n"
+            with open(resolved, "w", encoding="utf-8") as f:
+                f.write(updated)
+            return {"ok": True, "path": str(resolved), "replacements": 1, "matched_mode": "whitespace_trimmed"}
+
+        # Si toujours non trouvé, fournir les lignes les plus proches pour aider le modèle à réajuster
+        first_target_line = target.strip().splitlines()[0] if target.strip() else ""
+        suggestions = []
+        if first_target_line:
+            for idx, line in enumerate(current.splitlines(), start=1):
+                if first_target_line[:30].lower() in line.lower():
+                    suggestions.append(f"L{idx}: {line.strip()[:80]}")
+                if len(suggestions) >= 3:
+                    break
+
+        hint = f" Lignes approchantes dans le fichier : {'; '.join(suggestions)}" if suggestions else ""
+        return {
+            "ok": False,
+            "error": f"Le bloc cible 'target' n'a pas été trouvé dans {path}.{hint} Vérifie les numéros de ligne avec read_file.",
+        }
     except Exception as exc:
         return {"ok": False, "error": f"Erreur lors de l'édition : {type(exc).__name__}: {exc}"}
 
@@ -260,6 +343,77 @@ async def web_search(query: str, limit: int = 5) -> dict[str, Any]:
         return {"ok": False, "error": f"Erreur SearXNG : {type(exc).__name__}: {exc}"}
 
 
+async def create_vrm_avatar_blender(
+    name: str,
+    gender: float = 0.5,
+    age: float = 0.5,
+    muscle: float = 0.55,
+    weight: float = 0.45,
+    height: float = 0.55,
+    skin_color: str = "#E6B89C",
+    hair_color: str = "#1E293B",
+    outfit_style: str = "cyber_suit",
+    top_color: str = "#1E3A5F",
+    bottom_color: str = "#111827",
+    shoes_color: str = "#0F172A",
+    accent_color: str = "#00E5FF",
+    include_visor: bool = False,
+) -> dict[str, Any]:
+    """Pilote l'usine Blender 5.2 + MPFB2 + VRM Add-on (.143:8090) pour générer un avatar 3D original CC0 (.vrm + .glb Godot + fiche boutique)."""
+    import httpx
+
+    studio_url = os.getenv("LBG_AVATAR_STUDIO_URL", "http://192.168.0.143:8090")
+    payload = {
+        "name": name,
+        "gender": gender,
+        "age": age,
+        "muscle": muscle,
+        "weight": weight,
+        "height": height,
+        "skin_color": skin_color,
+        "hair_color": hair_color,
+        "outfit_style": outfit_style,
+        "top_color": top_color,
+        "bottom_color": bottom_color,
+        "shoes_color": shoes_color,
+        "accent_color": accent_color,
+        "include_visor": include_visor,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            resp = await client.post(f"{studio_url}/api/blender/create_mpfb", json=payload)
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"Studio Blender HTTP {resp.status_code}: {resp.text[:300]}"}
+        data = resp.json()
+        data["studio_url"] = f"{studio_url}/"
+        return data
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur pont Blender Studio (.143:8090) : {type(exc).__name__}: {exc}"}
+
+
+async def convert_3d_to_vrm_blender(
+    source_path: str,
+    name: str | None = None,
+    mode: str = "model",
+) -> dict[str, Any]:
+    """Convertit via Blender 5.2 (.143:8090) un fichier .glb/.fbx (Tripo3D/Mixamo) en VRM 1.0 + GLB Godot (mode='model') ou une animation .fbx/.bvh en .vrma (mode='anim')."""
+    import httpx
+
+    studio_url = os.getenv("LBG_AVATAR_STUDIO_URL", "http://192.168.0.143:8090")
+    endpoint = "/api/blender/convert_anim" if mode == "anim" else "/api/blender/convert_path"
+    payload: dict[str, Any] = {"source_path": source_path}
+    if name:
+        payload["name"] = name
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            resp = await client.post(f"{studio_url}{endpoint}", json=payload)
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"Studio Blender HTTP {resp.status_code}: {resp.text[:300]}"}
+        return resp.json()
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur conversion Blender : {type(exc).__name__}: {exc}"}
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
@@ -269,128 +423,176 @@ TOOL_DISPATCH: dict[str, Any] = {
     "grep_search": grep_search,
     "run_command": run_command,
     "web_search": web_search,
+    "create_vrm_avatar_blender": create_vrm_avatar_blender,
+    "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
 }
 
 
-# Définition des schémas JSON pour OpenAI / llama-server
+# Définition compacte des schémas JSON pour OpenAI / llama-server (économie de tokens prefill sur 30B local)
 OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-          "name": "read_file",
-          "description": "Lit le contenu d'un fichier texte avec numéros de lignes et option de plage (start_line, end_line).",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "path": {"type": "string", "description": "Chemin relatif ou absolu du fichier à lire."},
-              "start_line": {"type": "integer", "description": "Ligne de début (base 1). Optionnel."},
-              "end_line": {"type": "integer", "description": "Ligne de fin inclusive. Optionnel."}
+            "name": "read_file",
+            "description": "Lit un fichier (150 lignes max).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "start_line": {"type": "integer"},
+                    "end_line": {"type": "integer"},
+                },
+                "required": ["path"],
             },
-            "required": ["path"]
-          }
-        }
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "write_file",
-          "description": "Crée ou écrase un fichier avec le contenu spécifié.",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "path": {"type": "string", "description": "Chemin du fichier à écrire."},
-              "content": {"type": "string", "description": "Contenu texte complet du fichier."}
+            "name": "write_file",
+            "description": "Crée ou écrase un fichier.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                },
+                "required": ["path", "content"],
             },
-            "required": ["path", "content"]
-          }
-        }
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "edit_file",
-          "description": "Remplace un bloc de texte exact ('target') par un nouveau bloc ('replacement') dans un fichier existant.",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "path": {"type": "string", "description": "Chemin du fichier à modifier."},
-              "target": {"type": "string", "description": "Texte exact à remplacer (doit correspondre mot pour mot)."},
-              "replacement": {"type": "string", "description": "Nouveau texte de remplacement."}
+            "name": "edit_file",
+            "description": "Remplace target par replacement dans un fichier.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "target": {"type": "string"},
+                    "replacement": {"type": "string"},
+                },
+                "required": ["path", "target", "replacement"],
             },
-            "required": ["path", "target", "replacement"]
-          }
-        }
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "list_dir",
-          "description": "Liste les répertoires et fichiers d'un dossier avec filtrage des dossiers parasites (.git, node_modules, etc.).",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "path": {"type": "string", "description": "Dossier à inspecter (défaut '.')."},
-              "max_depth": {"type": "integer", "description": "Profondeur maximale de scan (défaut 2)."}
-            }
-          }
-        }
+            "name": "list_dir",
+            "description": "Liste un dossier.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "max_depth": {"type": "integer"},
+                },
+            },
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "grep_search",
-          "description": "Recherche une chaîne ou regex dans les fichiers source du projet.",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "query": {"type": "string", "description": "Mot-clé ou expression régulière à chercher."},
-              "path": {"type": "string", "description": "Dossier ou fichier racine de recherche."},
-              "max_matches": {"type": "integer", "description": "Nombre maximum de résultats (défaut 40)."}
+            "name": "grep_search",
+            "description": "Cherche un motif dans les fichiers.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "path": {"type": "string"},
+                    "max_matches": {"type": "integer"},
+                },
+                "required": ["query"],
             },
-            "required": ["query"]
-          }
-        }
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "run_command",
-          "description": "Exécute une commande shell bash dans le workspace (tests, git, lint, vérifications système).",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "command": {"type": "string", "description": "Commande bash complète à exécuter."},
-              "timeout_s": {"type": "integer", "description": "Délai d'expiration en secondes (défaut 60)."}
+            "name": "run_command",
+            "description": "Exécute une commande bash (pytest, ruff, git).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {"type": "string"},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["command"],
             },
-            "required": ["command"]
-          }
-        }
+        },
     },
     {
         "type": "function",
         "function": {
-          "name": "web_search",
-          "description": "Recherche sur le web via le moteur SearXNG local (.143:8888).",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "query": {"type": "string", "description": "Requête de recherche web."},
-              "limit": {"type": "integer", "description": "Nombre de résultats souhaités (défaut 5)."}
+            "name": "web_search",
+            "description": "Recherche web locale SearXNG.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "limit": {"type": "integer"},
+                },
+                "required": ["query"],
             },
-            "required": ["query"]
-          }
-        }
-    }
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_vrm_avatar_blender",
+            "description": "Génère dans Blender 5.2 + MPFB2 un avatar 3D original CC0 (.vrm 1.0 + .glb Godot + fiche boutique) pour le studio vidéo, le MMO ou la vente.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Nom du personnage sans espaces (ex: Kora_Pilote)"},
+                    "gender": {"type": "number", "description": "0.0=féminin à 1.0=masculin"},
+                    "age": {"type": "number", "description": "0.0=jeune à 1.0=senior (0.5=adulte)"},
+                    "muscle": {"type": "number", "description": "0.0 à 1.0"},
+                    "weight": {"type": "number", "description": "0.0 à 1.0"},
+                    "height": {"type": "number", "description": "0.0 à 1.0"},
+                    "skin_color": {"type": "string", "description": "Couleur hex peau (ex: #E6B89C)"},
+                    "hair_color": {"type": "string", "description": "Couleur hex cheveux"},
+                    "outfit_style": {"type": "string", "enum": ["cyber_suit", "tactical_armor", "tunic_mmo", "none"]},
+                    "top_color": {"type": "string"},
+                    "bottom_color": {"type": "string"},
+                    "shoes_color": {"type": "string"},
+                    "accent_color": {"type": "string"},
+                    "include_visor": {"type": "boolean"},
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "convert_3d_to_vrm_blender",
+            "description": "Convertit dans Blender 5.2 un modèle .glb/.fbx (Tripo3D, Meshy, Mixamo) en VRM 1.0 + GLB Godot, ou une animation .fbx/.bvh en .vrma.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "source_path": {"type": "string"},
+                    "name": {"type": "string"},
+                    "mode": {"type": "string", "enum": ["model", "anim"]},
+                },
+                "required": ["source_path"],
+            },
+        },
+    },
 ]
 
 
-async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> dict[str, Any]:
-    """Exécute un tool call émis par le modèle de façon asynchrone."""
+async def execute_tool_call_local(tool_name: str, arguments: dict[str, Any] | str) -> dict[str, Any]:
+    """Exécute un tool call directement dans le processus local."""
     if isinstance(arguments, str):
         try:
             arguments = json.loads(arguments)
         except Exception as exc:
             return {"ok": False, "error": f"Arguments JSON invalides : {exc}"}
+
+    if not isinstance(arguments, dict):
+        return {"ok": False, "error": f"Arguments doivent être un objet JSON, reçu {type(arguments).__name__}"}
 
     handler = TOOL_DISPATCH.get(tool_name)
     if not handler:
@@ -402,3 +604,75 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         return {"ok": False, "error": f"Arguments incompatibles pour {tool_name} : {exc}"}
     except Exception as exc:
         return {"ok": False, "error": f"Erreur d'exécution de {tool_name} : {type(exc).__name__}: {exc}"}
+
+
+async def get_active_workspace_label() -> str:
+    """Retourne le chemin du workspace réellement ciblé (local ou via worker distant .143)."""
+    worker_url = (os.getenv("LBG_GLADYS_DEV_WORKER_URL") or "").strip().rstrip("/")
+    if not worker_url:
+        return str(get_workspace())
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.get(f"{worker_url}/health")
+        if resp.status_code == 200:
+            data = resp.json()
+            ws = data.get("workspace") or "?"
+            return f"{ws} (worker distant {worker_url})"
+        return f"worker indisponible HTTP {resp.status_code} ({worker_url})"
+    except Exception as exc:
+        return f"worker injoignable ({worker_url} : {type(exc).__name__})"
+
+
+async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> dict[str, Any]:
+    """Exécute un tool call en local ou le délègue au worker distant (.143) si configuré.
+
+    Si LBG_GLADYS_DEV_WORKER_URL est défini (ex. depuis le conteneur .100), l'exécution
+    passe systématiquement par le worker distant sur .143 — jamais de repli silencieux
+    sur /app dans le conteneur.
+    """
+    worker_url = (os.getenv("LBG_GLADYS_DEV_WORKER_URL") or "").strip().rstrip("/")
+    if not worker_url:
+        return await execute_tool_call_local(tool_name, arguments)
+
+    parsed_args: dict[str, Any] | str = arguments
+    if isinstance(arguments, str):
+        try:
+            parsed_args = json.loads(arguments)
+        except Exception as exc:
+            return {"ok": False, "error": f"Arguments JSON invalides : {exc}"}
+
+    token = (os.getenv("LBG_GLADYS_DEV_TOKEN") or "").strip()
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Gladys-Token"] = token
+
+    req_timeout = 90.0
+    if isinstance(parsed_args, dict) and tool_name == "run_command":
+        try:
+            req_timeout = max(90.0, float(parsed_args.get("timeout_s") or 60) + 15.0)
+        except Exception:
+            req_timeout = 90.0
+
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=req_timeout) as client:
+            resp = await client.post(
+                f"{worker_url}/tool",
+                headers=headers,
+                json={"tool": tool_name, "arguments": parsed_args},
+            )
+        if resp.status_code != 200:
+            return {
+                "ok": False,
+                "error": f"Worker dev (.143) HTTP {resp.status_code} : {resp.text[:250]}",
+            }
+        data = resp.json()
+        return data if isinstance(data, dict) else {"ok": False, "error": "Réponse worker invalide"}
+    except Exception as exc:
+        return {
+            "ok": False,
+            "error": f"Worker dev (.143) injoignable ({worker_url}) : {type(exc).__name__}: {exc}",
+        }

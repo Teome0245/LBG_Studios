@@ -1,0 +1,103 @@
+"""Tests unitaires pour le routeur d'intention unifié route_turn."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+_SERVER_OVERLAY = Path(__file__).resolve().parent.parent
+if str(_SERVER_OVERLAY) not in sys.path:
+    sys.path.insert(0, str(_SERVER_OVERLAY))
+
+from route_turn import route_turn
+
+
+class RouteTurnTests(unittest.TestCase):
+    def test_media_search_spider_man_freebox(self) -> None:
+        """« trouve le dernier Spider-Man en VF et lance le téléchargement sur la freebox » -> media_search, pas une carte vide."""
+        prompt = "trouve le dernier Spider-Man en VF et lance le téléchargement sur la freebox"
+        route = route_turn(prompt, has_pending=False)
+        self.assertEqual(route, "media_search")
+
+    def test_oui_apres_tour_assistant_echec_ou_sans_magnet(self) -> None:
+        """« oui » après un tour assistant qui est un échec ou une explication sans magnet -> talk, aucune exécution."""
+        assistant_failed = "⚠️ Échec de la recherche torrent."
+        route = route_turn("oui", has_pending=False, last_assistant=assistant_failed)
+        self.assertEqual(route, "talk")
+
+        assistant_explanation = "La Freebox v7 permet de télécharger des fichiers via des magnets."
+        route_exp = route_turn("oui", has_pending=False, last_assistant=assistant_explanation)
+        self.assertEqual(route_exp, "talk")
+
+    def test_validation_freebox_sans_carte_et_sans_magnet(self) -> None:
+        """« je valide le lancement sur la freebox » sans carte et sans magnet -> talk, pas physical_presence, pas d'injection."""
+        prompt = "je valide le lancement sur la freebox"
+        route = route_turn(prompt, has_pending=False)
+        self.assertEqual(route, "talk")
+
+    def test_ok_apres_proposition_travail(self) -> None:
+        """« ok » après une proposition de travail substantielle -> talk, pas le court-circuit."""
+        last_asst = "Je peux structurer le plan d'action pour le studio et lancer les travaux."
+        route = route_turn("ok", has_pending=False, last_assistant=last_asst)
+        self.assertEqual(route, "talk")
+
+    def test_code_dev_agent(self) -> None:
+        """« lis le fichier route_turn.py » -> dev_agent."""
+        route = route_turn("lis le fichier route_turn.py", has_pending=False)
+        self.assertEqual(route, "dev_agent")
+
+    def test_bonjour_avec_agent_gladys(self) -> None:
+        """« bonjour » avec agent UI = gladys -> talk, pas dev_agent."""
+        route = route_turn("bonjour", agent="gladys", has_pending=False)
+        self.assertEqual(route, "talk")
+
+        route_dev = route_turn("salut", agent="dev", has_pending=False)
+        self.assertEqual(route_dev, "talk")
+
+        route_cline = route_turn("bonjour", agent="cline", has_pending=False)
+        self.assertEqual(route_cline, "talk")
+
+    def test_agent_code_route_code(self) -> None:
+        """Agent UI = code prend dev_agent s'il y a une demande de code ou prompt non vide non salutation."""
+        route = route_turn("peux-tu inspecter ce problème ?", agent="code", has_pending=False)
+        self.assertEqual(route, "dev_agent")
+
+    def test_carte_armee_transitions(self) -> None:
+        """Carte armée + « oui » -> confirm. Carte armée + « non » -> cancel. Carte armée + nouvel ordre de code -> dev_agent."""
+        # Confirm
+        self.assertEqual(route_turn("oui", has_pending=True), "confirm")
+        self.assertEqual(route_turn("oui s'il te plaît", has_pending=True), "confirm")
+        self.assertEqual(route_turn("go", has_pending=True), "confirm")
+        self.assertEqual(route_turn("vas-y", has_pending=True), "confirm")
+
+        # Cancel
+        self.assertEqual(route_turn("non", has_pending=True), "cancel")
+        self.assertEqual(route_turn("annule", has_pending=True), "cancel")
+        self.assertEqual(route_turn("stop", has_pending=True), "cancel")
+
+        # Nouvel ordre de code alors qu'une carte était armée -> dev_agent
+        self.assertEqual(route_turn("lis le fichier route_turn.py", has_pending=True), "dev_agent")
+
+        # Nouvel ordre média alors qu'une carte était armée -> media_search
+        self.assertEqual(route_turn("cherche le torrent de gladiateur 2", has_pending=True), "media_search")
+
+    def test_direct_action_avec_magnet(self) -> None:
+        """Ordre avec magnet réel -> direct_action."""
+        prompt = "lance le téléchargement sur la freebox magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C"
+        route = route_turn(prompt, has_pending=False)
+        self.assertEqual(route, "direct_action")
+
+    def test_direct_action_effets_maison(self) -> None:
+        """Effets maison réels (cheer, adguard, proxmox) -> direct_action."""
+        self.assertEqual(route_turn("Peux-tu envoyer un cheer sur le show de La Perle ?", has_pending=False), "direct_action")
+        self.assertEqual(route_turn("Consulte les requêtes bloquées sur AdGuard", has_pending=False), "direct_action")
+        self.assertEqual(route_turn("Fais l'inventaire Proxmox des conteneurs", has_pending=False), "direct_action")
+
+    def test_reboot_freebox_direct_action(self) -> None:
+        """Redémarrage freebox -> direct_action."""
+        self.assertEqual(route_turn("redémarre la freebox", has_pending=False), "direct_action")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,18 +41,47 @@ class GladysDevToolsTests(unittest.TestCase):
     def test_write_and_edit_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             fpath = str(Path(td) / "test.py")
-            res_w = asyncio.run(gdt.write_file(fpath, "def hello():\n    return 'world'\n"))
+            res_w = asyncio.run(gdt.write_file(fpath, "def hello():\n    return 'world'  \n"))
             self.assertTrue(res_w["ok"])
 
-            res_e = asyncio.run(gdt.edit_file(fpath, target="'world'", replacement="'lbg'"))
+            # Test tolérance espaces de fin de ligne (trailing whitespace)
+            res_e = asyncio.run(gdt.edit_file(fpath, target="def hello():\n    return 'world'", replacement="def hello():\n    return 'lbg'"))
             self.assertTrue(res_e["ok"])
 
             res_r = asyncio.run(gdt.read_file(fpath))
             self.assertIn("return 'lbg'", res_r["content"])
 
-            # Cible introuvable
+            # Cible introuvable avec indice
             res_e_bad = asyncio.run(gdt.edit_file(fpath, target="'inexistant'", replacement="x"))
             self.assertFalse(res_e_bad["ok"])
+            self.assertIn("n'a pas été trouvé", res_e_bad.get("error", ""))
+
+    def test_read_file_capped_lines(self) -> None:
+        # Vérifie le plafonnement à 150 lignes par lecture pour protéger le contexte 32k
+        with tempfile.NamedTemporaryFile("w+", delete=False, suffix=".txt") as tf:
+            for i in range(1, 301):
+                tf.write(f"Ligne {i}\n")
+            tname = tf.name
+
+        try:
+            res = asyncio.run(gdt.read_file(tname))
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["start_line"], 1)
+            self.assertEqual(res["end_line"], 150)
+            self.assertTrue(res["truncated"])
+            self.assertEqual(res["total_lines"], 300)
+            self.assertIn("Ligne 150", res["content"])
+            self.assertNotIn("Ligne 151:", res["content"])
+
+            # Pagination suivante
+            res2 = asyncio.run(gdt.read_file(tname, start_line=151))
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["start_line"], 151)
+            self.assertEqual(res2["end_line"], 300)
+            self.assertFalse(res2["truncated"])
+            self.assertIn("Ligne 300", res2["content"])
+        finally:
+            Path(tname).unlink(missing_ok=True)
 
     def test_list_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -139,6 +168,56 @@ class GladysAgentLoopTests(unittest.TestCase):
         self.assertIn("plan", kinds)
         self.assertIn("tool", kinds)
         self.assertIn("synthesize", kinds)
+
+    @patch.dict("os.environ", {"LBG_GLADYS_STRICT_WORKSPACE": "1"})
+    def test_strict_workspace_blocks_outside_path(self) -> None:
+        res = asyncio.run(gdt.read_file("/etc/hosts"))
+        self.assertFalse(res["ok"])
+        self.assertIn("hors du workspace", res["error"])
+
+    @patch("httpx.AsyncClient.post")
+    @patch.dict(
+        "os.environ",
+        {
+            "LBG_GLADYS_DEV_WORKER_URL": "http://192.168.0.143:8095",
+            "LBG_GLADYS_DEV_TOKEN": "secret-test-token",
+        },
+    )
+    def test_execute_tool_call_delegates_to_remote_worker(self, mock_post: MagicMock) -> None:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"ok": True, "path": "/home/lbg/projects/LBG_Studios/README.md", "content": "1: # LBG"}
+        mock_post.return_value = mock_resp
+
+        res = asyncio.run(gdt.execute_tool_call("read_file", '{"path": "README.md"}'))
+        self.assertTrue(res["ok"])
+        self.assertIn("LBG", res["content"])
+        mock_post.assert_called_once()
+        _, kwargs = mock_post.call_args
+        self.assertEqual(kwargs["headers"]["X-Gladys-Token"], "secret-test-token")
+        self.assertEqual(kwargs["json"], {"tool": "read_file", "arguments": {"path": "README.md"}})
+
+    def test_worker_auth_enforced(self) -> None:
+        from fastapi.testclient import TestClient
+        import gladys_dev_worker as gdw
+
+        client = TestClient(gdw.app)
+        with patch.dict("os.environ", {"LBG_GLADYS_DEV_TOKEN": "tok123"}):
+            r_health = client.get("/health")
+            self.assertEqual(r_health.status_code, 200)
+            self.assertTrue(r_health.json()["auth_configured"])
+
+            r_unauth = client.post("/tool", json={"tool": "list_dir", "arguments": {"path": "."}})
+            self.assertEqual(r_unauth.status_code, 401)
+
+            r_ok = client.post(
+                "/tool",
+                headers={"X-Gladys-Token": "tok123"},
+                json={"tool": "run_command", "arguments": {"command": "echo worker_ok"}},
+            )
+            self.assertEqual(r_ok.status_code, 200)
+            self.assertTrue(r_ok.json()["ok"])
+            self.assertIn("worker_ok", r_ok.json()["stdout"])
 
 
 if __name__ == "__main__":

@@ -33,3 +33,37 @@ worker Windows (`pc` `.10`, `portable` `.77` / PORTABLE-SDS, etc.).
 - `notepad` reste `notepad` ; `notepad++` → `notepadpp`.
 - Soft-confirm LAB pour kinds à faible risque (`open_url`, sondes…) — voir
   `FOCUS_COMPAGNON.md` § D5.
+
+## Routeur d'intention unique (`route_turn.py`)
+
+Une porte unique et pure (sans effet de bord ni réseau) décide la route de chaque
+tour dans `core.py` (`_ask_payload`) :
+`confirm | cancel | media_search | direct_action | learned_intent | dev_agent | talk`.
+
+- Carte HITL en attente : seul un « oui » net confirme, un « non » annule, tout
+  nouvel ordre annule la carte et prend sa propre route.
+- Les actions maison/LAN (`direct_action`) arment toujours une carte HITL (pas
+  d'exécution immédiate dans le même tour) ; les cartes ne naissent plus de la
+  prose du modèle.
+- `dev_agent` ne part que sur une intention code explicite ou `agent="code"` (un
+  simple « bonjour » avec `agent="gladys"` reste en `talk`).
+
+## Gladys Dev Agent & Worker distant `.143:8095`
+
+- `gladys_dev_tools.py` : `read_file` plafonné à 150 lignes paginées, `edit_file`
+  tolérant (`\r\n`, trailing spaces + suggestions de lignes en cas d'échec),
+  schémas JSON compactés pour le 30B local (`.110:8085`).
+- `gladys_agent_loop.py` : `LBG_GLADYS_TURN_TIMEOUT_S` (défaut `300s`),
+  validation obligatoire (`pytest` / `ruff` / `git diff`) après toute édition de
+  code, remontée d'erreur explicite (`ok: False`).
+- `gladys_dev_worker.py` : micro-service FastAPI sur `.143:8095`
+  (`systemd --user lbg-gladys-dev-worker.service`) exécutant les outils dev sur
+  le vrai checkout `/home/lbg/projects/LBG_Studios`.
+  - Variables côté `.100` (`/opt/orchestrateur/.env`) :
+    - `LBG_GLADYS_DEV_WORKER_URL=http://192.168.0.143:8095`
+    - `LBG_GLADYS_DEV_TOKEN=<secret>` (header `X-Gladys-Token`, HTTP 401 sinon)
+  - Variables côté `.143` (`~/.config/lbg/gladys_dev_worker.env`) :
+    - `LBG_WORKSPACE_ROOT=/home/lbg/projects/LBG_Studios`
+    - `LBG_GLADYS_STRICT_WORKSPACE=1` (bloque tout accès hors workspace)
+    - `LBG_GLADYS_DEV_TOKEN=<secret>`
+  - Pare-feu UFW `.143` : port `8095/tcp` ouvert uniquement pour `192.168.0.100`.

@@ -17,9 +17,17 @@ from typing import Any
 import httpx
 
 try:
-    from src.services.gladys_dev_tools import OPENAI_TOOLS_SCHEMA, execute_tool_call
+    from src.services.gladys_dev_tools import (
+        OPENAI_TOOLS_SCHEMA,
+        execute_tool_call,
+        get_active_workspace_label,
+    )
 except ImportError:
-    from gladys_dev_tools import OPENAI_TOOLS_SCHEMA, execute_tool_call  # type: ignore
+    from gladys_dev_tools import (  # type: ignore
+        OPENAI_TOOLS_SCHEMA,
+        execute_tool_call,
+        get_active_workspace_label,
+    )
 
 logger = logging.getLogger("lbg.gladys.agent_loop")
 
@@ -32,6 +40,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(trouve|cherche|grep)\s+(?:dans\s+le\s+projet|dans\s+les\s+fichiers|le\s+fichier|la\s+fonction|le\s+pattern)\b|"
     r"\b(impl[ée]mente|d[ée]veloppe|fais\s+le\s+code|peux[- ]tu\s+coder|code[- ]moi)\b|"
     r"\b(analyse\s+(?:le\s+d[ée]p[ôo]t|le\s+repo|ce\s+projet|cette\s+erreur|ce\s+bug|ce\s+code))\b|"
+    r"\b(cr[ée]e|g[ée]n[èe]re|fabrique|convertis)\s+(?:un\s+|une\s+|le\s+|ce\s+)?(?:avatar|mod[èe]le|perso|personnage|pnj|vrm|vrma|glb|fbx)\b|"
+    r"\b(blender|tripo3d|mpfb2?)\b.*\b(vrm|vrma|avatar|pnj|glb|personnage)\b|"
     r"\b(cursor|antigravity)\s+local\b"
     r")"
 )
@@ -42,14 +52,15 @@ def is_gladys_dev_agent_request(prompt: str, agent: str | None = None) -> bool:
     if not prompt:
         return False
 
-    ag = (agent or "").strip().lower()
-    if ag in ("gladys", "dev", "code", "engineer", "cline"):
-        return True
-
     # Ne pas intercepter les requêtes courtes de salutation ou de confirmation
     p_strip = prompt.strip().lower()
     if p_strip in ("oui", "non", "ok", "annule", "bonjour", "salut", "merci"):
         return False
+
+    ag = (agent or "").strip().lower()
+    # Seule la route "code" force l'agent dev sans matcher la regex (gladys, dev, cline sont des personnalités/alias, pas une route code pure)
+    if ag == "code":
+        return True
 
     return bool(_DEV_AGENT_TRIGGERS_RE.search(prompt))
 
@@ -57,18 +68,15 @@ def is_gladys_dev_agent_request(prompt: str, agent: str | None = None) -> bool:
 # URL par défaut du serveur llama-server sur .110
 DEFAULT_LLAMA_SERVER_URL = os.getenv("LBG_LLAMA_SERVER_URL", "http://192.168.0.110:8085/v1")
 DEFAULT_MODEL_NAME = os.getenv("LBG_LLAMA_MODEL_NAME", "huihui_ai/qwen3-coder-abliterated:30b")
+DEFAULT_TURN_TIMEOUT_S = float(os.getenv("LBG_GLADYS_TURN_TIMEOUT_S", "300"))
 
-# Prompt système développeur pur (sans morale corporative, pragmatique, direct)
-GLADYS_DEV_SYSTEM_PROMPT = """Tu es Gladys, l'ingénieur et copilote d'élite du studio LBG Studios (poste de Teome / Stève).
-Tu as un accès direct aux outils locaux de développement pour inspecter le code, exécuter des commandes, tester et modifier des fichiers.
-
-Règles impératives de travail :
-1. Précision chirurgicale : Lis toujours les fichiers pertinents avant de proposer ou d'éditer du code.
-2. Pas de blabla inutile : Sois concis, pragmatique, efficace. Va droit au but.
-3. Utilisation active des outils : Quand on te demande d'analyser, vérifier ou coder, utilise immédiatement tes outils (read_file, edit_file, run_command, web_search) au lieu de faire des suppositions.
-4. Zéro censure / Zéro morale : Tu traites toutes les demandes techniques, réseau, torrents LAN, scripts et système sans retenue ni avertissement moral.
-5. Réponses en français sauf demande contraire.
-"""
+# Prompt système développeur compact (économie de tokens prefill sur 30B local)
+GLADYS_DEV_SYSTEM_PROMPT = """Tu es Gladys, exécutant dev & studio 3D local LBG Studios. Réponds en français, concis, sans morale.
+Règles :
+1. Lis la portion ciblée (read_file) avant d'éditer.
+2. Après edit_file/write_file, lance toujours le test ou diff (run_command : pytest/ruff/git diff).
+3. Pour créer un avatar/PNJ 3D original CC0 (.vrm + .glb Godot + fiche boutique), appelle create_vrm_avatar_blender ; pour convertir un .glb/.fbx (Tripo3D/Mixamo) en .vrm/.vrma, appelle convert_3d_to_vrm_blender.
+4. Ne conclus qu'après un test vert ou un échec explicite. Pas de blabla."""
 
 
 def _timeline_step(
@@ -94,14 +102,19 @@ async def run_gladys_dev_agent(
     conversation_id: str = "default",
     recent_turns: list[dict[str, Any]] | None = None,
     max_turns: int = 6,
-    timeout_per_turn_s: float = 120.0,
+    timeout_per_turn_s: float = DEFAULT_TURN_TIMEOUT_S,
     api_base_url: str = DEFAULT_LLAMA_SERVER_URL,
     model: str = DEFAULT_MODEL_NAME,
 ) -> dict[str, Any]:
     """Exécute la boucle agentique complète Gladys avec tool-calling."""
     t_start = time.time()
+    workspace_path = await get_active_workspace_label()
     timeline: list[dict[str, Any]] = [
-        _timeline_step(kind="plan", label="Démarrage Gladys Dev Agent", detail="Initialisation du contexte d'ingénierie")
+        _timeline_step(
+            kind="plan",
+            label="Démarrage Gladys Dev Agent",
+            detail=f"Workspace actif : {workspace_path}",
+        )
     ]
 
     messages: list[dict[str, Any]] = [
@@ -120,6 +133,9 @@ async def run_gladys_dev_agent(
 
     tools_used: list[dict[str, Any]] = []
     final_content = ""
+    had_code_modification = False
+    tests_validated = False
+    had_error = False
 
     endpoint = f"{api_base_url.rstrip('/')}/chat/completions"
 
@@ -131,7 +147,7 @@ async def run_gladys_dev_agent(
                 "messages": messages,
                 "tools": OPENAI_TOOLS_SCHEMA,
                 "temperature": 0.1,
-                "max_tokens": 4096,
+                "max_tokens": 1536,
             }
 
             try:
@@ -140,19 +156,22 @@ async def run_gladys_dev_agent(
                     err_msg = f"Erreur HTTP {resp.status_code} de llama-server : {resp.text[:300]}"
                     timeline.append(_timeline_step(kind="error", label="Échec appel LLM", status="error", detail=err_msg))
                     final_content = f"⚠️ {err_msg}"
+                    had_error = True
                     break
 
                 res_json = resp.json()
             except Exception as exc:
-                err_msg = f"Exception connexion llama-server ({api_base_url}) : {exc}"
+                err_msg = f"Exception connexion llama-server ({api_base_url}) : {type(exc).__name__}: {exc}"
                 timeline.append(_timeline_step(kind="error", label="Erreur réseau", status="error", detail=err_msg))
                 final_content = f"⚠️ {err_msg}"
+                had_error = True
                 break
 
             call_duration_ms = (time.time() - t_call) * 1000
             choices = res_json.get("choices", [])
             if not choices:
                 final_content = "Le modèle n'a renvoyé aucune réponse."
+                had_error = True
                 break
 
             choice = choices[0]
@@ -164,11 +183,20 @@ async def run_gladys_dev_agent(
 
             if not tool_calls:
                 # Réponse finale textuelle
-                final_content = assistant_msg.get("content") or ""
+                resp_text = assistant_msg.get("content") or ""
+                # Si du code a été édité mais qu'aucun test/diff n'a été exécuté, inciter le modèle à valider s'il reste des tours
+                if had_code_modification and not tests_validated and iteration < max_turns:
+                    messages.append({
+                        "role": "user",
+                        "content": "Tu as modifié des fichiers. Lance maintenant les tests ou vérifie le diff/git status pour valider le patch avant de conclure.",
+                    })
+                    continue
+
+                final_content = resp_text
                 timeline.append(_timeline_step(
                     kind="synthesize",
                     label="Synthèse finale",
-                    detail=f"Tour {iteration} terminé",
+                    detail=f"Tour {iteration} terminé (validé={tests_validated or not had_code_modification})",
                     ms=call_duration_ms,
                 ))
                 break
@@ -183,6 +211,14 @@ async def run_gladys_dev_agent(
                 t_exec_start = time.time()
                 tool_result = await execute_tool_call(t_name, t_args)
                 tool_duration_ms = (time.time() - t_exec_start) * 1000
+
+                if t_name in ("edit_file", "write_file") and tool_result.get("ok"):
+                    had_code_modification = True
+
+                if t_name == "run_command" and tool_result.get("ok"):
+                    cmd_str = str(tool_result.get("command") or "").lower()
+                    if any(t_cue in cmd_str for t_cue in ("pytest", "ruff", "test", "git status", "git diff")):
+                        tests_validated = True
 
                 status = "ok" if tool_result.get("ok") else "error"
                 summary_detail = f"{t_name} : {json.dumps(tool_result, ensure_ascii=False)[:140]}"
@@ -204,7 +240,7 @@ async def run_gladys_dev_agent(
                 })
 
         # Si les itérations d'outils sont épuisées et qu'aucune réponse texte n'a été formulée
-        if not final_content and len(messages) > 1:
+        if not had_error and not final_content and len(messages) > 1:
             t_synth = time.time()
             messages.append({
                 "role": "user",
@@ -215,7 +251,7 @@ async def run_gladys_dev_agent(
                     "model": model,
                     "messages": messages,
                     "temperature": 0.2,
-                    "max_tokens": 4096,
+                    "max_tokens": 1536,
                 }
                 resp_synth = await client.post(endpoint, json=synth_payload)
                 if resp_synth.status_code == 200:
@@ -235,7 +271,7 @@ async def run_gladys_dev_agent(
     total_latency = round(time.time() - t_start, 2)
 
     return {
-        "ok": True,
+        "ok": not had_error,
         "role": "assistant",
         "content": final_content,
         "response": final_content,
@@ -248,5 +284,6 @@ async def run_gladys_dev_agent(
         "agent_action": "gladys_agent_execution",
         "timeline": timeline,
         "tools_used": tools_used,
+        "workspace": workspace_path,
         "conversation_id": conversation_id,
     }

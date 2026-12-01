@@ -9,6 +9,32 @@
 ---
 
 ## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+- 116. **Routeur d'intention unique (`route_turn.py`), durcissement Gladys Dev Agent, worker `.143:8095` et correctif boucle DNS CT150↔CT153** :
+    - **Porte unique Compagnon (`packages/cortex/compagnon_ui/server_overlay/route_turn.py` + `core.py`)** :
+      * Fonction pure `route_turn(prompt, *, agent, has_pending, last_assistant) -> Route` (`confirm | cancel | media_search | direct_action | learned_intent | dev_agent | talk`).
+      * Suppression de l'armement rétroactif/post-dispatch depuis la prose du modèle, confirmation HITL obligatoire sur `direct_action`, annulation automatique d'une carte pendante si un nouvel ordre arrive, et correction de `is_gladys_dev_agent_request` (`bonjour` avec `agent="gladys"` reste en `talk`, `dev_agent` réservé aux ordres de code ou `agent="code"`).
+    - **Durcissement boucle Gladys micro-mandats (`gladys_dev_tools.py` + `gladys_agent_loop.py`)** :
+      * `get_workspace()` ancré sur le vrai checkout, `read_file` plafonné à 150 lignes paginées (protection contexte 32k), `edit_file` tolérant (`\r\n`, trailing spaces + indices de lignes approchantes), schémas JSON + prompt compactés, `LBG_GLADYS_TURN_TIMEOUT_S=300` (mesuré 4,5 tok/s prefill / 3,6 tok/s gen sur `.110:8085`), relance automatique si édition sans test/diff, et `"ok": False` + `type(exc).__name__` en erreur réseau/timeout.
+      * Micro-mandat local E2E validé sur `.110:8085` : lecture bornée + `edit_file` + `pytest` vert sur `test_route_turn.py`.
+    - **Délégation outils dev `.100` → `.143` (`gladys_dev_worker.py`)** :
+      * Service `systemd --user lbg-gladys-dev-worker.service` sur `.143:8095` sécurisé par UFW (`192.168.0.100` uniquement), token `X-Gladys-Token` (`~/.config/lbg/gladys_dev_worker.env` ↔ `/opt/orchestrateur/.env`), et confinement `LBG_GLADYS_STRICT_WORKSPACE=1`.
+      * Ajout de `route_turn.py`, `media_search.py`, `gladys_dev_tools.py` et `gladys_agent_loop.py` à `overlay.map` et déploiement atomique sur `.100` (`deploy_compagnon_100.sh --smoke` OK, `package_sha=e373f5aaeb2060d2…`, E2E `.100` → `.143` validé).
+    - **Correctif DNS LAN (CT 150 ↔ CT 153)** :
+      * Rupture de la boucle DNS infinie entre AdGuardHome (`192.168.0.53`, CT 153) et Samba AD DC (`192.168.0.150`, CT 150 : `dns forwarder` basculé de `192.168.0.53` à `1.1.1.1`) + levée du goulot `ratelimit: 20` sur `/24` dans AdGuardHome (`ratelimit_subnet_len_ipv4: 32`, `ratelimit: 0`). Zéro erreur dans AdGuardHome, DNS et `docker compose build` rétablis sur `.100`.
+    - **Tests** : `72 passed` sur `server_overlay/tests/`, `ruff check` **All checks passed!**.
+
+- 115. **Usine 3D Blender 5.2 + MPFB2 + VRM Add-on connectée à Gladys & Avatar Studio CAS v3 (`:8090`)** :
+    - **Extensions Blender 5.2 LTS installées & activées sur `.143`** : `vrm` (VRM Add-on for Blender 1.0/0.x + VRMA) et `mpfb` (MPFB2 MakeHuman CC0).
+    - **Correction VRM 0.x vs VRM 1.0 (`vrm_pet.js`)** : détection `metaVersion === "0"`, rotation de base `baseModelYaw = π`, conversion quaternion `(-qx, +qy, -qz, qw)` alignée sur `@pixiv/three-vrm-animation`, adaptation des accessoires/micro, et `applyAndroidTheme` limité à `Compagnon.vrm`/`default.vrm`.
+    - **Avatar Studio CAS v3 (`avatar_studio_cas.html` + `avatar_studio_manager.py`, service permanent `lbg-avatar-studio.service` sur `.143:8090`, UFW ouvert + bouton direct déployé dans Pilot `.140:8080`)** :
+      * Caméra orbitale 360° libre (clic gauche orbite, molette zoom, clic droit hauteur, rotation auto tourniquet).
+      * Éditeur temps réel façon VRoid/Sims : 10 sliders morphologie sur raw bones, peau/cheveux/yeux (avec émission néon & recoloration canvas VRoid), traits faciaux VRoid, atelier vêtements dynamique (couleur + VRoid Paint + afficher/masquer par pièce), export binaire `.vrm` (`POST /api/vrm/export`).
+    - **Usine Blender VRM (`blender_vrm_worker.py` + `blender_vrm_factory.py`)** :
+      * Mode `create_mpfb` : création de personnages 100% originaux CC0 avec tenues riggées (`Tops`, `Bottoms`, `Shoes`, `Hair`, visière) → export simultané `.vrm` 1.0 (52 bones Mixamo) + `_godot.glb` (MMO Prime) + `FICHE_BOUTIQUE.md` (BOOTH / Gumroad / itch.io). Premier avatar validé : `Vex_CyberMerc.vrm` (53 320 tris, 52 bones).
+      * Mode `convert_to_vrm` : pipeline Tripo3D / GLB / FBX → auto-rig 52 bones → `.vrm` 1.0 + `_godot.glb` (aussi accessible en upload direct dans l'UI `🪄 Usine Blender`).
+      * Mode `convert_anim` : conversion `.fbx`/`.bvh` → `.vrma`.
+    - **Connexion Gladys (`gladys_dev_tools.py` + `gladys_agent_loop.py` déployés sur CT `.100`)** : outils `create_vrm_avatar_blender` et `convert_3d_to_vrm_blender` exposés (7/7 tests `test_gladys_agent.py` PASS).
+
 - 114. **Refonte Complète du Layout Compagnon IDE 3 Colonnes + Cockpit Bento (`compagnon_ui`, déployé `.100:5174`)** :
     - **Colonne Gauche unifiée (`LeftSidebarIde.vue` + `MiniTopologyWidget.vue`)** :
       * En-tête `Compagnon DEV` + statut en haut à gauche, actions `New Agent` / `Search` (filtre live), historique `Today / Older / Archived`, mini-graphe **Topologie Second Brain live** (`/api/pilot/topology` en Canvas) en bas à gauche, et profil `Stève DESHARCHES` avec menu Studio complet.

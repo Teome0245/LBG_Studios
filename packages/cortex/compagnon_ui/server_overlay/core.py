@@ -164,15 +164,21 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
     prompt, agent, model, mode = _resolve_ask_args(body)
     cid = (body.conversation_id or "default").strip() or "default"
 
+    # Routeur d'intention unifié (Phase 1, 2, 3)
+    try:
+        from src.services.route_turn import route_turn
+    except ImportError:
+        try:
+            from route_turn import route_turn  # type: ignore
+        except ImportError:
+            route_turn = None  # type: ignore
+
     # Vérification d'une PendingAction en cours pour cette conversation
     try:
         from src.services.pending_actions import (
             clear_pending_action,
             execute_pending_action,
-            extract_pending_action_from_assistant_message,
             get_pending_action,
-            is_confirmation_affirmative,
-            is_confirmation_negative,
             store_pending_action,
         )
     except ImportError:
@@ -180,109 +186,84 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             from pending_actions import (  # type: ignore
                 clear_pending_action,
                 execute_pending_action,
-                extract_pending_action_from_assistant_message,
                 get_pending_action,
-                is_confirmation_affirmative,
-                is_confirmation_negative,
                 store_pending_action,
             )
         except ImportError:
             get_pending_action = None  # type: ignore
 
-    if get_pending_action:
-        pending = get_pending_action(cid)
-        if not pending and is_confirmation_affirmative(prompt):
-            # Tenter de reconstituer l'action UNIQUEMENT depuis le DERNIER tour assistant immédiat
+    active_pending = get_pending_action(cid) if get_pending_action else None
+
+    # Résolution de la route unique
+    selected_route = "talk"
+    if route_turn:
+        selected_route = route_turn(
+            prompt,
+            agent=agent,
+            has_pending=bool(active_pending),
+        )
+
+    # Si une carte était active mais que la route est un nouvel ordre (code, média, action directe),
+    # la carte précédente est annulée (Phase 2 règle 1)
+    if active_pending and selected_route in ("media_search", "direct_action", "dev_agent", "cancel"):
+        if clear_pending_action:
+            clear_pending_action(cid)
+        active_pending = None
+
+    if selected_route == "cancel":
+        return {
+            "ok": True,
+            "content": "Entendu, action annulée. Je reste à votre écoute pour toute autre demande.",
+            "response": "Entendu, action annulée. Je reste à votre écoute pour toute autre demande.",
+            "source": "pending_action_cancelled",
+        }
+
+    if selected_route == "confirm" and active_pending:
+        if clear_pending_action:
+            clear_pending_action(cid)
+        return await execute_pending_action(active_pending)
+
+    # Route media_search : recherche et résolution de liens torrents via SearXNG
+    if selected_route == "media_search":
+        try:
+            from src.services.media_search import resolve_media_torrent_search
+        except ImportError:
+            try:
+                from media_search import resolve_media_torrent_search  # type: ignore
+            except ImportError:
+                resolve_media_torrent_search = None  # type: ignore
+
+        if resolve_media_torrent_search:
+            recent_turns = None
             try:
                 from src.services.conversation_memory import load_conversation_for_ui
                 stored_conv = await load_conversation_for_ui(llm_router, cid)
-                turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
-                last_assistant_turn = None
-                for turn in reversed(turns):
-                    if turn.get("role") == "assistant":
-                        last_assistant_turn = turn
-                        break
-                if last_assistant_turn:
-                    r_text = str(
-                        last_assistant_turn.get("response")
-                        or last_assistant_turn.get("content")
-                        or last_assistant_turn.get("assistant")
-                        or last_assistant_turn.get("text")
-                        or ""
-                    )
-                    # Garde-fou strict : si le tour précédent était un échec, une exécution ou une annulation,
-                    # ne pas chercher à ré-exécuter une action passée
-                    if (
-                        r_text
-                        and "⚠️ Échec" not in r_text
-                        and "Téléchargement initié" not in r_text
-                        and "action annulée" not in r_text
-                    ):
-                        recov = extract_pending_action_from_assistant_message(r_text, cid)
-                        if recov:
-                            pending = recov
+                recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
             except Exception:
                 pass
 
-        if pending:
-            if is_confirmation_negative(prompt):
-                clear_pending_action(cid)
-                return {
-                    "ok": True,
-                    "content": "Entendu, action annulée. Je reste à votre écoute pour toute autre demande.",
-                    "response": "Entendu, action annulée. Je reste à votre écoute pour toute autre demande.",
-                    "source": "pending_action_cancelled",
-                }
-            if is_confirmation_affirmative(prompt):
-                clear_pending_action(cid)
-                return await execute_pending_action(pending)
+            media_res = resolve_media_torrent_search(prompt, cid, recent_turns=recent_turns)
+            if media_res:
+                p_act = media_res.get("pending_action")
+                if p_act and hasattr(p_act, "to_card_dict"):
+                    if store_pending_action:
+                        store_pending_action(cid, p_act)
+                    media_res["pending_action"] = p_act.to_card_dict()
+                return media_res
 
-    # Phase 2b : Recherche et résolution de liens médias / torrents via SearXNG (.143:8888)
-    try:
-        from src.services.media_search import is_media_torrent_search_request, resolve_media_torrent_search
-    except ImportError:
+    # Route direct_action : Effet maison / LAN / hub -> armement carte HITL, pas d'exécution immédiate dans le même tour
+    if selected_route == "direct_action":
         try:
-            from media_search import is_media_torrent_search_request, resolve_media_torrent_search  # type: ignore
+            from src.services.pending_actions import detect_direct_action_intent
         except ImportError:
-            is_media_torrent_search_request = None  # type: ignore
-            resolve_media_torrent_search = None  # type: ignore
+            try:
+                from pending_actions import detect_direct_action_intent  # type: ignore
+            except ImportError:
+                detect_direct_action_intent = None  # type: ignore
 
-    if is_media_torrent_search_request and resolve_media_torrent_search and is_media_torrent_search_request(prompt):
-        recent_turns = None
-        try:
-            from src.services.conversation_memory import load_conversation_for_ui
-            stored_conv = await load_conversation_for_ui(llm_router, cid)
-            recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
-        except Exception:
-            pass
-
-        media_res = resolve_media_torrent_search(prompt, cid, recent_turns=recent_turns)
-        if media_res:
-            p_act = media_res.get("pending_action")
-            if p_act and hasattr(p_act, "to_card_dict"):
-                if store_pending_action:
-                    store_pending_action(cid, p_act)
-                media_res["pending_action"] = p_act.to_card_dict()
-            return media_res
-
-    # Phase 2c : Vérification si le prompt commande directement une action canonique
-    try:
-        from src.services.pending_actions import detect_direct_action_intent
-    except ImportError:
-        try:
-            from pending_actions import detect_direct_action_intent  # type: ignore
-        except ImportError:
-            detect_direct_action_intent = None  # type: ignore
-
-    if detect_direct_action_intent and get_pending_action:
-        direct_action = detect_direct_action_intent(prompt, cid)
-        if direct_action:
-            if re.search(
-                r"(?i)\b(lance|lancement|ex[ée]cute|d[ée]clenche|fais|envoie|mandate|active|applique|valide)\b",
-                prompt,
-            ):
-                return await execute_pending_action(direct_action)
-            else:
+        if detect_direct_action_intent and store_pending_action:
+            direct_action = detect_direct_action_intent(prompt, cid)
+            if direct_action:
                 store_pending_action(cid, direct_action)
                 resp_text = (
                     f"J'ai préparé l'action canonique **{direct_action.label}** ({direct_action.summary}). "
@@ -296,7 +277,32 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
                     "pending_action": direct_action.to_card_dict(),
                 }
 
-    # Phase 3 : Vérification si le prompt déclenche une intention apprise L2
+    # Route dev_agent : Boucle agentique Gladys outillée locale (Qwen 30b sur .110:8085)
+    if selected_route == "dev_agent":
+        try:
+            from src.services.gladys_agent_loop import run_gladys_dev_agent
+        except ImportError:
+            try:
+                from gladys_agent_loop import run_gladys_dev_agent  # type: ignore
+            except ImportError:
+                run_gladys_dev_agent = None  # type: ignore
+
+        if run_gladys_dev_agent:
+            recent_turns = None
+            try:
+                from src.services.conversation_memory import load_conversation_for_ui
+                stored_conv = await load_conversation_for_ui(llm_router, cid)
+                recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
+            except Exception:
+                pass
+
+            return await run_gladys_dev_agent(
+                prompt,
+                conversation_id=cid,
+                recent_turns=recent_turns,
+            )
+
+    # Route learned_intent : vérification intention apprise L2
     try:
         from src.services.intent_forge import match_learned_intent
     except ImportError:
@@ -336,31 +342,7 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             "pending_action": learned_action.to_card_dict(),
         }
 
-    # Phase 3b : Gladys Dev Agent — Boucle agentique outillée locale (Qwen 30b sur .110:8085)
-    try:
-        from src.services.gladys_agent_loop import is_gladys_dev_agent_request, run_gladys_dev_agent
-    except ImportError:
-        try:
-            from gladys_agent_loop import is_gladys_dev_agent_request, run_gladys_dev_agent  # type: ignore
-        except ImportError:
-            is_gladys_dev_agent_request = None  # type: ignore
-            run_gladys_dev_agent = None  # type: ignore
-
-    if is_gladys_dev_agent_request and run_gladys_dev_agent and is_gladys_dev_agent_request(prompt, agent=agent):
-        recent_turns = None
-        try:
-            from src.services.conversation_memory import load_conversation_for_ui
-            stored_conv = await load_conversation_for_ui(llm_router, cid)
-            recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
-        except Exception:
-            pass
-
-        return await run_gladys_dev_agent(
-            prompt,
-            conversation_id=cid,
-            recent_turns=recent_turns,
-        )
-
+    # Route talk (Parole par défaut) : llm_router.dispatch
     result = await llm_router.dispatch(
         prompt,
         mode=mode,
@@ -381,18 +363,9 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             record_intent_miss = None  # type: ignore
 
     if record_intent_miss and not matched_learned:
-        # On n'enregistre que si ce n'est ni une salutation banale ni une action reconnue
         from chat_intent import is_greeting_chat
         if not is_greeting_chat(prompt) and len(prompt.strip()) > 5:
             record_intent_miss(prompt, conversation_id=cid)
-
-    # Détection si la réponse de l'assistant propose une action avec confirmation
-    if get_pending_action:
-        resp_content = str(out.get("content") or out.get("response") or "")
-        detected_action = extract_pending_action_from_assistant_message(resp_content, cid)
-        if detected_action:
-            store_pending_action(cid, detected_action)
-            out["pending_action"] = detected_action.to_card_dict()
 
     try:
         from src.services.team_actions import maybe_attach_session_l2_nudge
