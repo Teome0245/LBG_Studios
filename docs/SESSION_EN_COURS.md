@@ -9,6 +9,45 @@
 ---
 
 ## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+- 121. **Upgrade Mocap 3D natif (`RTMW3D-x` / `Wholebody3d` 49 bones) + Solveur Anatomique v2 & Intégration Avatar Studio / Choreographer** :
+    - **Pipeline Mocap 3D (`tools/studio_content_engine/video_to_vrma.py`)** :
+      * Passage en mode `3d` par défaut via **`Wholebody3d` (`RTMW3D-x`, 133 keypoints 3D corps + pieds + 10 doigts)** sur `onnxruntime` CPU (0 €), avec cache automatique `<name>_raw3d.npz` (`--npz` pour ré-exporter `.bvh`/`.vrma` en 2 s sans relancer l'inférence).
+      * Solveur cinématique anatomique v2 : lissage zéro-phase (EMA aller-retour), tête bornée (`±45°/±30°/±22°`), genoux en charnière 1 axe sans gimbal lock (`X ∈ [0°, 115°]`, `Z=Y=0`), ancrage au sol FK (`root_y`), et 30 bones de doigts VRM 1.0.
+    - **Fix mapping 49 bones (`tools/studio_content_engine/blender_vrm_worker.py`)** : mapping direct 1:1 VRM 1.0 dans `_mode_convert_anim` (corrige le décalage d'un cran de l'auto-mapper VRM Add-on, passe de 15 à **49/49 humanBones** exportés).
+    - **Clip généré & synchronisé** : `aeysa_mocap_3d.vrma` (20 s, 300 frames, 49 bones, 278,8 Ko) poussé et testé dans **Compagnon `.100:5174`**, **Avatar Studio CAS `.143:8090`** (section dynamique `Clips Mocap 3D` ajoutée dans `avatar_studio_cas.html`), et **Atelier de Chorégraphie `.140/choreographer.html`** (catégorie `🎬 Mocap 3D` ajoutée dans `manifest.json`). Outil `video_to_vrma` mis à jour dans `gladys_dev_tools.py` (`mode`, `hands`).
+    - **Suite prévue (en pause)** : affiner l'orientation `Hips`/bras sur passages dos/profil (via `--npz` en 2 s) ou brancher un estimateur SMPL 3D complet (GVHMR sur GPU `.10`).
+
+- 120. **Bibliothèque de 6 Bases VRoid CC0 propres + Import `.VRM` VRoid Studio dans Avatar Studio (`:8090`)** :
+    - **Nettoyage MPFB2** : suppression des prototypes buggés (`Vex_CyberMerc.vrm`, `Kora_CC0.vrm`, `Kora_Cyber.vrm`).
+    - **6 bases VRoid Studio officielles installées** dans `tools/studio_content_engine/assets/avatars/` (54 bones, 14–15 expressions faciales + lip-sync natifs, zéro bug de rig) :
+      * **4 bases explicitement CC0 (100 % commercial)** : `Base_Vita_CC0.vrm`, `Base_Shibu_CC0.vrm`, `Base_Victoria_CC0.vrm`, `Base_DarkShibu_CC0.vrm`.
+      * **2 bases neutres VRoid (Commercial Allow)** : `Base_FemNeutre_VRoid.vrm`, `Base_MascNeutre_VRoid.vrm`.
+    - **Calibration universelle Remix/Kitbash (`blender_vrm_worker.py`)** : mesure anatomique réelle sur le maillage (`_measure_avatar_landmarks` : crâne, yeux, devant visage, dos), cornes et queue passées en tubes courbés continus lissés (`_build_curved_tube_mesh`), épaulières profilées à liseré néon, visière avec monture, ailes effilées.
+    - **Avatar Studio CAS (`avatar_studio_manager.py` + `avatar_studio_cas.html`, `.143:8090`)** :
+      * Nouvelles routes : `POST /api/vrm/upload` (import direct `.vrm` VRoid Studio), `GET /api/vrm/info/{filename}` (badge licence CC0 / bones / expressions / matériaux en live), `DELETE /api/vrm/{filename}` (suppression propre avec protection du roster `403`).
+      * Fix Pydantic/Python 3.14 (`UploadFile` déplacé en import top-level → corrige aussi `/api/blender/convert_upload`).
+
+- 119. **Mode Turbo GPU opportuniste (`.10` RTX 3060 12 Go) + Circuit-Breaker & Fallback H24 (`.111` / `.110:8085`)** :
+    - **`LocalLLMProvider` (`packages/cortex/compagnon_ui/server_overlay/local_llm_provider.py`)** :
+      * Routage prioritaire vers `LBG_OLLAMA_TURBO_URL=http://192.168.0.10:11434` quand `.10` est joignable (probe 1,5 s) et possède le modèle demandé (ex. `huihui_ai/gemma-4-abliterated:E4b-qat`), avec `keep_alive=5m` pour libérer rapidement la VRAM de la RTX 3060.
+      * Circuit-breaker automatique (`LBG_OLLAMA_TURBO_COOLDOWN_S=120`, timeout chat fail-fast 25 s) et bascule transparente sur `.111:11434` (y compris correction du fallback `E4b-qat` quand `.110:11434` est OFF, + `LBG_OLLAMA_E4B_HOST=111`).
+    - **Gladys Dev Agent (`packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py`)** :
+      * Support `LBG_GLADYS_TURBO_URL=http://192.168.0.10:11434/v1` (sélection auto uniquement d'un modèle `coder` ou `LBG_GLADYS_TURBO_MODEL`) avec circuit-breaker 120 s et retry transparent sur `.110:8085` (`huihui_ai/qwen3-coder-abliterated:30b`) en cas d'erreur/timeout.
+    - **Validation & Déploiement CT `.100`** :
+      * 14/14 tests PASS (`test_turbo_routing.py` + `test_gladys_agent.py`), `ruff check` **All checks passed!**.
+      * Variables Turbo ajoutées à `/opt/orchestrateur/.env` (`LBG_OLLAMA_TURBO_CHAT_TIMEOUT_S=45` pour absorber le cold-load 26,5 s) et déployées atomiquement (`deploy_compagnon_100.sh --smoke` OK, `package_sha=b42dfd49f50726e5…`).
+      * **Validation E2E live CT `.100` → `.10` RTX 3060** : `huihui_ai/gemma-4-abliterated:E4b-qat` 100 % en VRAM (`5,30 Go / 12 Go`), **62,8 tok/s** (×11 vs `.111` CPU à 5,7 tok/s), `turbo=True`, `ollama_host=http://192.168.0.10:11434`, réponse chaude en `3,50 s` (fallback `.111` également validé en direct).
+
+- 118. **Mode Remix / Kitbash sur Base VRM dans Blender 5.2 + Avatar Studio CAS (`:8090`) + Gladys (`.100`)** :
+    - **Usine Blender (`tools/studio_content_engine/blender_vrm_worker.py` + `blender_vrm_factory.py`)** :
+      * Nouveau mode `remix_vrm` (CLI `remix`, API `POST /api/blender/remix_vrm`) : part de n'importe quelle base `.vrm` propre (VRM 0.x VRoid ou VRM 1.0 CC0), greffe jusqu'à **11 pièces 3D kitbash riggées** sur le squelette VRM (`horns`, `halo`, `cat_ears`, `visor`, `headset`, `wings`, `pauldrons`, `cape`, `backpack`, `sword_back`, `tail`) et/ou échange la coiffure depuis un autre `.vrm` (`swap_hair_model`), puis exporte `.vrm` (en préservant la version VRM + rig + expressions) + `_godot.glb` + `FICHE_BOUTIQUE.md`.
+      * Packs d'assets officiels MPFB2 CC0 (749 Mo : 35 coiffures, 65 vêtements, 46 peaux PBR, yeux/sourcils/cils/dents) installés et intégrés au générateur `create_mpfb` (fix rig `game_engine`, `bake_shapekeys`, `delete_helpers`, `MASK` appliqués + `DISPLACE` +2,8 mm, yeux `Low-poly`, `alphaMode` OPAQUE/MASK).
+    - **Avatar Studio CAS (`avatar_studio_cas.html` + `avatar_studio_manager.py`, `.143:8090`)** :
+      * Panneau **« 🧩 Remix / Kitbash sur Base VRM Propre »** ajouté en tête de l'onglet `🪄 Usine Blender` (sélecteur base VRM, grille 11 pièces, échange coiffure, couleurs armure/néon, téléchargements `.VRM` / `.GLB Godot` / `Fiche Boutique`, chargement instantané dans le viewport 360°).
+    - **Gladys (`gladys_dev_tools.py` + `gladys_agent_loop.py`)** :
+      * Outil `remix_vrm_avatar_blender` exposé (`test_gladys_agent.py` 10/10 PASS), déployé sur `orchestrateur-backend` (CT `.100`) et worker `.143` rechargé.
+    - **Validations E2E** : `Aurora_Valkyrie.vrm` (base VRM 0.x `Aurora.vrm`, 7,41 Mo, 65 bones, `wings+halo+sword_back+visor`) et `Kora_Cyber.vrm` (base VRM 1.0 CC0 `Kora_CC0.vrm`, 36,02 Mo, 53 bones, `horns+pauldrons+tail+visor`) générés, skinnés et servis HTTP 200 sur `:8090`.
+
 - 117. **Pack Mixamo 34 clips + Mode Show Lia & Pipeline local `vidéo → .bvh → .vrma` (RTMPose ONNX + Blender 5.2)** :
     - **Pack Mixamo & Auto-Show (`VrmStageWidget.vue` + `mixamo_pack.json`)** :
       * Manifeste dynamique `mixamo_pack.json` (synchronisé `compagnon_ui` + `compagnon-desktop`) : 34 clips Mixamo vérifiés en 3 catégories (`Attitudes`, `Catwalk & Poses`, `Danses Mixamo`) + onglet `Clips Vidéo (Perso)`.

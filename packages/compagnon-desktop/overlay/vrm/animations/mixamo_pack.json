@@ -237,6 +237,12 @@
           "label": "Démo Salut Mocap",
           "file": "demo_lia_wave.vrma",
           "ms": 4000
+        },
+        {
+          "id": "aeysa_mocap_3d",
+          "label": "Aeysa 3D Mocap",
+          "file": "aeysa_mocap_3d.vrma",
+          "ms": 20000
         }
       ]
     }

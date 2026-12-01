@@ -414,14 +414,48 @@ async def convert_3d_to_vrm_blender(
         return {"ok": False, "error": f"Erreur conversion Blender : {type(exc).__name__}: {exc}"}
 
 
+async def remix_vrm_avatar_blender(
+    base_model: str,
+    name: str,
+    attachments: list[str] | None = None,
+    primary_color: str = "#1E293B",
+    accent_color: str = "#00E5FF",
+    swap_hair_model: str | None = None,
+) -> dict[str, Any]:
+    """Part d'une base .vrm propre (VRoid, Compagnon, Aurora, Mia, Kora_CC0...), greffe des pièces 3D kitbash riggées sur le squelette (horns, halo, cat_ears, visor, headset, wings, pauldrons, cape, backpack, sword_back, tail) et/ou échange la coiffure depuis un autre .vrm, puis exporte .vrm + _godot.glb + fiche boutique."""
+    import httpx
+
+    studio_url = os.getenv("LBG_AVATAR_STUDIO_URL", "http://192.168.0.143:8090")
+    payload: dict[str, Any] = {
+        "base_model": base_model,
+        "name": name,
+        "attachments": list(attachments or []),
+        "primary_color": primary_color,
+        "accent_color": accent_color,
+        "swap_hair_model": swap_hair_model or "",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            resp = await client.post(f"{studio_url}/api/blender/remix_vrm", json=payload)
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"Studio Blender HTTP {resp.status_code}: {resp.text[:300]}"}
+        data = resp.json()
+        data["studio_url"] = f"{studio_url}/"
+        return data
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur remix/kitbash Blender : {type(exc).__name__}: {exc}"}
+
+
 async def video_to_vrma(
     name: str,
     video_path: str | None = None,
     bvh_path: str | None = None,
     label: str | None = None,
+    mode: str = "3d",
+    hands: bool = True,
     max_seconds: float = 20.0,
 ) -> dict[str, Any]:
-    """Convertit une vidéo (libre/perso) ou un .bvh en animation .vrma prête pour Lia."""
+    """Convertit une vidéo (libre/perso) ou un .bvh en animation .vrma 3D (RTMW3D-x) prête pour Lia."""
     ws = get_workspace()
     script = ws / "tools" / "studio_content_engine" / "video_to_vrma.py"
     if not script.is_file():
@@ -429,7 +463,18 @@ async def video_to_vrma(
     py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
     python_exe = str(py_bin) if py_bin.is_file() else "python3"
 
-    cmd = [python_exe, str(script), "--name", name, "--max-seconds", str(max_seconds)]
+    cmd = [
+        python_exe,
+        str(script),
+        "--name",
+        name,
+        "--mode",
+        mode if mode in ("3d", "2d") else "3d",
+        "--max-seconds",
+        str(max_seconds),
+    ]
+    if not hands:
+        cmd.append("--no-hands")
     if bvh_path:
         cmd.extend(["--bvh", bvh_path])
     elif video_path:
@@ -470,6 +515,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "web_search": web_search,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
+    "remix_vrm_avatar_blender": remix_vrm_avatar_blender,
     "video_to_vrma": video_to_vrma,
 }
 
@@ -629,8 +675,46 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "remix_vrm_avatar_blender",
+            "description": "Remix / Kitbash dans Blender 5.2 à partir d'une base .vrm propre (ex: Kora_CC0.vrm, Aurora.vrm, Compagnon.vrm, Mia.vrm, NeonNeko.vrm) : greffe des pièces 3D riggées (horns, halo, cat_ears, visor, headset, wings, pauldrons, cape, backpack, sword_back, tail) et/ou échange la coiffure depuis un autre .vrm, puis exporte .vrm + .glb Godot + fiche boutique.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "base_model": {"type": "string", "description": "Fichier .vrm de base (ex: Aurora.vrm, Kora_CC0.vrm, Compagnon.vrm)"},
+                    "name": {"type": "string", "description": "Nom du nouvel avatar sans espaces (ex: Aurora_Valkyrie)"},
+                    "attachments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "horns",
+                                "halo",
+                                "cat_ears",
+                                "visor",
+                                "headset",
+                                "wings",
+                                "pauldrons",
+                                "cape",
+                                "backpack",
+                                "sword_back",
+                                "tail",
+                            ],
+                        },
+                        "description": "Pièces 3D à greffer sur le squelette VRM",
+                    },
+                    "primary_color": {"type": "string", "description": "Couleur hex armure/métal (ex: #1E293B)"},
+                    "accent_color": {"type": "string", "description": "Couleur hex néon/énergie (ex: #00E5FF)"},
+                    "swap_hair_model": {"type": "string", "description": "Optionnel : nom d'un autre .vrm dont on emprunte la coiffure"},
+                },
+                "required": ["base_model", "name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "video_to_vrma",
-            "description": "Convertit une vidéo libre/perso ou un .bvh en clip .vrma pour Lia.",
+            "description": "Mocap 3D locale (RTMW3D-x) : vidéo libre/perso ou .bvh → clip .vrma pour Lia.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -638,6 +722,8 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "video_path": {"type": "string"},
                     "bvh_path": {"type": "string"},
                     "label": {"type": "string"},
+                    "mode": {"type": "string", "enum": ["3d", "2d"]},
+                    "hands": {"type": "boolean"},
                     "max_seconds": {"type": "number"},
                 },
                 "required": ["name"],

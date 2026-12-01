@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LBG Studios — Virtual Avatar Studio & CAS (Create-An-Avatar)</title>
+<title>LBG Studios — Virtual Avatar Studio & CAS (Create-An-Avatar 3D)</title>
 <style>
   :root {
-    --bg-dark: #0a0e17;
-    --panel-bg: rgba(13, 20, 36, 0.88);
-    --panel-border: rgba(0, 229, 255, 0.25);
+    --bg-dark: #080c16;
+    --panel-bg: rgba(11, 18, 34, 0.92);
+    --panel-border: rgba(0, 229, 255, 0.28);
     --cyan: #00e5ff;
     --pink: #ff007f;
     --neon-green: #00ff66;
     --amber: #ffb300;
+    --purple: #9d4edd;
     --text-main: #e2e8f0;
     --text-muted: #94a3b8;
   }
@@ -27,61 +28,37 @@
     flex-direction: column;
   }
 
-  /* BARRE SUPÉRIEURE (STYLE LES SIMS / CAS) */
+  /* HEADER CAS STYLE SIMS 3/4 */
   header {
-    height: 56px;
-    background: linear-gradient(180deg, rgba(16, 26, 48, 0.95) 0%, rgba(10, 16, 30, 0.9) 100%);
+    height: 58px;
+    background: linear-gradient(180deg, rgba(16, 26, 48, 0.98) 0%, rgba(10, 16, 30, 0.92) 100%);
     border-bottom: 1px solid var(--panel-border);
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
     z-index: 100;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
+  .brand { display: flex; align-items: center; gap: 12px; }
   .brand-logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: 36px; height: 36px; border-radius: 9px;
     background: linear-gradient(135deg, var(--cyan), var(--pink));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 900;
-    font-size: 14px;
-    color: #fff;
-    box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 15px; color: #fff;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
   }
-  .brand-title {
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    color: #fff;
-  }
-  .brand-sub {
-    font-size: 11px;
-    color: var(--cyan);
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-  }
+  .brand-title { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+  .brand-sub { font-size: 10px; color: var(--cyan); text-transform: uppercase; letter-spacing: 1.5px; }
 
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
   .btn {
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     color: var(--text-main);
     padding: 7px 14px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
     display: flex;
@@ -92,7 +69,7 @@
   .btn:hover {
     border-color: var(--cyan);
     color: #fff;
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
   }
   .btn-primary {
     background: linear-gradient(135deg, #0088cc 0%, #00e5ff 100%);
@@ -100,9 +77,7 @@
     color: #051020;
     font-weight: 700;
   }
-  .btn-primary:hover {
-    box-shadow: 0 0 16px rgba(0, 229, 255, 0.6);
-  }
+  .btn-primary:hover { box-shadow: 0 0 18px rgba(0, 229, 255, 0.7); }
   .btn-pink {
     background: linear-gradient(135deg, #cc0066 0%, #ff007f 100%);
     border: none;
@@ -110,74 +85,62 @@
     font-weight: 700;
   }
 
-  /* WORKSPACE PRINCIPAL */
-  .workspace {
-    flex: 1;
-    display: flex;
-    position: relative;
-    overflow: hidden;
-  }
+  /* WORKSPACE */
+  .workspace { flex: 1; display: flex; position: relative; overflow: hidden; }
 
-  /* PANNEAU DE PERSONNALISATION CAS (GAUCHE) */
+  /* SIDEBAR CAS (GAUCHE) */
   .cas-sidebar {
-    width: 380px;
+    width: 390px;
     background: var(--panel-bg);
-    backdrop-filter: blur(16px);
+    backdrop-filter: blur(20px);
     border-right: 1px solid var(--panel-border);
     display: flex;
     flex-direction: column;
     z-index: 50;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 6px 0 28px rgba(0, 0, 0, 0.6);
   }
 
   .cas-nav-tabs {
-    display: flex;
-    background: rgba(8, 12, 22, 0.9);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: rgba(7, 11, 20, 0.95);
     border-bottom: 1px solid var(--panel-border);
-    overflow-x: auto;
   }
   .cas-tab-btn {
-    flex: 1;
-    min-width: 60px;
-    padding: 12px 6px;
+    padding: 9px 4px;
     background: transparent;
     border: none;
+    border-bottom: 2px solid transparent;
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
     color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 10px;
+    font-weight: 700;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     transition: all 0.2s;
-    border-bottom: 2px solid transparent;
   }
-  .cas-tab-btn:hover {
-    color: var(--text-main);
-  }
+  .cas-tab-btn:hover { color: var(--text-main); }
   .cas-tab-btn.active {
     color: var(--cyan);
     border-bottom: 2px solid var(--cyan);
-    background: rgba(0, 229, 255, 0.05);
+    background: rgba(0, 229, 255, 0.06);
   }
-  .cas-tab-btn span.icon {
-    font-size: 16px;
-  }
+  .cas-tab-btn span.icon { font-size: 16px; }
 
   .cas-tab-content {
     flex: 1;
     overflow-y: auto;
-    padding: 20px;
+    padding: 18px;
     display: none;
   }
-  .cas-tab-content.active {
-    display: block;
-  }
+  .cas-tab-content.active { display: block; }
 
   .section-title {
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 1px;
     color: var(--cyan);
@@ -186,9 +149,7 @@
     align-items: center;
     gap: 6px;
   }
-  .form-group {
-    margin-bottom: 16px;
-  }
+  .form-group { margin-bottom: 15px; }
   .form-label {
     display: block;
     font-size: 11px;
@@ -198,23 +159,19 @@
   }
   .form-control {
     width: 100%;
-    background: rgba(10, 16, 30, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(10, 16, 30, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     color: #fff;
     padding: 8px 12px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 11px;
     outline: none;
     transition: border 0.2s;
   }
-  .form-control:focus {
-    border-color: var(--cyan);
-  }
+  .form-control:focus { border-color: var(--cyan); }
 
-  /* SLIDERS FAÇON LES SIMS */
-  .slider-row {
-    margin-bottom: 14px;
-  }
+  /* SLIDERS */
+  .slider-row { margin-bottom: 13px; }
   .slider-header {
     display: flex;
     justify-content: space-between;
@@ -222,7 +179,7 @@
     margin-bottom: 4px;
   }
   .slider-header .name { color: var(--text-main); }
-  .slider-header .val { color: var(--cyan); font-family: monospace; }
+  .slider-header .val { color: var(--cyan); font-family: monospace; font-weight: 700; }
   .slider-input {
     width: 100%;
     -webkit-appearance: none;
@@ -240,30 +197,63 @@
     border-radius: 50%;
     background: var(--cyan);
     cursor: pointer;
-    box-shadow: 0 0 8px var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
   }
 
-  /* PALETTES DE COULEURS */
-  .palette-grid {
+  /* BOUTONS D'ANIMATION & CHORÉGRAPHIE */
+  .motion-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
-    margin-top: 8px;
+    margin-bottom: 14px;
   }
-  .palette-item {
-    aspect-ratio: 1;
+  .btn-motion {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-main);
+    padding: 8px 10px;
     border-radius: 6px;
-    border: 2px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
     cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s;
   }
-  .palette-item:hover { transform: scale(1.1); }
-  .palette-item.active {
-    border-color: #fff;
-    box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+  .btn-motion:hover {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.1);
+    color: #fff;
+  }
+  .btn-motion.active {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.2);
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+    color: #fff;
   }
 
-  /* ACCESSOIRES MODULAIRES */
+  /* SHOWS CONCERT */
+  .show-card {
+    background: linear-gradient(135deg, rgba(157, 78, 221, 0.15) 0%, rgba(255, 0, 127, 0.15) 100%);
+    border: 1px solid rgba(255, 0, 127, 0.3);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.2s;
+  }
+  .show-card:hover {
+    border-color: var(--pink);
+    box-shadow: 0 0 16px rgba(255, 0, 127, 0.4);
+    transform: translateY(-1px);
+  }
+
+  /* ACCESSOIRES */
   .accessory-card {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid rgba(255, 255, 255, 0.1);
@@ -286,19 +276,22 @@
     box-shadow: 0 0 12px rgba(0, 229, 255, 0.2);
   }
 
-  /* VIEWPORT 3D (CENTRE / DROITE) */
+  /* VIEWPORT 3D (DROITE) */
   #viewport-container {
     flex: 1;
     position: relative;
-    background: radial-gradient(circle at center, #111a2e 0%, #060911 100%);
+    background: radial-gradient(circle at center, #10192e 0%, #050812 100%);
+    overflow: hidden;
   }
-  #webgl-canvas {
+  #avatar-host {
     width: 100%;
     height: 100%;
-    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
-  /* OVERLAY HUD CAMÉRA & DÉCOR */
+  /* OVERLAY HUD */
   .viewport-hud {
     position: absolute;
     top: 16px;
@@ -308,9 +301,9 @@
     z-index: 20;
   }
   .hud-badge {
-    background: rgba(10, 16, 30, 0.75);
+    background: rgba(10, 16, 30, 0.82);
     border: 1px solid rgba(0, 229, 255, 0.3);
-    backdrop-filter: blur(8px);
+    backdrop-filter: blur(10px);
     padding: 6px 12px;
     border-radius: 20px;
     font-size: 11px;
@@ -323,18 +316,18 @@
 
   .cam-controls-bar {
     position: absolute;
-    bottom: 20px;
+    bottom: 22px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(10, 16, 30, 0.85);
+    background: rgba(10, 16, 30, 0.9);
     border: 1px solid var(--panel-border);
-    backdrop-filter: blur(12px);
+    backdrop-filter: blur(14px);
     border-radius: 30px;
-    padding: 6px 12px;
+    padding: 6px 14px;
     display: flex;
     gap: 6px;
     z-index: 20;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.7);
   }
   .cam-btn {
     background: transparent;
@@ -352,32 +345,142 @@
     background: var(--cyan);
     color: #051020;
     font-weight: 700;
-    box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.6);
   }
 
-  /* NOTIFICATION TOAST */
+  /* TOAST */
   #toast {
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: rgba(15, 23, 42, 0.95);
+    background: rgba(15, 23, 42, 0.96);
     border: 1px solid var(--cyan);
     color: #fff;
     padding: 12px 20px;
     border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
-    box-shadow: 0 8px 32px rgba(0, 229, 255, 0.3);
+    box-shadow: 0 8px 32px rgba(0, 229, 255, 0.35);
     opacity: 0;
     transform: translateY(20px);
     transition: all 0.3s ease;
     z-index: 999;
     pointer-events: none;
   }
-  #toast.show {
-    opacity: 1;
-    transform: translateY(0);
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ÉDITEUR VROID / SIMS CAS : PALETTES, COLOR PICKERS & MATÉRIAUX */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
   }
+  .swatch {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .swatch:hover { transform: scale(1.12); border-color: #fff; }
+  .swatch.active { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+
+  .color-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 7px 10px;
+    border-radius: 7px;
+    margin-bottom: 10px;
+  }
+  .color-picker-row label {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .color-picker-row input[type="color"] {
+    width: 34px;
+    height: 24px;
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .btn-mini {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text-main);
+    padding: 4px 8px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-mini:hover { border-color: var(--cyan); color: #fff; }
+  .btn-mini.active { background: rgba(0, 229, 255, 0.2); border-color: var(--cyan); color: var(--cyan); }
+
+  .mat-card {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+  }
+  .mat-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .mat-card-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mat-card-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--text-muted);
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+  .toggle-pill input { accent-color: var(--cyan); cursor: pointer; }
+
+  #viewport-container { cursor: grab; }
+  #viewport-container.dragging { cursor: grabbing; }
+  .orbit-hint {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: rgba(8, 12, 22, 0.75);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    backdrop-filter: blur(8px);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 10px;
+    color: var(--text-muted);
+    z-index: 30;
+    pointer-events: none;
+  }
+  .orbit-hint b { color: var(--cyan); }
 </style>
 </head>
 <body>
@@ -388,23 +491,32 @@
     <div class="brand-logo">LBG</div>
     <div>
       <div class="brand-title">LBG Studio · CAS & Virtual Stage</div>
-      <div class="brand-sub">Générateur d'Avatars VRM & Tournage Virtuel 3D</div>
+      <div class="brand-sub">Créateur d'Avatars VRM & Tournage Virtuel 3D</div>
     </div>
   </div>
 
   <div class="header-actions">
-    <select id="roster-select" class="form-control" style="width: 180px; padding: 6px 10px;">
-      <option value="lia">Lia (Tech Host)</option>
-      <option value="kaelen">Kaelen (Hardware)</option>
-      <option value="nyx">Nyx (Cyber / Code)</option>
-      <option value="mia">Mia (Chanteuse 3D)</option>
-      <option value="__new__">+ Nouvel Avatar</option>
+    <select id="roster-select" class="form-control" style="width: 190px; padding: 6px 10px;">
+      <option value="lia" data-model="Compagnon.vrm">Lia (Tech Host Principale)</option>
+      <option value="kaelen" data-model="Saiyan4.vrm">Kaelen (Hardware & Homelab)</option>
+      <option value="nyx" data-model="LadyKoi.vrm">Nyx (Cyber & Code MMO)</option>
+      <option value="mia" data-model="Mia.vrm">Mia (Chanteuse 3D Cyber)</option>
+      <option value="neon" data-model="NeonNeko.vrm">Neon Neko (Cyberpunk)</option>
+      <option value="aurora" data-model="Aurora.vrm">Aurora (Élégante)</option>
+      <option value="rebecca" data-model="Rebecca.vrm">Rebecca (Techwear)</option>
+      <option value="__new__">+ Nouvel Avatar (CAS)</option>
     </select>
     <button class="btn" id="btn-randomize" title="Générer aléatoirement un avatar">
       <span>🎲</span> Aléatoire
     </button>
     <button class="btn" id="btn-genetics" title="Jouer avec la génétique : dupliquer avec variations">
       <span>🧬</span> Génétique
+    </button>
+    <button class="btn" id="btn-open-factory" style="border-color: rgba(0, 255, 102, 0.55); color: #86efac;" title="Créer un avatar 100% original CC0 dans Blender 5.2 ou convertir un GLB Tripo3D en VRM">
+      <span>🪄</span> Usine Blender
+    </button>
+    <button class="btn" id="btn-export-vrm" style="border-color: rgba(157, 78, 221, 0.7); color: #e9d5ff;" title="Exporter les modifications en un nouveau fichier .VRM réutilisable partout">
+      <span>📦</span> Exporter .VRM
     </button>
     <button class="btn btn-primary" id="btn-save" title="Enregistrer dans config/avatars_roster.json">
       <span>💾</span> Enregistrer
@@ -413,25 +525,33 @@
 </header>
 
 <div class="workspace">
-  <!-- PANNEAU DE CONTRÔLE CAS FAÇON LES SIMS (GAUCHE) -->
+  <!-- SIDEBAR CAS (GAUCHE) -->
   <aside class="cas-sidebar">
-    <!-- ONGLETS DE NAVIGATION CAS -->
+    <!-- ONGLETS (GRILLE 4x2 FAÇON VROID / SIMS CAS) -->
     <div class="cas-nav-tabs">
       <button class="cas-tab-btn active" data-tab="tab-bases">
         <span class="icon">👤</span>
         <span>Bases</span>
       </button>
+      <button class="cas-tab-btn" data-tab="tab-appearance">
+        <span class="icon">🎨</span>
+        <span>Visage/Peau</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-outfit">
+        <span class="icon">👕</span>
+        <span>Vêtements</span>
+      </button>
       <button class="cas-tab-btn" data-tab="tab-morphology">
         <span class="icon">📐</span>
         <span>Morpho</span>
       </button>
-      <button class="cas-tab-btn" data-tab="tab-style">
-        <span class="icon">🎨</span>
-        <span>Style</span>
-      </button>
       <button class="cas-tab-btn" data-tab="tab-accessories">
         <span class="icon">👓</span>
         <span>Accessoires</span>
+      </button>
+      <button class="cas-tab-btn" data-tab="tab-animations">
+        <span class="icon">💃</span>
+        <span>Danses</span>
       </button>
       <button class="cas-tab-btn" data-tab="tab-voice">
         <span class="icon">🎙️</span>
@@ -439,7 +559,7 @@
       </button>
       <button class="cas-tab-btn" data-tab="tab-stage">
         <span class="icon">🎬</span>
-        <span>Studio</span>
+        <span>Plateau</span>
       </button>
     </div>
 
@@ -455,17 +575,19 @@
         <input type="text" id="avatar-role" class="form-control" value="Animatrice Principale & IA Tech">
       </div>
       <div class="form-group">
-        <label class="form-label">Modèle VRM de base</label>
+        <label class="form-label">Modèle VRM de base (13+ modèles locaux)</label>
         <select id="vrm-model-select" class="form-control">
-          <option value="Compagnon.vrm">Compagnon (Lia original)</option>
-          <option value="Saiyan4.vrm">Saiyan 4 (Robuste masculin)</option>
-          <option value="LadyKoi.vrm">Lady Koi (Stylé cyber)</option>
-          <option value="Mia.vrm">Mia (Anime vocaliste)</option>
-          <option value="NeonNeko.vrm">Neon Neko (Cyberpunk)</option>
-          <option value="Aurora.vrm">Aurora (Élégante)</option>
-          <option value="Rebecca.vrm">Rebecca (Moderne)</option>
-          <option value="Anna.vrm">Anna (Classique)</option>
+          <option value="Compagnon.vrm">Compagnon.vrm</option>
+          <option value="Base_Vita_CC0.vrm">Base_Vita_CC0.vrm</option>
+          <option value="Base_Shibu_CC0.vrm">Base_Shibu_CC0.vrm</option>
+          <option value="Base_Victoria_CC0.vrm">Base_Victoria_CC0.vrm</option>
+          <option value="Base_DarkShibu_CC0.vrm">Base_DarkShibu_CC0.vrm</option>
+          <option value="Aurora.vrm">Aurora.vrm</option>
+          <option value="Mia.vrm">Mia.vrm</option>
         </select>
+        <div id="vrm-meta-badge" style="margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,229,255,0.06); border:1px solid rgba(0,229,255,0.2); font-size:10px; color:var(--text-muted); line-height:1.4;">
+          Chargement des métadonnées VRM...
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">Genre & Silhouette</label>
@@ -475,358 +597,1824 @@
           <option value="android">Androïde / Cyborg</option>
         </select>
       </div>
-    </div>
-
-    <!-- CONTENU ONGLET 2 : MORPHOLOGIE DU CORPS & VISAGE -->
-    <div id="tab-morphology" class="cas-tab-content">
-      <div class="section-title"><span>📐</span> Stature & Proportions Corporelles</div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Hauteur / Stature</span>
-          <span class="val" id="val-height">1.00</span>
-        </div>
-        <input type="range" id="slider-height" class="slider-input" min="0.85" max="1.15" step="0.01" value="1.00">
-      </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Largeur des Épaules</span>
-          <span class="val" id="val-shoulders">1.00</span>
-        </div>
-        <input type="range" id="slider-shoulders" class="slider-input" min="0.85" max="1.25" step="0.01" value="1.00">
-      </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Musculature / Carrure Torse</span>
-          <span class="val" id="val-chest">1.00</span>
-        </div>
-        <input type="range" id="slider-chest" class="slider-input" min="0.85" max="1.30" step="0.01" value="1.00">
-      </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Tour de Taille & Hanches</span>
-          <span class="val" id="val-hips">1.00</span>
-        </div>
-        <input type="range" id="slider-hips" class="slider-input" min="0.85" max="1.20" step="0.01" value="1.00">
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <button class="btn" id="btn-reset-all-edits" style="flex:1; justify-content:center;">
+          <span>🔄</span> Reset retouches
+        </button>
+        <button class="btn" id="btn-delete-vrm" title="Supprimer le modèle sélectionné de la bibliothèque" style="border-color:rgba(255,42,133,0.45); color:#ff7eb6;">
+          <span>🗑️</span>
+        </button>
       </div>
 
-      <div class="section-title" style="margin-top: 24px;"><span>😊</span> Expressions Faciales de Base</div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Sourire (Joy)</span>
-          <span class="val" id="val-exp-joy">0.00</span>
-        </div>
-        <input type="range" id="slider-exp-joy" class="slider-input" min="0" max="1" step="0.05" value="0.00">
-      </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Regard Déterminé / Sérieux</span>
-          <span class="val" id="val-exp-angry">0.00</span>
-        </div>
-        <input type="range" id="slider-exp-angry" class="slider-input" min="0" max="1" step="0.05" value="0.00">
-      </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Expression Amusée (Fun)</span>
-          <span class="val" id="val-exp-fun">0.00</span>
-        </div>
-        <input type="range" id="slider-exp-fun" class="slider-input" min="0" max="1" step="0.05" value="0.00">
-      </div>
-    </div>
-
-    <!-- CONTENU ONGLET 3 : STYLE & TEINTES -->
-    <div id="tab-style" class="cas-tab-content">
-      <div class="section-title"><span>🎨</span> Teinte de Peau (Palettes CAS)</div>
-      <div class="palette-grid" id="skin-palettes">
-        <div class="palette-item active" style="background: #FFE0D0;" data-color="#FFE0D0" title="Peau Claire"></div>
-        <div class="palette-item" style="background: #F5C6A5;" data-color="#F5C6A5" title="Peau Pêche"></div>
-        <div class="palette-item" style="background: #D8A07A;" data-color="#D8A07A" title="Peau Mate"></div>
-        <div class="palette-item" style="background: #8B5A2B;" data-color="#8B5A2B" title="Peau Foncée"></div>
-        <div class="palette-item" style="background: #3B2412;" data-color="#3B2412" title="Peau Sombre"></div>
-        <!-- Palettes Supernatural / Cyberpunk -->
-        <div class="palette-item" style="background: #00E5FF;" data-color="#00E5FF" title="Cyber Cyan"></div>
-        <div class="palette-item" style="background: #9B59B6;" data-color="#9B59B6" title="Pourpre Supernatural"></div>
-        <div class="palette-item" style="background: #2ECC71;" data-color="#2ECC71" title="Végésim Vert"></div>
-        <div class="palette-item" style="background: #E74C3C;" data-color="#E74C3C" title="Cyborg Rouge"></div>
-        <div class="palette-item" style="background: #E0E0E0;" data-color="#E0E0E0" title="Androïde Céramique"></div>
-      </div>
-
-      <div class="section-title" style="margin-top: 24px;"><span>👁️</span> Couleur des Yeux</div>
-      <input type="color" id="picker-eyes" class="form-control" style="height: 38px; padding: 2px;" value="#00FFCC">
-
-      <div class="section-title" style="margin-top: 20px;"><span>💇</span> Couleur des Cheveux</div>
-      <input type="color" id="picker-hair" class="form-control" style="height: 38px; padding: 2px;" value="#00E5FF">
-    </div>
-
-    <!-- CONTENU ONGLET 4 : ACCESSOIRES 3D MODULAIRES -->
-    <div id="tab-accessories" class="cas-tab-content">
-      <div class="section-title"><span>👓</span> Équipements & Props 3D GLB</div>
-      <div class="accessory-card active" data-acc="visor">
-        <div>
-          <div style="font-weight: 700; font-size: 12px;">🕶️ Visière HUD Cyber</div>
-          <div style="font-size: 10px; color: var(--text-muted);">Affichage holographique sur les yeux</div>
-        </div>
-        <input type="checkbox" id="check-visor" checked>
-      </div>
-      <div class="accessory-card active" data-acc="datapad">
-        <div>
-          <div style="font-weight: 700; font-size: 12px;">📱 Datapad Holographique</div>
-          <div style="font-size: 10px; color: var(--text-muted);">Écran terminal en main gauche</div>
-        </div>
-        <input type="checkbox" id="check-datapad" checked>
-      </div>
-      <div class="accessory-card" data-acc="headset">
-        <div>
-          <div style="font-weight: 700; font-size: 12px;">🎧 Oreillette Neurale</div>
-          <div style="font-size: 10px; color: var(--text-muted);">Communication régie & monitoring</div>
-        </div>
-        <input type="checkbox" id="check-headset">
-      </div>
-    </div>
-
-    <!-- CONTENU ONGLET 5 : VOIX NEURALE & AUDIO -->
-    <div id="tab-voice" class="cas-tab-content">
-      <div class="section-title"><span>🎙️</span> Voix Neurale Haute Définition</div>
+      <div class="section-title" style="margin-top:18px;"><span>📤</span> Importer une Base .VRM (VRoid Studio)</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:8px; line-height:1.4;">
+        Dépose directement un fichier <b>.vrm</b> exporté depuis <b>VRoid Studio</b> (100 % commercial) : il s'ajoute à la bibliothèque et devient prêt pour l'éditeur CAS et le Remix Blender.
+      </p>
       <div class="form-group">
-        <label class="form-label">Profil Vocal Edge TTS</label>
-        <select id="voice-select" class="form-control">
-          <option value="fr-FR-VivienneMultilingualNeural">Vivienne (Lia · Dynamique & Chaleureuse)</option>
-          <option value="fr-FR-HenriNeural">Henri (Kaelen · Grave & Posé, Homelab)</option>
-          <option value="fr-FR-RemyMultilingualNeural">Rémy (Dynamique, Créateur Tech)</option>
-          <option value="fr-FR-DeniseNeural">Denise (Nyx · Précise & Journalistique)</option>
-          <option value="fr-FR-EloiseNeural">Éloïse (Mia · Douce, Mélodieuse, Chant)</option>
-          <option value="fr-FR-LucienMultilingualNeural">Lucien (Neutre & Pédagogique)</option>
-        </select>
+        <input type="file" id="vrm-upload-file" class="form-control" accept=".vrm">
       </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Hauteur Tonale (Pitch)</span>
-          <span class="val" id="val-pitch">0 Hz</span>
-        </div>
-        <input type="range" id="slider-pitch" class="slider-input" min="-30" max="30" step="1" value="0">
+      <div class="form-group">
+        <input type="text" id="vrm-upload-name" class="form-control" placeholder="Nom dans la bibliothèque (ex: Base_Perso_01)">
       </div>
-      <div class="slider-row">
-        <div class="slider-header">
-          <span class="name">Vitesse d'Élocution (Rate)</span>
-          <span class="val" id="val-rate">+4 %</span>
-        </div>
-        <input type="range" id="slider-rate" class="slider-input" min="-20" max="30" step="1" value="4">
-      </div>
-      <button class="btn btn-primary" id="btn-test-voice" style="width: 100%; justify-content: center; margin-top: 10px;">
-        <span>🔊</span> Tester la Voix avec Lip-Sync
+      <button class="btn btn-primary" id="btn-upload-vrm" style="width:100%; justify-content:center;">
+        <span>📥</span> Importer ce .VRM dans le Studio
       </button>
     </div>
 
-    <!-- CONTENU ONGLET 6 : STUDIO DE TOURNAGE & DÉCORS -->
+    <!-- CONTENU SPÉCIAL : USINE BLENDER 5.2 (REMIX KITBASH + MPFB2 CC0 + IMPORT TRIPO3D/GLB -> VRM) -->
+    <div id="tab-factory" class="cas-tab-content">
+      <div class="section-title"><span>🧩</span> Remix / Kitbash sur Base VRM Propre (Blender)</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:10px; line-height:1.4;">
+        Pars d'un avatar <b>.vrm</b> déjà propre (VRoid Studio, Compagnon, Aurora, Mia…), greffe des pièces 3D riggées sur son squelette et/ou échange sa coiffure, puis exporte un nouveau <b>.VRM + .GLB Godot + Fiche Boutique</b> sans casser le rig ni les expressions.
+      </p>
+      <div class="form-group">
+        <label class="form-label">Base VRM propre</label>
+        <select id="rf-base-model" class="form-control">
+          <option value="Aurora.vrm">Aurora.vrm</option>
+          <option value="Compagnon.vrm">Compagnon.vrm</option>
+          <option value="Mia.vrm">Mia.vrm</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom du nouvel avatar remixé</label>
+        <input type="text" id="rf-name" class="form-control" value="Aurora_Cyber">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pièces 3D Kitbash à greffer sur le squelette</label>
+        <div id="rf-attachments-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px;">
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="wings" checked><span>🪽 Ailes Cyber</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="halo" checked><span>😇 Halo Néon</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="sword_back"><span>⚔️ Épée Dos</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="horns"><span>😈 Cornes</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="cat_ears"><span>🐱 Oreilles Chat</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="visor"><span>🕶️ Visière Cyber</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="headset"><span>🎧 Casque Sci-Fi</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="pauldrons"><span>🛡️ Épaulières</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="cape"><span>🦸 Cape Dos</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="backpack"><span>🎒 Jetpack / Sac</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="tail"><span>🦊 Queue Animée</span></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Échanger la coiffure depuis un autre .vrm (optionnel)</label>
+        <select id="rf-swap-hair" class="form-control">
+          <option value="">— Garder la coiffure de la base —</option>
+        </select>
+      </div>
+      <div class="color-picker-row"><label>Couleur Armure / Métal</label><input type="color" id="rf-primary" value="#1E293B"></div>
+      <div class="color-picker-row"><label>Couleur Néon / Énergie</label><input type="color" id="rf-accent" value="#00E5FF"></div>
+      <button class="btn btn-primary" id="btn-rf-remix" style="width:100%; justify-content:center; margin-top:4px;">
+        <span>🧩</span> Lancer le Remix / Kitbash dans Blender
+      </button>
+
+      <div id="bf-result-box" style="display:none; margin-top:12px; padding:10px; border-radius:8px; background:rgba(0,255,102,0.08); border:1px solid rgba(0,255,102,0.35); font-size:11px;">
+      </div>
+
+      <div class="section-title" style="margin-top:22px;"><span>🪄</span> Créer un Avatar 100% Original CC0 (Blender + MPFB2)</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:10px; line-height:1.4;">
+        Génère un personnage riggé 52 bones (<b>.VRM 1.0 + .GLB Godot + Fiche Boutique BOOTH/Gumroad</b>) 100% vendable (licence CC0), aussi pilotable par <b>Gladys</b> dans le chat.
+      </p>
+      <div class="form-group">
+        <label class="form-label">Nom du nouveau personnage</label>
+        <input type="text" id="bf-name" class="form-control" value="LBG_Avatar">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Genre (0 = Féminin · 1 = Masculin)</span><span class="val" id="bf-val-gender">0.20</span></div>
+        <input type="range" id="bf-gender" class="slider-input" min="0" max="1" step="0.05" value="0.20">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Musculature</span><span class="val" id="bf-val-muscle">0.60</span></div>
+        <input type="range" id="bf-muscle" class="slider-input" min="0" max="1" step="0.05" value="0.60">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Poids / Corpulence</span><span class="val" id="bf-val-weight">0.45</span></div>
+        <input type="range" id="bf-weight" class="slider-input" min="0" max="1" step="0.05" value="0.45">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Stature</span><span class="val" id="bf-val-height">0.60</span></div>
+        <input type="range" id="bf-height" class="slider-input" min="0" max="1" step="0.05" value="0.60">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Peau Haute Définition (CC0 PBR)</label>
+        <select id="bf-skin-preset" class="form-control">
+          <option value="">Auto (selon genre & âge)</option>
+          <option value="Young caucasian female">Jeune Femme (Clair)</option>
+          <option value="Young caucasian male">Jeune Homme (Clair)</option>
+          <option value="Young asian female">Jeune Femme (Asiatique)</option>
+          <option value="Young asian male">Jeune Homme (Asiatique)</option>
+          <option value="Young african female">Jeune Femme (Ébène)</option>
+          <option value="Young african male">Jeune Homme (Ébène)</option>
+          <option value="Callharvey3d midtoned female">Femme (Hâlée / Médium)</option>
+          <option value="Toon01">Style Toon / Stylisé</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Coiffure 3D CC0 (35 modèles installés)</label>
+        <select id="bf-hair-preset" class="form-control">
+          <option value="">Auto (selon genre)</option>
+          <option value="Toigo blunt bob with bangs">Carré avec frange (Blunt Bob)</option>
+          <option value="Learning anime hair">Coiffure Anime</option>
+          <option value="Ponytail01">Queue de cheval</option>
+          <option value="Long01">Cheveux longs lisses</option>
+          <option value="Braid01">Tresse classique</option>
+          <option value="Elvs double mh braid">Double tresse</option>
+          <option value="Bob01">Carré court (Bob)</option>
+          <option value="Short04">Court masculin stylé</option>
+          <option value="Cortu short messy hair">Court décoiffé (Messy)</option>
+          <option value="Afro01">Afro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tenue Complète 3D CC0 (65 vêtements)</label>
+        <select id="bf-outfit" class="form-control">
+          <option value="casual_female">Casual Femme + Bottines</option>
+          <option value="sport_cyber">Tenue Sport / Cyber + Baskets</option>
+          <option value="anime_casual">Col roulé + Pantalon + Bottines</option>
+          <option value="elegant_female">Costume Tailleur Femme</option>
+          <option value="casual_male">Casual Homme + Bottines</option>
+          <option value="street_tech">T-shirt + Pantalon laine + Bottines</option>
+          <option value="elegant_male">Costume Cravate Homme + Chaussures</option>
+        </select>
+      </div>
+      <div class="color-picker-row"><label>Teinte Cheveux (laisser blanc = naturel)</label><input type="color" id="bf-hair" value="#ffffff"></div>
+      <div class="color-picker-row"><label>Teinte Tenue Haut (blanc = naturel)</label><input type="color" id="bf-top" value="#ffffff"></div>
+      <button class="btn btn-primary" id="btn-bf-create" style="width:100%; justify-content:center; margin-top:4px;">
+        <span>⚡</span> Générer dans Blender (.VRM + .GLB Godot)
+      </button>
+
+      <div class="section-title" style="margin-top:22px;"><span>🔄</span> Importer Tripo3D / GLB / FBX → VRM 1.0</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:8px; line-height:1.4;">
+        Dépose un fichier <b>.glb</b> ou <b>.fbx</b> (Tripo3D, Meshy, Mixamo) : Blender l'auto-rigge en 52 bones si nécessaire et l'exporte en VRM 1.0 + GLB Godot.
+      </p>
+      <div class="form-group">
+        <label class="form-label">Fichier 3D (.glb, .fbx)</label>
+        <input type="file" id="bf-upload-file" class="form-control" accept=".glb,.gltf,.fbx,.vrm">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom de sortie (optionnel)</label>
+        <input type="text" id="bf-upload-name" class="form-control" placeholder="ex: Tripo_CyberSamurai">
+      </div>
+      <button class="btn" id="btn-bf-convert" style="width:100%; justify-content:center; border-color:var(--cyan); color:var(--cyan);">
+        <span>🚀</span> Convertir en VRM 1.0 + GLB Godot
+      </button>
+    </div>
+
+    <!-- CONTENU ONGLET 2 : VISAGE, PEAU, CHEVEUX & YEUX (STYLE VROID / SIMS) -->
+    <div id="tab-appearance" class="cas-tab-content">
+      <div class="section-title"><span>🧴</span> Teint de Peau (Réaliste & Fantastique)</div>
+      <div class="swatch-grid" id="skin-swatches">
+        <button class="swatch" data-skin="#FFF0E5" style="background:#FFF0E5" title="Porcelaine"></button>
+        <button class="swatch" data-skin="#FAD8C0" style="background:#FAD8C0" title="Clair chaud"></button>
+        <button class="swatch" data-skin="#E8B896" style="background:#E8B896" title="Médium"></button>
+        <button class="swatch" data-skin="#C6865A" style="background:#C6865A" title="Hâlé / Doré"></button>
+        <button class="swatch" data-skin="#8D5524" style="background:#8D5524" title="Ambre foncé"></button>
+        <button class="swatch" data-skin="#4A2B18" style="background:#4A2B18" title="Ébène"></button>
+        <button class="swatch" data-skin="#A8D8FF" style="background:#A8D8FF" title="Androïde Azur"></button>
+        <button class="swatch" data-skin="#7CE8D8" style="background:#7CE8D8" title="Turquoise (Sims)"></button>
+        <button class="swatch" data-skin="#C4A0FF" style="background:#C4A0FF" title="Elfe Violet"></button>
+        <button class="swatch" data-skin="#96E6A1" style="background:#96E6A1" title="Végésim / Alien"></button>
+        <button class="swatch" data-skin="#FF9E80" style="background:#FF9E80" title="Solaire Orange"></button>
+        <button class="swatch" data-skin="#D6DCE8" style="background:#D6DCE8" title="Vampire Pâle"></button>
+      </div>
+      <div class="color-picker-row">
+        <label>Peau personnalisée</label>
+        <input type="color" id="color-skin" value="#FAD8C0">
+        <button class="btn-mini" id="btn-reset-skin">Reset</button>
+      </div>
+      <label class="toggle-pill">
+        <input type="checkbox" id="chk-vroid-recolor-skin" checked>
+        <span>Recoloration VRoid complète (remplace même les peaux déjà teintées)</span>
+      </label>
+
+      <div class="section-title" style="margin-top: 14px;"><span>💇</span> Cheveux & Reflets</div>
+      <div class="swatch-grid" id="hair-swatches">
+        <button class="swatch" data-hair="#1A1D24" style="background:#1A1D24" title="Noir Corbeau"></button>
+        <button class="swatch" data-hair="#5A3825" style="background:#5A3825" title="Châtain"></button>
+        <button class="swatch" data-hair="#E6C27A" style="background:#E6C27A" title="Blond Doré"></button>
+        <button class="swatch" data-hair="#E8EEF5" style="background:#E8EEF5" title="Argent / Blanc"></button>
+        <button class="swatch" data-hair="#D64527" style="background:#D64527" title="Roux Flamboyant"></button>
+        <button class="swatch" data-hair="#FF4DA6" style="background:#FF4DA6" title="Rose Pop Idol"></button>
+        <button class="swatch" data-hair="#00E5FF" style="background:#00E5FF" title="Cyan Cyber"></button>
+        <button class="swatch" data-hair="#7B2CBF" style="background:#7B2CBF" title="Violet Néon"></button>
+        <button class="swatch" data-hair="#1E40AF" style="background:#1E40AF" title="Bleu Nuit"></button>
+        <button class="swatch" data-hair="#10B981" style="background:#10B981" title="Émeraude"></button>
+        <button class="swatch" data-hair="#DC2626" style="background:#DC2626" title="Rouge Sang"></button>
+        <button class="swatch" data-hair="#F59E0B" style="background:#F59E0B" title="Or Super Saiyan"></button>
+      </div>
+      <div class="color-picker-row">
+        <label>Cheveux (couleur)</label>
+        <input type="color" id="color-hair" value="#00E5FF">
+        <button class="btn-mini" id="btn-reset-hair">Reset</button>
+      </div>
+      <label class="toggle-pill">
+        <input type="checkbox" id="chk-vroid-recolor-hair" checked>
+        <span>Recoloration VRoid des mèches (efficace même sur cheveux noirs)</span>
+      </label>
+
+      <div class="section-title" style="margin-top: 14px;"><span>👁️</span> Yeux, Lèvres & Maquillage</div>
+      <div class="color-picker-row">
+        <label>Couleur des Iris</label>
+        <input type="color" id="color-eyes" value="#00E5FF">
+        <button class="btn-mini" id="btn-reset-eyes">Reset</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="name">Éclat Néon des Yeux (Émissif)</span>
+          <span class="val" id="val-eye-glow">0.0</span>
+        </div>
+        <input type="range" id="slider-eye-glow" class="slider-input" min="0" max="3.5" step="0.1" value="0">
+      </div>
+      <div class="color-picker-row">
+        <label>Sourcils</label>
+        <input type="color" id="color-brows" value="#2B2D42">
+        <button class="btn-mini" id="btn-reset-brows">Reset</button>
+      </div>
+      <div class="color-picker-row">
+        <label>Rouge à lèvres / Bouche</label>
+        <input type="color" id="color-lips" value="#D96B84">
+        <button class="btn-mini" id="btn-reset-lips">Reset</button>
+      </div>
+
+      <div class="section-title" style="margin-top: 14px;"><span>✨</span> Traits Faciaux Permanents (VRoid Morphs)</div>
+      <div id="facial-morphs-container">
+        <div class="slider-row">
+          <div class="slider-header"><span class="name">Grands Yeux (Ouverture)</span><span class="val" id="val-morph-eye-spread">0.00</span></div>
+          <input type="range" class="slider-input facial-morph-slider" data-morph="Fcl_EYE_Spread" data-val-id="val-morph-eye-spread" min="0" max="1" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span class="name">Sourire Naturel</span><span class="val" id="val-morph-mth-up">0.00</span></div>
+          <input type="range" class="slider-input facial-morph-slider" data-morph="Fcl_MTH_Up" data-val-id="val-morph-mth-up" min="0" max="1" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span class="name">Bouche Fine / Petite</span><span class="val" id="val-morph-mth-small">0.00</span></div>
+          <input type="range" class="slider-input facial-morph-slider" data-morph="Fcl_MTH_Small" data-val-id="val-morph-mth-small" min="0" max="1" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span class="name">Canines Vampire / Neko</span><span class="val" id="val-morph-fang">0.00</span></div>
+          <input type="range" class="slider-input facial-morph-slider" data-morph="Fcl_HA_Fung1" data-val-id="val-morph-fang" min="0" max="1" step="0.05" value="0">
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 3 : VÊTEMENTS & CRÉER UN STYLE (SIMS 3 / VROID) -->
+    <div id="tab-outfit" class="cas-tab-content">
+      <div class="section-title"><span>👕</span> Atelier Tenues & Pièces du Modèle</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:12px; line-height:1.4;">
+        Chaque vêtement et accessoire intégré au fichier VRM est listé ci-dessous. Change sa couleur (style <i>Créer un Style</i>) ou masque-le en un clic.
+      </p>
+      <div id="outfit-materials-list">
+        <div style="font-size:11px; color:var(--text-muted);">Chargement des matériaux du modèle...</div>
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 4 : MORPHOLOGIE COMPLÈTE & EXPRESSIONS -->
+    <div id="tab-morphology" class="cas-tab-content">
+      <div class="section-title" style="justify-content:space-between;">
+        <span><span>📐</span> Proportions Corporelles (Raw Bones)</span>
+        <button class="btn-mini" id="btn-reset-morpho">Reset</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Stature / Taille Globale</span><span class="val" id="val-height">1.00</span></div>
+        <input type="range" id="slider-height" class="slider-input morpho-slider" data-part="height" min="0.80" max="1.20" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Taille de la Tête (Réaliste ↔ Anime)</span><span class="val" id="val-head">1.00</span></div>
+        <input type="range" id="slider-head" class="slider-input morpho-slider" data-part="head" min="0.75" max="1.30" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Largeur des Épaules / Carrure</span><span class="val" id="val-shoulders">1.00</span></div>
+        <input type="range" id="slider-shoulders" class="slider-input morpho-slider" data-part="shoulders" min="0.80" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Buste / Poitrine</span><span class="val" id="val-chest">1.00</span></div>
+        <input type="range" id="slider-chest" class="slider-input morpho-slider" data-part="chest" min="0.75" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Tour de Taille</span><span class="val" id="val-waist">1.00</span></div>
+        <input type="range" id="slider-waist" class="slider-input morpho-slider" data-part="waist" min="0.75" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Hanches</span><span class="val" id="val-hips">1.00</span></div>
+        <input type="range" id="slider-hips" class="slider-input morpho-slider" data-part="hips" min="0.75" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Bras (Musculature / Poids)</span><span class="val" id="val-arms">1.00</span></div>
+        <input type="range" id="slider-arms" class="slider-input morpho-slider" data-part="arms" min="0.75" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Épaisseur des Jambes</span><span class="val" id="val-legs">1.00</span></div>
+        <input type="range" id="slider-legs" class="slider-input morpho-slider" data-part="legs" min="0.75" max="1.35" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Longueur des Jambes</span><span class="val" id="val-leglen">1.00</span></div>
+        <input type="range" id="slider-leglen" class="slider-input morpho-slider" data-part="leglen" min="0.85" max="1.20" step="0.01" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Volume des Cheveux</span><span class="val" id="val-hairvol">1.00</span></div>
+        <input type="range" id="slider-hairvol" class="slider-input morpho-slider" data-part="hairvol" min="0.85" max="1.25" step="0.01" value="1.00">
+      </div>
+
+      <div class="section-title" style="margin-top: 20px;"><span>😊</span> Humeur & Expressions Instantanées</div>
+      <div class="motion-grid">
+        <button class="btn-motion" data-mood="happy"><span>😄</span> Heureux (Joy)</button>
+        <button class="btn-motion" data-mood="serene"><span>😌</span> Serein</button>
+        <button class="btn-motion" data-mood="curious"><span>🧐</span> Curieux</button>
+        <button class="btn-motion" data-mood="angry"><span>😠</span> Déterminé</button>
+        <button class="btn-motion" data-mood="sad"><span>😢</span> Triste</button>
+        <button class="btn-motion" data-mood="neutral"><span>😐</span> Neutre</button>
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 3 : ACCESSOIRES MODULAIRES GLB -->
+    <div id="tab-accessories" class="cas-tab-content">
+      <div class="section-title"><span>👓</span> Équipements 3D Modulaires (GLB)</div>
+      <div class="accessory-card active" data-acc="visor">
+        <div>
+          <div style="font-weight: 700; font-size: 11px;">🕶️ Visière HUD Cyber</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Affichage holographique sur les yeux</div>
+        </div>
+        <span style="font-size: 10px; font-weight:700; color:var(--cyan);">ON</span>
+      </div>
+      <div class="accessory-card active" data-acc="datapad">
+        <div>
+          <div style="font-weight: 700; font-size: 11px;">📱 Datapad Holographique</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Écran terminal en main gauche</div>
+        </div>
+        <span style="font-size: 10px; font-weight:700; color:var(--cyan);">ON</span>
+      </div>
+      <div class="accessory-card" data-acc="headset">
+        <div>
+          <div style="font-weight: 700; font-size: 11px;">🎧 Oreillette Neurale</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Communication régie & monitoring</div>
+        </div>
+        <span style="font-size: 10px; font-weight:700; color:var(--text-muted);">OFF</span>
+      </div>
+      <div class="accessory-card" data-acc="mic">
+        <div>
+          <div style="font-weight: 700; font-size: 11px;">🎤 Micro 3D de Scène</div>
+          <div style="font-size: 10px; color: var(--text-muted);">Microphone pour concerts et clips</div>
+        </div>
+        <span style="font-size: 10px; font-weight:700; color:var(--text-muted);">OFF</span>
+      </div>
+    </div>
+
+    <!-- CONTENU ONGLET 4 : DANSES, SHOWS & CHORÉGRAPHIES -->
+    <div id="tab-animations" class="cas-tab-content">
+      <div class="section-title"><span>🌟</span> Shows Concerts Complets</div>
+      <div class="show-card" data-show="nexura">
+        <div>
+          <div style="font-weight: 700; font-size: 11px; color:#fff;">✨ Concert Nexura Domina</div>
+          <div style="font-size: 10px; color: #ffb3e6;">23 chorégraphies enchaînées (2m37)</div>
+        </div>
+        <span style="font-size: 14px;">▶</span>
+      </div>
+      <div class="show-card" data-show="idol">
+        <div>
+          <div style="font-weight: 700; font-size: 11px; color:#fff;">💖 Show K-Pop Idol</div>
+          <div style="font-size: 10px; color: #ffb3e6;">Pop, Samba & FingerHeart</div>
+        </div>
+        <span style="font-size: 14px;">▶</span>
+      </div>
+      <div class="show-card" data-show="club">
+        <div>
+          <div style="font-weight: 700; font-size: 11px; color:#fff;">⚡ Show Club Electro</div>
+          <div style="font-size: 10px; color: #ffb3e6;">Disco Fever, Robot & Spin</div>
+        </div>
+        <span style="font-size: 14px;">▶</span>
+      </div>
+      <div class="show-card" data-show="latino">
+        <div>
+          <div style="font-weight: 700; font-size: 11px; color:#fff;">🔥 Show Fiesta Latino</div>
+          <div style="font-size: 10px; color: #ffb3e6;">Salsa & Samba Caliente</div>
+        </div>
+        <span style="font-size: 14px;">▶</span>
+      </div>
+
+      <div class="section-title" style="margin-top: 18px;"><span>🎬</span> Clips Mocap 3D (Vidéo → VRMA)</div>
+      <div class="motion-grid" id="cas-mocap-grid">
+        <button class="btn-motion" data-pose="aeysa_mocap_3d.vrma"><span>🎬</span> Aeysa 3D Mocap</button>
+        <button class="btn-motion" data-pose="demo_lia_wave.vrma"><span>👋</span> Démo Salut Mocap</button>
+      </div>
+
+      <div class="section-title" style="margin-top: 18px;"><span>💃</span> Mouvements Individuels</div>
+      <div class="motion-grid">
+        <button class="btn-motion" data-pose="dance"><span>💃</span> Danse Pop</button>
+        <button class="btn-motion" data-pose="bellydancing"><span>✨</span> Bellydance</button>
+        <button class="btn-motion" data-pose="hiphop"><span>🧢</span> Hip-Hop</button>
+        <button class="btn-motion" data-pose="capoeira"><span>🥋</span> Capoeira</button>
+        <button class="btn-motion" data-pose="samba"><span>🎉</span> Samba</button>
+        <button class="btn-motion" data-pose="robot"><span>🤖</span> Robot Dance</button>
+        <button class="btn-motion" data-pose="disco"><span>🕺</span> Disco Fever</button>
+        <button class="btn-motion" data-pose="fingerHeart"><span>🫶</span> Finger Heart</button>
+        <button class="btn-motion" data-pose="wave"><span>👋</span> Salutation</button>
+        <button class="btn-motion" data-pose="bow"><span>🙇</span> Révérence</button>
+      </div>
+      <button class="btn btn-pink" id="btn-stop-motion" style="width: 100%; justify-content: center; margin-top: 6px;">
+        <span>⏹️</span> Arrêter l'Animation / Repos
+      </button>
+    </div>
+
+    <!-- CONTENU ONGLET 5 : VOIX & PAROLE -->
+    <div id="tab-voice" class="cas-tab-content">
+      <div class="section-title"><span>🎙️</span> Voix Neurale & Élocution</div>
+      <div class="form-group">
+        <label class="form-label">Profil Vocal Edge TTS</label>
+        <select id="voice-select" class="form-control">
+          <option value="fr-FR-VivienneMultilingualNeural">Vivienne (Lia · Dynamique & Pétillante)</option>
+          <option value="fr-FR-HenriNeural">Henri (Kaelen · Grave & Posé, Homelab)</option>
+          <option value="fr-FR-RemyMultilingualNeural">Rémy (Dynamique, Créateur Tech)</option>
+          <option value="fr-FR-DeniseNeural">Denise (Nyx · Précise & Journalistique)</option>
+          <option value="fr-FR-EloiseNeural">Éloïse (Mia · Douce & Mélodieuse)</option>
+          <option value="fr-FR-LucienMultilingualNeural">Lucien (Neutre & Pédagogique)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Texte de démonstration</label>
+        <textarea id="tts-demo-text" class="form-control" rows="3">Bonjour ! Je suis Lia de La Boîte à Geek. Bienvenue dans notre studio virtuel déterministe à 30 images par seconde !</textarea>
+      </div>
+      <button class="btn btn-primary" id="btn-speak" style="width: 100%; justify-content: center; margin-top: 8px;">
+        <span>🗣️</span> Faire Parler l'Avatar (Lip-Sync Animé)
+      </button>
+    </div>
+
+    <!-- CONTENU ONGLET 6 : PLATEAU 3D & DÉCORS -->
     <div id="tab-stage" class="cas-tab-content">
       <div class="section-title"><span>🎬</span> Mise en Scène & Décors Virtuels</div>
       <div class="form-group">
         <label class="form-label">Plateau de Tournage</label>
         <select id="set-select" class="form-control">
-          <option value="tech_stage">Plateau TV Tech News (Écran LED 16:9 & Pupitre)</option>
+          <option value="tech_stage">Plateau TV Tech News (Écran LED 16:9 & Néons)</option>
           <option value="homelab_datacenter">Salle Serveurs Datacenter (Racks 19" & LEDs)</option>
           <option value="cyber_concert">Scène Concert Cyberpunk (Spots & Néons)</option>
           <option value="mmo_bridge">Passerelle Spatiale & Hub MMO</option>
         </select>
       </div>
       <div class="form-group">
-        <label class="form-label">Mode Présentation</label>
-        <select id="stage-mode" class="form-control">
-          <option value="solo">Solo (Présentateur Unique)</option>
-          <option value="duo">Duo (Co-présentation / Invité)</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Animation / Démarche</label>
-        <select id="motion-select" class="form-control">
-          <option value="idle">Posture Naturelle (Idle)</option>
-          <option value="talk">Gestuelle de Parole Tech</option>
-          <option value="turn">Présentation Écran / Slides</option>
-          <option value="dance">Chorégraphie Concert (Bellydance)</option>
+        <label class="form-label">Cadrage Caméra</label>
+        <select id="framing-select" class="form-control">
+          <option value="full">Corps Entier (Danses & Démarche)</option>
+          <option value="bust">Buste / Présentateur TV</option>
         </select>
       </div>
     </div>
   </aside>
 
-  <!-- VUE 3D TEMPS RÉEL (DROITE) -->
+  <!-- VIEWPORT 3D (DROITE) -->
   <main id="viewport-container">
-    <canvas id="webgl-canvas"></canvas>
+    <div id="avatar-host"></div>
 
     <!-- HUD INDICATEUR -->
     <div class="viewport-hud">
       <div class="hud-badge">
         <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--neon-green); box-shadow:0 0 8px var(--neon-green);"></span>
-        <span>Three-VRM WebGL · 30 FPS PBR</span>
+        <span>Three-VRM WebGL · Éditeur CAS</span>
       </div>
       <div class="hud-badge" id="hud-set-badge">
         <span>🎬 Set : Tech News</span>
       </div>
     </div>
 
-    <!-- SÉLECTEUR DE CAMÉRAS DE TOURNAGE -->
+    <div class="orbit-hint">
+      <b>Clic gauche</b> : Tourner 360° · <b>Molette</b> : Zoom · <b>Clic droit</b> : Hauteur · <b>2x Clic</b> : Reset
+    </div>
+
+    <!-- CONTRÔLES CAMÉRA CINÉMATOGRAPHIQUES -->
     <div class="cam-controls-bar">
-      <button class="cam-btn active" data-cam="wide">Plan Large (Pieds)</button>
-      <button class="cam-btn" data-cam="bust">Plan Buste (TV)</button>
-      <button class="cam-btn" data-cam="close">Gros Plan (Visage)</button>
-      <button class="cam-btn" data-cam="orbit">Travelling Doux</button>
+      <button class="cam-btn active" data-cam="full">Corps entier</button>
+      <button class="cam-btn" data-cam="bust">Buste</button>
+      <button class="cam-btn" data-cam="close">Visage</button>
+      <button class="cam-btn" data-cam="profile">Profil 90°</button>
+      <button class="cam-btn" data-cam="back">Dos 180°</button>
+      <button class="cam-btn" id="btn-autorotate" title="Faire tourner doucement la caméra autour du modèle">↺ Tourner</button>
     </div>
   </main>
 </div>
 
-<!-- TOAST MESSAGE -->
-<div id="toast">Message de confirmation</div>
+<!-- TOAST -->
+<div id="toast">Message</div>
 
-<!-- SCRIPT BUNDLE THREE.JS + THREE-VRM -->
-<script src="/overlay/vrm/vrm_pet.bundle.js?v=cas_v1"></script>
+<!-- SCRIPT BUNDLE OFFICIEL THREE-VRM PET -->
+<script src="/overlay/vrm/vrm_pet.bundle.js?v=studio_cas_v3"></script>
 
 <script>
 // ============================================================================
-// LOGIQUE CLIENT THREE-VRM DU CAS & STUDIO VIRTUEL
+// INTÉGRATION AVANCÉE THREE-VRM PET + DÉCORS MODULAIRES 3D + CAS SIMS & API
 // ============================================================================
 (function() {
-  const canvas = document.getElementById("webgl-canvas");
-  const container = document.getElementById("viewport-container");
-
-  let renderer, scene, camera, controls;
-  let currentVrm = null;
-  let guestVrm = null;
-  let isOrbiting = false;
-
-  // Initialisation Three.js
-  function initEngine() {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x080e1a);
-
-    camera = new THREE.PerspectiveCamera(32, container.clientWidth / container.clientHeight, 0.1, 100);
-    setCameraPreset("bust");
-
-    if (window.THREE && THREE.OrbitControls) {
-      controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.05;
-      controls.target.set(0, 1.25, 0);
-    }
-
-    // Éclairage Studio 3-Points
-    const ambient = new THREE.AmbientLight(0xffffff, 0.8);
-    scene.add(ambient);
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
-    keyLight.position.set(2, 3, 3);
-    keyLight.castShadow = true;
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x00e5ff, 1.8);
-    rimLight.position.set(-2, 2, -2);
-    scene.add(rimLight);
-
-    // Sol miroir avec grille néon
-    const grid = new THREE.GridHelper(10, 20, 0x00e5ff, 0x1e293b);
-    grid.position.y = 0;
-    scene.add(grid);
-
-    const floorGeo = new THREE.PlaneGeometry(20, 20);
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x060a12, roughness: 0.2, metalness: 0.8 });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    // Plateau décor arrière-plan
-    buildStudioSet("tech_stage");
-
-    window.addEventListener("resize", onResize);
-    requestAnimationFrame(renderLoop);
-  }
-
-  function setCameraPreset(preset) {
-    if (preset === "bust") {
-      camera.position.set(0, 1.35, 1.8);
-      if (controls) controls.target.set(0, 1.25, 0);
-    } else if (preset === "wide") {
-      camera.position.set(0, 1.1, 3.2);
-      if (controls) controls.target.set(0, 0.9, 0);
-    } else if (preset === "close") {
-      camera.position.set(0, 1.42, 0.9);
-      if (controls) controls.target.set(0, 1.38, 0);
-    }
-  }
-
-  let setGroup = null;
-  function buildStudioSet(setType) {
-    if (setGroup) scene.remove(setGroup);
-    setGroup = new THREE.Group();
-
-    if (setType === "tech_stage") {
-      // Grand écran LED 16:9
-      const screenGeo = new THREE.PlaneGeometry(3.6, 2.0);
-      const screenMat = new THREE.MeshBasicMaterial({ color: 0x001122 });
-      const screenMesh = new THREE.Mesh(screenGeo, screenMat);
-      screenMesh.position.set(0, 1.6, -1.8);
-      setGroup.add(screenMesh);
-
-      // Néons bordure écran
-      const borderGeo = new THREE.BoxGeometry(3.65, 0.05, 0.05);
-      const borderMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
-      const topBorder = new THREE.Mesh(borderGeo, borderMat);
-      topBorder.position.set(0, 2.62, -1.78);
-      setGroup.add(topBorder);
-    } else if (setType === "homelab_datacenter") {
-      // Baies serveurs 19" à gauche et à droite
-      for (const x of [-1.8, 1.8]) {
-        const rackGeo = new THREE.BoxGeometry(0.8, 2.4, 0.8);
-        const rackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
-        const rack = new THREE.Mesh(rackGeo, rackMat);
-        rack.position.set(x, 1.2, -1.2);
-        setGroup.add(rack);
-      }
-    }
-    scene.add(setGroup);
-    document.getElementById("hud-set-badge").textContent = `🎬 Set : ${setType.replace("_", " ").toUpperCase()}`;
-  }
-
-  function onResize() {
-    camera.aspect = container.clientWidth / container.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
-  }
-
-  let clock = new THREE.Clock();
-  function renderLoop() {
-    requestAnimationFrame(renderLoop);
-    const delta = clock.getDelta();
-
-    if (controls) controls.update();
-    if (currentVrm) currentVrm.update(delta);
-    if (guestVrm) guestVrm.update(delta);
-
-    if (isOrbiting) {
-      camera.position.x = Math.sin(clock.getElapsedTime() * 0.3) * 2.2;
-      camera.position.z = Math.cos(clock.getElapsedTime() * 0.3) * 2.2;
-      camera.lookAt(0, 1.25, 0);
-    }
-
-    renderer.render(scene, camera);
-  }
+  const host = document.getElementById("avatar-host");
+  let vrmInst = null;
+  let currentAvatarId = "lia";
+  let activeAudio = null;
+  let activeStageGroup = null;
+  let stageAnimId = null;
 
   function showToast(msg) {
     const t = document.getElementById("toast");
     t.textContent = msg;
     t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 2500);
+    setTimeout(() => t.classList.remove("show"), 2800);
   }
 
-  // Initialisation UI
-  initEngine();
+  // ==========================================================================
+  // 1. GESTIONNAIRE DE DÉCORS 3D MODULAIRES THREE.JS (PBR & LUMIÈRES DYNAMIQUES)
+  // ==========================================================================
+  const StageSetManager = {
+    currentSet: "tech_stage",
+    ledMaterials: [],
 
-  // Gestion des onglets CAS
+    clear() {
+      if (activeStageGroup && vrmInst && vrmInst.scene) {
+        vrmInst.scene.remove(activeStageGroup);
+        // Nettoyage mémoire des géométries et matériaux
+        activeStageGroup.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+            else obj.material.dispose();
+          }
+        });
+      }
+      activeStageGroup = null;
+      this.ledMaterials = [];
+      if (stageAnimId) {
+        cancelAnimationFrame(stageAnimId);
+        stageAnimId = null;
+      }
+    },
+
+    build(setName) {
+      if (!vrmInst || !vrmInst.scene || !window.THREE) return;
+      const THREE = window.THREE;
+      this.clear();
+      this.currentSet = setName;
+
+      activeStageGroup = new THREE.Group();
+      activeStageGroup.name = "StageSetRoot";
+
+      if (setName === "tech_stage") {
+        this.buildTechStage(THREE);
+      } else if (setName === "homelab_datacenter") {
+        this.buildDatacenterSet(THREE);
+      } else if (setName === "cyber_concert") {
+        this.buildConcertSet(THREE);
+      } else if (setName === "mmo_bridge") {
+        this.buildMMOBridgeSet(THREE);
+      }
+
+      vrmInst.scene.add(activeStageGroup);
+      this.startAnimationLoop();
+      console.info(`[CAS 3D] Plateau décor 3D construit : ${setName}`);
+    },
+
+    buildTechStage(THREE) {
+      // 1. Sol d'ingénierie circulaire
+      const floorGeo = new THREE.CylinderGeometry(4.5, 4.5, 0.12, 48);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0a101f,
+        roughness: 0.15,
+        metalness: 0.85,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.set(0, -0.06, 0);
+      activeStageGroup.add(floor);
+
+      // Anneau néon cyan au sol
+      const ringGeo = new THREE.RingGeometry(1.6, 1.66, 64);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.005, 0);
+      activeStageGroup.add(ring);
+
+      // 2. Écran LED géant 16:9 incurvé en arrière-plan
+      const screenGeo = new THREE.CylinderGeometry(5.2, 5.2, 3.2, 48, 1, true, -Math.PI * 0.28, Math.PI * 0.56);
+      const screenCanvas = document.createElement("canvas");
+      screenCanvas.width = 1024;
+      screenCanvas.height = 512;
+      const sctx = screenCanvas.getContext("2d");
+      // Texture dynamique de flux tech
+      sctx.fillStyle = "#050b18";
+      sctx.fillRect(0, 0, 1024, 512);
+      sctx.strokeStyle = "rgba(0, 229, 255, 0.18)";
+      sctx.lineWidth = 2;
+      for (let x = 0; x < 1024; x += 64) {
+        sctx.beginPath(); sctx.moveTo(x, 0); sctx.lineTo(x, 512); sctx.stroke();
+      }
+      for (let y = 0; y < 512; y += 64) {
+        sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(1024, y); sctx.stroke();
+      }
+      sctx.fillStyle = "#00e5ff";
+      sctx.font = "bold 32px monospace";
+      sctx.fillText("LBG STUDIOS // PLATEAU TV TECH 16:9", 180, 250);
+      sctx.fillStyle = "#ff007f";
+      sctx.font = "20px monospace";
+      sctx.fillText("DIFFUSION DÉTERMINISTE 30.00 FPS • CORTEX IA O1", 240, 290);
+
+      const screenTex = new THREE.CanvasTexture(screenCanvas);
+      screenTex.colorSpace = THREE.SRGBColorSpace;
+      screenTex.wrapS = THREE.RepeatWrapping;
+      screenTex.repeat.x = -1;
+      screenTex.offset.x = 1;
+      const screenMat = new THREE.MeshBasicMaterial({
+        map: screenTex,
+        side: THREE.BackSide,
+      });
+      const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+      screenMesh.position.set(0, 1.6, 0);
+      activeStageGroup.add(screenMesh);
+
+      // 3. Colonnes néon latérales
+      const colGeo = new THREE.BoxGeometry(0.12, 3.2, 0.12);
+      const colMatCyan = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+      const colMatPink = new THREE.MeshBasicMaterial({ color: 0xff007f });
+
+      const colLeft = new THREE.Mesh(colGeo, colMatCyan);
+      colLeft.position.set(-2.4, 1.6, -1.2);
+      activeStageGroup.add(colLeft);
+
+      const colRight = new THREE.Mesh(colGeo, colMatPink);
+      colRight.position.set(2.4, 1.6, -1.2);
+      activeStageGroup.add(colRight);
+
+      // Lumière de sol d'ambiance
+      const stageLight = new THREE.PointLight(0x00e5ff, 1.2, 6.0);
+      stageLight.position.set(0, 0.4, 0.8);
+      activeStageGroup.add(stageLight);
+    },
+
+    buildDatacenterSet(THREE) {
+      // 1. Sol dalles techniques grises à joints noirs
+      const floorGeo = new THREE.PlaneGeometry(10, 10);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x111622,
+        roughness: 0.35,
+        metalness: 0.7,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      activeStageGroup.add(floor);
+
+      // 2. Allée de Baies Serveurs 19" (Racks 42U)
+      const rackGeo = new THREE.BoxGeometry(0.75, 2.3, 0.95);
+      const rackMat = new THREE.MeshStandardMaterial({
+        color: 0x080c14,
+        roughness: 0.2,
+        metalness: 0.85,
+      });
+
+      // 4 racks à gauche, 4 racks à droite
+      const rackPositions = [
+        [-1.6, 1.15, -1.8], [-1.6, 1.15, -0.7], [-1.6, 1.15, 0.4], [-1.6, 1.15, 1.5],
+        [ 1.6, 1.15, -1.8], [ 1.6, 1.15, -0.7], [ 1.6, 1.15, 0.4], [ 1.6, 1.15, 1.5]
+      ];
+
+      rackPositions.forEach((pos, idx) => {
+        const rack = new THREE.Mesh(rackGeo, rackMat);
+        rack.position.set(pos[0], pos[1], pos[2]);
+        activeStageGroup.add(rack);
+
+        // Façade avant avec LEDs clignotantes
+        const ledCount = 14;
+        const isLeft = pos[0] < 0;
+        const faceX = pos[0] + (isLeft ? 0.38 : -0.38);
+
+        for (let l = 0; l < ledCount; l++) {
+          const ledGeo = new THREE.BoxGeometry(0.02, 0.025, 0.04);
+          const isGreen = (idx + l) % 3 !== 0;
+          const ledMat = new THREE.MeshBasicMaterial({
+            color: isGreen ? 0x00ff66 : 0x00e5ff,
+          });
+          const led = new THREE.Mesh(ledGeo, ledMat);
+          led.position.set(faceX, 0.3 + l * 0.13, pos[2] + ((l % 5) - 2) * 0.12);
+          activeStageGroup.add(led);
+          this.ledMaterials.push({ mat: ledMat, baseColor: isGreen ? 0x00ff66 : 0x00e5ff, speed: 2 + (l % 4) * 3 });
+        }
+      });
+
+      // Lumière froide néon de plafond type Datacenter
+      const ceilingLight = new THREE.DirectionalLight(0xd0e8ff, 1.2);
+      ceilingLight.position.set(0, 4.0, 0);
+      activeStageGroup.add(ceilingLight);
+
+      const serverGreenLight = new THREE.PointLight(0x00ff66, 0.9, 4.0);
+      serverGreenLight.position.set(0, 0.8, -0.5);
+      activeStageGroup.add(serverGreenLight);
+    },
+
+    buildConcertSet(THREE) {
+      // 1. Scène surélevée miroir noir
+      const stageGeo = new THREE.CylinderGeometry(4.0, 4.3, 0.4, 40);
+      const stageMat = new THREE.MeshStandardMaterial({
+        color: 0x05070d,
+        roughness: 0.08,
+        metalness: 0.92,
+      });
+      const stage = new THREE.Mesh(stageGeo, stageMat);
+      stage.position.set(0, -0.2, 0);
+      activeStageGroup.add(stage);
+
+      // 2. Arches de structure Truss en aluminium
+      const trussGeo = new THREE.CylinderGeometry(0.04, 0.04, 3.8, 12);
+      const trussMat = new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.9, roughness: 0.2 });
+
+      const t1 = new THREE.Mesh(trussGeo, trussMat);
+      t1.position.set(-2.2, 1.9, -1.5);
+      activeStageGroup.add(t1);
+
+      const t2 = new THREE.Mesh(trussGeo, trussMat);
+      t2.position.set(2.2, 1.9, -1.5);
+      activeStageGroup.add(t2);
+
+      const tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4.4, 12), trussMat);
+      tTop.rotation.z = Math.PI / 2;
+      tTop.position.set(0, 3.8, -1.5);
+      activeStageGroup.add(tTop);
+
+      // 3. Mur de projecteurs spots rotatifs
+      const colors = [0xff0055, 0x9900ff, 0x00e5ff, 0xffd700];
+      colors.forEach((col, i) => {
+        const spot = new THREE.SpotLight(col, 2.8, 9.0, Math.PI / 5, 0.4);
+        spot.position.set(-1.8 + i * 1.2, 3.6, -1.4);
+        spot.target.position.set(0, 0.8, 0);
+        activeStageGroup.add(spot);
+        activeStageGroup.add(spot.target);
+      });
+
+      // Halo stroboscopique de fond
+      const strobeLight = new THREE.PointLight(0xff007f, 1.5, 7.0);
+      strobeLight.position.set(0, 1.5, -2.0);
+      activeStageGroup.add(strobeLight);
+    },
+
+    buildMMOBridgeSet(THREE) {
+      // 1. Passerelle futuriste avec vitre cockpit
+      const floorGeo = new THREE.CylinderGeometry(4.2, 4.2, 0.1, 32);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x0c192c,
+        roughness: 0.25,
+        metalness: 0.8,
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.set(0, -0.05, 0);
+      activeStageGroup.add(floor);
+
+      // 2. Dôme étoilé en arrière-plan (1 200 étoiles)
+      const starsGeo = new THREE.BufferGeometry();
+      const starPos = [];
+      for (let i = 0; i < 1200; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const r = 7.5 + Math.random() * 2.0;
+        starPos.push(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), -Math.abs(r * Math.cos(phi)));
+      }
+      starsGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
+      const starsMat = new THREE.PointsMaterial({
+        color: 0x90e0ef,
+        size: 0.045,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const starField = new THREE.Points(starsGeo, starsMat);
+      activeStageGroup.add(starField);
+
+      // 3. Consoles holographiques de navigation
+      const consoleGeo = new THREE.BoxGeometry(0.8, 0.9, 0.4);
+      const consoleMat = new THREE.MeshStandardMaterial({ color: 0x112233, metalness: 0.9 });
+      const cLeft = new THREE.Mesh(consoleGeo, consoleMat);
+      cLeft.position.set(-1.8, 0.45, 0.2);
+      cLeft.rotation.y = 0.5;
+      activeStageGroup.add(cLeft);
+
+      const cRight = new THREE.Mesh(consoleGeo, consoleMat);
+      cRight.position.set(1.8, 0.45, 0.2);
+      cRight.rotation.y = -0.5;
+      activeStageGroup.add(cRight);
+
+      // Lumière bleue spatiale
+      const spaceLight = new THREE.DirectionalLight(0x48cae4, 1.4);
+      spaceLight.position.set(0, 2.5, -2.0);
+      activeStageGroup.add(spaceLight);
+    },
+
+    startAnimationLoop() {
+      const self = this;
+      let lastTime = performance.now();
+
+      function tick(time) {
+        const dt = (time - lastTime) * 0.001;
+        lastTime = time;
+
+        // Clignotement des LEDs de datacenter
+        if (self.ledMaterials.length > 0) {
+          const tSec = time * 0.001;
+          for (let i = 0; i < self.ledMaterials.length; i++) {
+            const item = self.ledMaterials[i];
+            const pulse = (Math.sin(tSec * item.speed + i) + 1.0) * 0.5;
+            item.mat.opacity = pulse > 0.4 ? 1.0 : 0.15;
+          }
+        }
+
+        stageAnimId = requestAnimationFrame(tick);
+      }
+      stageAnimId = requestAnimationFrame(tick);
+    }
+  };
+
+  // ==========================================================================
+  // 2. CAMÉRA ORBITALE 360° LIBRE (STYLE VROID STUDIO / SIMS CAS)
+  // ==========================================================================
+  const viewportEl = document.getElementById("viewport-container");
+  const OrbitCam = {
+    azimuth: 0.0,       // angle horizontal en radians (0 = face, PI = dos)
+    elevation: 0.08,    // inclinaison verticale (-0.75 à +0.95)
+    dist: 2.85,         // distance à l'avatar
+    lookY: 0.92,        // hauteur de visée
+    fov: 28,
+    autoRotate: false,
+    dragging: false,
+    mode: "orbit",      // "orbit" ou "pan"
+    lastX: 0,
+    lastY: 0,
+    pinchDist: 0,
+
+    apply() {
+      if (!vrmInst || !vrmInst.setCamera) return;
+      const cosEl = Math.cos(this.elevation);
+      const x = Math.sin(this.azimuth) * cosEl * this.dist;
+      const y = this.lookY + Math.sin(this.elevation) * this.dist;
+      const z = Math.cos(this.azimuth) * cosEl * this.dist;
+      vrmInst.setCamera({
+        x, y, z,
+        lookX: 0,
+        lookY: this.lookY,
+        lookZ: 0,
+        fov: this.fov,
+      });
+    },
+
+    setPreset(name) {
+      if (name === "full") {
+        this.azimuth = 0.0; this.elevation = 0.06; this.dist = 3.0; this.lookY = 0.88; this.fov = 28;
+      } else if (name === "bust") {
+        this.azimuth = 0.0; this.elevation = 0.04; this.dist = 1.45; this.lookY = 1.32; this.fov = 24;
+      } else if (name === "close") {
+        this.azimuth = 0.0; this.elevation = 0.02; this.dist = 0.78; this.lookY = 1.48; this.fov = 22;
+      } else if (name === "profile") {
+        this.azimuth = Math.PI * 0.5; this.elevation = 0.05; this.dist = 2.6; this.lookY = 0.95; this.fov = 26;
+      } else if (name === "back") {
+        this.azimuth = Math.PI; this.elevation = 0.06; this.dist = 2.8; this.lookY = 0.95; this.fov = 28;
+      }
+      this.apply();
+    },
+
+    init() {
+      // Empêcher le menu contextuel sur clic droit (utilisé pour monter/descendre la caméra)
+      viewportEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      viewportEl.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".cam-controls-bar") || e.target.closest(".viewport-hud")) return;
+        this.dragging = true;
+        this.mode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        viewportEl.classList.add("dragging");
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+
+        if (this.mode === "orbit") {
+          this.azimuth -= dx * 0.0085;
+          this.elevation = Math.max(-0.75, Math.min(0.95, this.elevation + dy * 0.0065));
+        } else {
+          this.lookY = Math.max(0.10, Math.min(1.85, this.lookY + dy * 0.0025));
+        }
+        this.apply();
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!this.dragging) return;
+        this.dragging = false;
+        viewportEl.classList.remove("dragging");
+      });
+
+      viewportEl.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.09 : 0.91;
+        this.dist = Math.max(0.45, Math.min(5.2, this.dist * factor));
+        this.apply();
+      }, { passive: false });
+
+      viewportEl.addEventListener("dblclick", (e) => {
+        if (e.target.closest(".cam-controls-bar")) return;
+        this.setPreset("full");
+        showToast("Caméra recentrée");
+      });
+
+      // Support tactile (1 doigt = tourner, 2 doigts = zoom)
+      viewportEl.addEventListener("touchstart", (e) => {
+        if (e.target.closest(".cam-controls-bar")) return;
+        if (e.touches.length === 1) {
+          this.dragging = true;
+          this.mode = "orbit";
+          this.lastX = e.touches[0].clientX;
+          this.lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          this.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1 && this.dragging) {
+          const dx = e.touches[0].clientX - this.lastX;
+          const dy = e.touches[0].clientY - this.lastY;
+          this.lastX = e.touches[0].clientX;
+          this.lastY = e.touches[0].clientY;
+          this.azimuth -= dx * 0.009;
+          this.elevation = Math.max(-0.75, Math.min(0.95, this.elevation + dy * 0.007));
+          this.apply();
+        } else if (e.touches.length === 2 && this.pinchDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const nextDist = Math.hypot(dx, dy);
+          if (nextDist > 0) {
+            this.dist = Math.max(0.45, Math.min(5.2, this.dist * (this.pinchDist / nextDist)));
+            this.pinchDist = nextDist;
+            this.apply();
+          }
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener("touchend", () => {
+        this.dragging = false;
+        this.pinchDist = 0;
+      });
+
+      // Boucle auto-rotation (mode tourniquet VRoid/Sims)
+      let prevTs = performance.now();
+      const loop = (ts) => {
+        const dt = Math.min(0.05, (ts - prevTs) * 0.001);
+        prevTs = ts;
+        if (this.autoRotate && !this.dragging && vrmInst && vrmInst.ready) {
+          this.azimuth += dt * 0.65;
+          this.apply();
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  };
+  OrbitCam.init();
+
+  // ==========================================================================
+  // 3. ÉDITEUR DE MODÈLE VRM (FAÇON VROID STUDIO & CRÉER UN SIM)
+  // ==========================================================================
+  const VrmEditor = {
+    materials: [],           // [{ name, mat, mesh, category, origColor, origShade, origEmissive, origEmissiveInt, origMap, origShadeTex, origOpacity, origTransparent, origVisible }]
+    matOverrides: {},        // { [matName]: { color?, shade?, emissive?, emissive_intensity?, visible?, recolor_texture? } }
+    boneOrigScales: {},      // { [boneName]: [x,y,z] }
+    hairMeshes: [],          // Meshes de cheveux pour volume
+    morpho: {
+      height: 1.0, head: 1.0, shoulders: 1.0, chest: 1.0, waist: 1.0,
+      hips: 1.0, arms: 1.0, legs: 1.0, leglen: 1.0, hairvol: 1.0,
+    },
+    facialMorphs: {},        // { Fcl_EYE_Spread: 0, ... }
+    recolorTexCache: new Map(),
+
+    resetState() {
+      this.materials = [];
+      this.matOverrides = {};
+      this.boneOrigScales = {};
+      this.hairMeshes = [];
+      this.facialMorphs = {};
+      for (const tex of this.recolorTexCache.values()) {
+        try { tex.dispose(); } catch (_) {}
+      }
+      this.recolorTexCache.clear();
+    },
+
+    classifyMaterial(name) {
+      const n = (name || "").toLowerCase();
+      if (n.includes("eyeiris") || n.includes("iris")) return "eyes";
+      if (n.includes("eyewhite") || n.includes("eyehighlight")) return "eye_aux";
+      if (n.includes("brow")) return "brows";
+      if (n.includes("eyelash") || n.includes("eyeline")) return "eyelash";
+      if (n.includes("mouth") || n.includes("lip")) return "lips";
+      if (n.includes("hair")) return "hair";
+      if (n.includes("skin") || n.includes("face") || n.includes("body")) return "skin";
+      return "outfit";
+    },
+
+    prettyMatName(raw) {
+      return (raw || "Matériau")
+        .replace(/\s*\(Instance\)/gi, "")
+        .replace(/^N\d+_\d+_\d+_/i, "")
+        .replace(/_00_|_01_|_02_/g, " ")
+        .replace(/_/g, " ")
+        .trim();
+    },
+
+    onModelReady() {
+      if (!vrmInst || !vrmInst.vrm || !vrmInst.vrm.scene) return;
+      this.resetState();
+
+      const seenMats = new Set();
+      vrmInst.vrm.scene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const mLow = (obj.name || "").toLowerCase();
+        if (mLow.includes("hair")) {
+          this.hairMeshes.push({ mesh: obj, origScale: obj.scale.clone() });
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) {
+          if (!mat || seenMats.has(mat)) continue;
+          seenMats.add(mat);
+          const mName = mat.name || `Material_${this.materials.length}`;
+          this.materials.push({
+            name: mName,
+            mat,
+            mesh: obj,
+            category: this.classifyMaterial(mName),
+            origColor: mat.color ? mat.color.clone() : null,
+            origShade: mat.shadeColor ? mat.shadeColor.clone() : null,
+            origEmissive: mat.emissive ? mat.emissive.clone() : null,
+            origEmissiveInt: mat.emissiveIntensity !== undefined ? mat.emissiveIntensity : 1.0,
+            origMap: mat.map || null,
+            origShadeTex: mat.shadeMultiplyTexture || null,
+            origOpacity: mat.opacity !== undefined ? mat.opacity : 1.0,
+            origTransparent: !!mat.transparent,
+            origVisible: mat.visible !== false,
+          });
+        }
+      });
+
+      // Sauvegarder les échelles d'origine des raw bones
+      const boneList = [
+        "hips", "spine", "chest", "upperChest", "neck", "head",
+        "leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm",
+        "leftLowerArm", "rightLowerArm", "leftUpperLeg", "rightUpperLeg",
+        "leftLowerLeg", "rightLowerLeg"
+      ];
+      const hum = vrmInst.vrm.humanoid;
+      if (hum) {
+        for (const b of boneList) {
+          const node = hum.getRawBoneNode?.(b) || hum.getNormalizedBoneNode?.(b);
+          if (node) {
+            this.boneOrigScales[b] = [node.scale.x, node.scale.y, node.scale.z];
+          }
+        }
+      }
+
+      this.renderOutfitUI();
+      this.applyMorphology();
+      this.applyFacialMorphs();
+    },
+
+    // Recoloration VRoid sur Canvas 2D (préserve les mèches/plis même sur textures très noires)
+    recolorTextureCanvas(origTex, hexColor) {
+      if (!origTex || !origTex.image || !window.THREE) return null;
+      const cacheKey = `${origTex.uuid}_${hexColor.toLowerCase()}`;
+      if (this.recolorTexCache.has(cacheKey)) {
+        return this.recolorTexCache.get(cacheKey);
+      }
+
+      const img = origTex.image;
+      const w = img.naturalWidth || img.width || 0;
+      const h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return null;
+
+      // Limiter la taille preview à 1024px pour une réactivité instantanée
+      const scale = Math.min(1, 1024 / Math.max(w, h));
+      const cw = Math.max(1, Math.round(w * scale));
+      const ch = Math.max(1, Math.round(h * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, cw, ch);
+
+      const imgData = ctx.getImageData(0, 0, cw, ch);
+      const d = imgData.data;
+
+      // Trouver le 95e percentile de luminance (échantillonné) pour normaliser les cheveux noirs
+      let maxLum = 0.18;
+      const step = Math.max(4, Math.floor(d.length / 4000) * 4);
+      const lums = [];
+      for (let i = 0; i < d.length; i += step) {
+        if (d[i + 3] < 20) continue;
+        const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255.0;
+        lums.push(l);
+      }
+      if (lums.length > 0) {
+        lums.sort((a, b) => a - b);
+        maxLum = Math.max(0.18, lums[Math.floor(lums.length * 0.95)] || 0.5);
+      }
+
+      const cleanHex = hexColor.replace("#", "");
+      const tr = parseInt(cleanHex.slice(0, 2), 16) / 255.0;
+      const tg = parseInt(cleanHex.slice(2, 4), 16) / 255.0;
+      const tb = parseInt(cleanHex.slice(4, 6), 16) / 255.0;
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255.0;
+        const norm = Math.min(1.25, lum / maxLum);
+        const shaped = Math.min(1.15, 0.22 + 0.78 * Math.pow(norm, 0.72));
+        d[i]     = Math.min(255, Math.round(shaped * tr * 255));
+        d[i + 1] = Math.min(255, Math.round(shaped * tg * 255));
+        d[i + 2] = Math.min(255, Math.round(shaped * tb * 255));
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      const newTex = new window.THREE.CanvasTexture(canvas);
+      newTex.colorSpace = origTex.colorSpace || window.THREE.SRGBColorSpace;
+      newTex.flipY = origTex.flipY;
+      newTex.wrapS = origTex.wrapS;
+      newTex.wrapT = origTex.wrapT;
+      newTex.repeat.copy(origTex.repeat);
+      newTex.offset.copy(origTex.offset);
+      newTex.needsUpdate = true;
+
+      this.recolorTexCache.set(cacheKey, newTex);
+      return newTex;
+    },
+
+    applyMaterialEdit(entry, opts) {
+      const m = entry.mat;
+      const ov = this.matOverrides[entry.name] || {};
+
+      if (opts.visible !== undefined) {
+        ov.visible = opts.visible;
+        m.visible = !!opts.visible;
+        m.needsUpdate = true;
+      }
+
+      if (opts.color) {
+        ov.color = opts.color;
+        ov.recolor_texture = !!opts.recolor_texture;
+        const THREE = window.THREE;
+
+        if (opts.recolor_texture && entry.origMap) {
+          const newTex = this.recolorTextureCanvas(entry.origMap, opts.color);
+          if (newTex) {
+            m.map = newTex;
+            if (m.shadeMultiplyTexture !== undefined) m.shadeMultiplyTexture = newTex;
+            if (m.color) m.color.setHex(0xffffff);
+            if (m.shadeColor) m.shadeColor.setRGB(0.76, 0.76, 0.82);
+          } else {
+            if (m.color) m.color.set(opts.color);
+          }
+        } else {
+          m.map = entry.origMap;
+          if (m.shadeMultiplyTexture !== undefined) m.shadeMultiplyTexture = entry.origShadeTex;
+          if (m.color) m.color.set(opts.color);
+          if (m.shadeColor && THREE) {
+            const c = new THREE.Color(opts.color).multiplyScalar(0.72);
+            m.shadeColor.copy(c);
+          }
+        }
+        m.needsUpdate = true;
+      }
+
+      if (opts.emissive !== undefined || opts.emissive_intensity !== undefined) {
+        const emHex = opts.emissive || ov.emissive || ov.color || "#00e5ff";
+        const emInt = opts.emissive_intensity !== undefined ? Number(opts.emissive_intensity) : (ov.emissive_intensity || 0);
+        ov.emissive = emHex;
+        ov.emissive_intensity = emInt;
+        if (m.emissive) {
+          if (emInt > 0) {
+            m.emissive.set(emHex);
+            m.emissiveIntensity = emInt;
+          } else {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0;
+          }
+        }
+        m.needsUpdate = true;
+      }
+
+      this.matOverrides[entry.name] = ov;
+    },
+
+    resetMaterialEntry(entry) {
+      const m = entry.mat;
+      if (entry.origColor && m.color) m.color.copy(entry.origColor);
+      if (entry.origShade && m.shadeColor) m.shadeColor.copy(entry.origShade);
+      if (entry.origEmissive && m.emissive) m.emissive.copy(entry.origEmissive);
+      if (m.emissiveIntensity !== undefined) m.emissiveIntensity = entry.origEmissiveInt;
+      m.map = entry.origMap;
+      if (m.shadeMultiplyTexture !== undefined) m.shadeMultiplyTexture = entry.origShadeTex;
+      m.visible = entry.origVisible;
+      m.opacity = entry.origOpacity;
+      m.transparent = entry.origTransparent;
+      m.needsUpdate = true;
+      delete this.matOverrides[entry.name];
+    },
+
+    applyCategoryColor(category, hex, recolorTexture = true, extra = {}) {
+      const targets = this.materials.filter(e => e.category === category);
+      targets.forEach(entry => {
+        this.applyMaterialEdit(entry, { color: hex, recolor_texture: recolorTexture, ...extra });
+      });
+    },
+
+    resetCategory(category) {
+      this.materials.filter(e => e.category === category).forEach(entry => this.resetMaterialEntry(entry));
+    },
+
+    renderOutfitUI() {
+      const container = document.getElementById("outfit-materials-list");
+      const outfitMats = this.materials.filter(e => e.category === "outfit");
+      // Si un modèle non-VRoid (ex: LadyKoi) a peu de matériaux, tout montrer pour qu'il soit 100% éditable !
+      const list = outfitMats.length > 0 ? outfitMats : this.materials;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="font-size:11px; color:var(--text-muted);">Aucun matériau détecté sur ce modèle.</div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      list.forEach((entry, i) => {
+        const card = document.createElement("div");
+        card.className = "mat-card";
+        const label = this.prettyMatName(entry.name);
+        const curHex = this.matOverrides[entry.name]?.color || (entry.origColor ? "#" + entry.origColor.getHexString() : "#ffffff");
+        const isVis = this.matOverrides[entry.name]?.visible !== false;
+        const isRecolor = this.matOverrides[entry.name]?.recolor_texture !== false;
+
+        card.innerHTML = `
+          <div class="mat-card-head">
+            <span class="mat-card-name" title="${entry.name}">${label}</span>
+            <button class="btn-mini btn-vis ${isVis ? 'active' : ''}" title="Afficher / Masquer cette pièce">${isVis ? '👁️ ON' : '🙈 OFF'}</button>
+          </div>
+          <div class="mat-card-controls">
+            <input type="color" class="mat-color" value="${curHex}" title="Changer la couleur">
+            <button class="btn-mini btn-paint ${isRecolor ? 'active' : ''}" title="Recoloration totale VRoid (même sur tissu noir)">🎨 VRoid</button>
+            <button class="btn-mini btn-reset">Reset</button>
+          </div>
+        `;
+
+        const colorInput = card.querySelector(".mat-color");
+        const btnPaint = card.querySelector(".btn-paint");
+        const btnVis = card.querySelector(".btn-vis");
+        const btnReset = card.querySelector(".btn-reset");
+
+        let useRecolor = isRecolor;
+        btnPaint.addEventListener("click", () => {
+          useRecolor = !useRecolor;
+          btnPaint.classList.toggle("active", useRecolor);
+          if (this.matOverrides[entry.name]?.color) {
+            this.applyMaterialEdit(entry, { color: colorInput.value, recolor_texture: useRecolor });
+          }
+        });
+
+        colorInput.addEventListener("input", (e) => {
+          this.applyMaterialEdit(entry, { color: e.target.value, recolor_texture: useRecolor });
+        });
+
+        btnVis.addEventListener("click", () => {
+          const nextVis = !btnVis.classList.contains("active");
+          btnVis.classList.toggle("active", nextVis);
+          btnVis.textContent = nextVis ? "👁️ ON" : "🙈 OFF";
+          this.applyMaterialEdit(entry, { visible: nextVis });
+        });
+
+        btnReset.addEventListener("click", () => {
+          this.resetMaterialEntry(entry);
+          btnVis.classList.add("active");
+          btnVis.textContent = "👁️ ON";
+          colorInput.value = entry.origColor ? "#" + entry.origColor.getHexString() : "#ffffff";
+          showToast(`Pièce réinitialisée : ${label}`);
+        });
+
+        container.appendChild(card);
+      });
+    },
+
+    computeBoneScales() {
+      const m = this.morpho;
+      const out = {};
+      if (Math.abs(m.head - 1.0) > 0.005) out.head = [m.head, m.head, m.head];
+      if (Math.abs(m.shoulders - 1.0) > 0.005) {
+        out.leftShoulder = [m.shoulders, 1.0, 1.0];
+        out.rightShoulder = [m.shoulders, 1.0, 1.0];
+      }
+      if (Math.abs(m.chest - 1.0) > 0.005) {
+        out.chest = [m.chest, 1.0, m.chest];
+        out.upperChest = [m.chest, 1.0, m.chest];
+      }
+      if (Math.abs(m.waist - 1.0) > 0.005) {
+        out.spine = [m.waist, 1.0, m.waist];
+      }
+      if (Math.abs(m.hips - 1.0) > 0.005) {
+        out.hips = [m.hips, 1.0, m.hips];
+      }
+      if (Math.abs(m.arms - 1.0) > 0.005) {
+        out.leftUpperArm = [1.0, m.arms, m.arms];
+        out.rightUpperArm = [1.0, m.arms, m.arms];
+        out.leftLowerArm = [1.0, m.arms, m.arms];
+        out.rightLowerArm = [1.0, m.arms, m.arms];
+      }
+      if (Math.abs(m.legs - 1.0) > 0.005 || Math.abs(m.leglen - 1.0) > 0.005) {
+        out.leftUpperLeg = [m.legs, m.leglen, m.legs];
+        out.rightUpperLeg = [m.legs, m.leglen, m.legs];
+        out.leftLowerLeg = [m.legs, m.leglen, m.legs];
+        out.rightLowerLeg = [m.legs, m.leglen, m.legs];
+      }
+      return out;
+    },
+
+    applyMorphology() {
+      if (!vrmInst || !vrmInst.vrm || !vrmInst.vrm.scene) return;
+      const m = this.morpho;
+      // Stature globale
+      vrmInst.vrm.scene.scale.set(m.height, m.height, m.height);
+
+      // Appliquer sur les RAW bones (qui déforment réellement le maillage skinné Three-VRM)
+      const hum = vrmInst.vrm.humanoid;
+      const scales = this.computeBoneScales();
+      if (hum) {
+        for (const [bName, orig] of Object.entries(this.boneOrigScales)) {
+          const node = hum.getRawBoneNode?.(bName) || hum.getNormalizedBoneNode?.(bName);
+          if (!node) continue;
+          const mult = scales[bName] || [1, 1, 1];
+          node.scale.set(orig[0] * mult[0], orig[1] * mult[1], orig[2] * mult[2]);
+        }
+      }
+
+      // Volume cheveux
+      for (const hObj of this.hairMeshes) {
+        hObj.mesh.scale.set(
+          hObj.origScale.x * m.hairvol,
+          hObj.origScale.y * m.hairvol,
+          hObj.origScale.z * m.hairvol
+        );
+      }
+    },
+
+    applyFacialMorphs() {
+      if (!vrmInst || !vrmInst.vrm || !vrmInst.vrm.scene) return;
+      vrmInst.vrm.scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.morphTargetDictionary || !obj.morphTargetInfluences) return;
+        for (const [morphName, val] of Object.entries(this.facialMorphs)) {
+          const idx = obj.morphTargetDictionary[morphName];
+          if (idx !== undefined) {
+            obj.morphTargetInfluences[idx] = val;
+          }
+        }
+      });
+    },
+
+    resetAllMorphology() {
+      Object.keys(this.morpho).forEach(k => { this.morpho[k] = 1.0; });
+      document.querySelectorAll(".morpho-slider").forEach(sl => {
+        sl.value = "1.00";
+        const part = sl.getAttribute("data-part");
+        const valEl = document.getElementById(`val-${part}`);
+        if (valEl) valEl.textContent = "1.00";
+      });
+      this.applyMorphology();
+    },
+
+    exportCustomizationState() {
+      return {
+        morpho: { ...this.morpho },
+        facialMorphs: { ...this.facialMorphs },
+        materials_override: JSON.parse(JSON.stringify(this.matOverrides)),
+      };
+    },
+
+    applySavedCustomization(custom) {
+      if (!custom || typeof custom !== "object") return;
+      if (custom.morpho) {
+        Object.assign(this.morpho, custom.morpho);
+        document.querySelectorAll(".morpho-slider").forEach(sl => {
+          const part = sl.getAttribute("data-part");
+          if (this.morpho[part] !== undefined) {
+            sl.value = String(this.morpho[part]);
+            const valEl = document.getElementById(`val-${part}`);
+            if (valEl) valEl.textContent = Number(this.morpho[part]).toFixed(2);
+          }
+        });
+        this.applyMorphology();
+      }
+      if (custom.facialMorphs) {
+        Object.assign(this.facialMorphs, custom.facialMorphs);
+        this.applyFacialMorphs();
+      }
+      if (custom.materials_override) {
+        for (const [mName, ov] of Object.entries(custom.materials_override)) {
+          const entry = this.materials.find(e => e.name === mName);
+          if (entry) this.applyMaterialEdit(entry, ov);
+        }
+        this.renderOutfitUI();
+      }
+    }
+  };
+
+  // ==========================================================================
+  // 4. CHARGEMENT DU MODÈLE VRM
+  // ==========================================================================
+  let activeReadyTimer = null;
+  let pendingCustomization = null;
+
+  async function loadAvatar(modelFileName, framing = "full", savedCustomization = null) {
+    if (activeReadyTimer) {
+      clearInterval(activeReadyTimer);
+      activeReadyTimer = null;
+    }
+    if (vrmInst && vrmInst.destroy) {
+      try { vrmInst.destroy(); } catch (_) {}
+      vrmInst = null;
+    }
+    host.innerHTML = "";
+    pendingCustomization = savedCustomization;
+
+    const modelUrl = "/overlay/vrm/" + modelFileName + "?t=" + Date.now();
+    console.info("[CAS] Chargement du modèle :", modelUrl);
+
+    if (window.__createVrmPet) {
+      vrmInst = window.__createVrmPet(host, {
+        modelUrl: modelUrl,
+        framing: framing,
+      });
+
+      activeReadyTimer = setInterval(() => {
+        if (vrmInst && vrmInst.ready) {
+          clearInterval(activeReadyTimer);
+          activeReadyTimer = null;
+          console.info("[CAS] Modèle VRM prêt !");
+
+          // Initialiser l'éditeur VRoid/CAS sur les matériaux et bones du modèle
+          VrmEditor.onModelReady();
+          if (pendingCustomization) {
+            VrmEditor.applySavedCustomization(pendingCustomization);
+            pendingCustomization = null;
+          }
+
+          // Synchroniser les accessoires GLB avec l'état UI
+          document.querySelectorAll(".accessory-card").forEach(card => {
+            const acc = card.getAttribute("data-acc");
+            const isOn = card.classList.contains("active");
+            if (acc === "mic" && vrmInst.setMicVisible) vrmInst.setMicVisible(isOn);
+            else if (vrmInst.equipAccessory) vrmInst.equipAccessory(acc, isOn);
+          });
+
+          // Construire le décor 3D sélectionné
+          const setSelect = document.getElementById("set-select");
+          StageSetManager.build(setSelect ? setSelect.value : "tech_stage");
+
+          // Appliquer la caméra orbitale 360°
+          OrbitCam.apply();
+          showToast(`Avatar chargé : ${modelFileName}`);
+        }
+      }, 100);
+    } else {
+      console.warn("[CAS] __createVrmPet non disponible");
+    }
+  }
+
+  // Désactiver visière/datapad par défaut au lancement pour éditer librement le visage
+  document.querySelectorAll(".accessory-card.active").forEach(card => {
+    card.classList.remove("active");
+    const st = card.querySelector("span:last-child");
+    if (st) { st.textContent = "OFF"; st.style.color = "var(--text-muted)"; }
+  });
+
+  // ==========================================================================
+  // 5. ÉVÉNEMENTS DE L'ÉDITEUR CAS (PEAU, CHEVEUX, YEUX, MORPHO, FACIAL)
+  // ==========================================================================
+  // Sliders morphologie (10 parties du corps)
+  document.querySelectorAll(".morpho-slider").forEach(sl => {
+    sl.addEventListener("input", (e) => {
+      const part = sl.getAttribute("data-part");
+      const v = parseFloat(e.target.value) || 1.0;
+      VrmEditor.morpho[part] = v;
+      const valEl = document.getElementById(`val-${part}`);
+      if (valEl) valEl.textContent = v.toFixed(2);
+      VrmEditor.applyMorphology();
+    });
+  });
+
+  document.getElementById("btn-reset-morpho").addEventListener("click", () => {
+    VrmEditor.resetAllMorphology();
+    showToast("Proportions corporelles réinitialisées");
+  });
+
+  // Peau
+  const applySkin = (hex) => {
+    document.getElementById("color-skin").value = hex;
+    const recolor = document.getElementById("chk-vroid-recolor-skin").checked;
+    VrmEditor.applyCategoryColor("skin", hex, recolor);
+  };
+  document.querySelectorAll("#skin-swatches .swatch").forEach(sw => {
+    sw.addEventListener("click", () => {
+      document.querySelectorAll("#skin-swatches .swatch").forEach(s => s.classList.remove("active"));
+      sw.classList.add("active");
+      applySkin(sw.getAttribute("data-skin"));
+    });
+  });
+  document.getElementById("color-skin").addEventListener("input", (e) => applySkin(e.target.value));
+  document.getElementById("btn-reset-skin").addEventListener("click", () => {
+    VrmEditor.resetCategory("skin");
+    showToast("Teint de peau d'origine restauré");
+  });
+
+  // Cheveux
+  const applyHair = (hex) => {
+    document.getElementById("color-hair").value = hex;
+    const recolor = document.getElementById("chk-vroid-recolor-hair").checked;
+    VrmEditor.applyCategoryColor("hair", hex, recolor);
+  };
+  document.querySelectorAll("#hair-swatches .swatch").forEach(sw => {
+    sw.addEventListener("click", () => {
+      document.querySelectorAll("#hair-swatches .swatch").forEach(s => s.classList.remove("active"));
+      sw.classList.add("active");
+      applyHair(sw.getAttribute("data-hair"));
+    });
+  });
+  document.getElementById("color-hair").addEventListener("input", (e) => applyHair(e.target.value));
+  document.getElementById("btn-reset-hair").addEventListener("click", () => {
+    VrmEditor.resetCategory("hair");
+    showToast("Couleur de cheveux d'origine restaurée");
+  });
+
+  // Yeux + Éclat Néon
+  const applyEyes = () => {
+    const hex = document.getElementById("color-eyes").value;
+    const glow = parseFloat(document.getElementById("slider-eye-glow").value) || 0;
+    document.getElementById("val-eye-glow").textContent = glow.toFixed(1);
+    VrmEditor.applyCategoryColor("eyes", hex, true, { emissive: hex, emissive_intensity: glow });
+  };
+  document.getElementById("color-eyes").addEventListener("input", applyEyes);
+  document.getElementById("slider-eye-glow").addEventListener("input", applyEyes);
+  document.getElementById("btn-reset-eyes").addEventListener("click", () => {
+    document.getElementById("slider-eye-glow").value = "0";
+    document.getElementById("val-eye-glow").textContent = "0.0";
+    VrmEditor.resetCategory("eyes");
+    showToast("Couleur des yeux restaurée");
+  });
+
+  // Sourcils & Lèvres
+  document.getElementById("color-brows").addEventListener("input", (e) => {
+    VrmEditor.applyCategoryColor("brows", e.target.value, true);
+  });
+  document.getElementById("btn-reset-brows").addEventListener("click", () => VrmEditor.resetCategory("brows"));
+
+  document.getElementById("color-lips").addEventListener("input", (e) => {
+    VrmEditor.applyCategoryColor("lips", e.target.value, true);
+  });
+  document.getElementById("btn-reset-lips").addEventListener("click", () => VrmEditor.resetCategory("lips"));
+
+  // Traits faciaux permanents (VRoid Morphs)
+  document.querySelectorAll(".facial-morph-slider").forEach(sl => {
+    sl.addEventListener("input", (e) => {
+      const mName = sl.getAttribute("data-morph");
+      const valId = sl.getAttribute("data-val-id");
+      const v = parseFloat(e.target.value) || 0;
+      if (valId) document.getElementById(valId).textContent = v.toFixed(2);
+      VrmEditor.facialMorphs[mName] = v;
+      VrmEditor.applyFacialMorphs();
+    });
+  });
+
+  // Reset global de toutes les retouches
+  document.getElementById("btn-reset-all-edits").addEventListener("click", () => {
+    VrmEditor.materials.forEach(e => VrmEditor.resetMaterialEntry(e));
+    VrmEditor.resetAllMorphology();
+    VrmEditor.facialMorphs = {};
+    document.querySelectorAll(".facial-morph-slider").forEach(sl => {
+      sl.value = "0";
+      const valId = sl.getAttribute("data-val-id");
+      if (valId) document.getElementById(valId).textContent = "0.00";
+    });
+    VrmEditor.applyFacialMorphs();
+    VrmEditor.renderOutfitUI();
+    showToast("Toutes les retouches ont été réinitialisées");
+  });
+
+  // ==========================================================================
+  // 6. CHARGEMENT DYNAMIQUE DU ROSTER & DES 13+ MODÈLES VRM DEPUIS L'API
+  // ==========================================================================
+  let cachedRoster = [];
+
+  async function refreshModelsFromAPI(selectModel = null) {
+    try {
+      const res = await fetch("/api/models");
+      if (!res.ok) return;
+      const data = await res.json();
+      const models = data.models || [];
+      const sel = document.getElementById("vrm-model-select");
+      const prevVal = selectModel || sel.value;
+      sel.innerHTML = "";
+      models.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        sel.appendChild(opt);
+      });
+      if (models.includes(prevVal)) sel.value = prevVal;
+
+      // Synchroniser aussi les sélecteurs Remix / Kitbash (base VRM + swap coiffure)
+      const rfBase = document.getElementById("rf-base-model");
+      if (rfBase) {
+        const prevRf = rfBase.value;
+        rfBase.innerHTML = "";
+        models.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          rfBase.appendChild(opt);
+        });
+        if (models.includes(prevRf)) rfBase.value = prevRf;
+        else if (models.includes("Base_Vita_CC0.vrm")) rfBase.value = "Base_Vita_CC0.vrm";
+        else if (models.includes("Aurora.vrm")) rfBase.value = "Aurora.vrm";
+        else if (models.includes("Compagnon.vrm")) rfBase.value = "Compagnon.vrm";
+      }
+      const rfSwap = document.getElementById("rf-swap-hair");
+      if (rfSwap) {
+        const prevSw = rfSwap.value;
+        rfSwap.innerHTML = '<option value="">— Garder la coiffure de la base —</option>';
+        models.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          rfSwap.appendChild(opt);
+        });
+        if (models.includes(prevSw)) rfSwap.value = prevSw;
+      }
+    } catch (_) {}
+  }
+
+  async function refreshRosterFromAPI() {
+    try {
+      const res = await fetch("/api/roster");
+      if (!res.ok) return;
+      const data = await res.json();
+      cachedRoster = data.avatars || [];
+      const rosterSelect = document.getElementById("roster-select");
+      rosterSelect.innerHTML = "";
+
+      cachedRoster.forEach(av => {
+        const opt = document.createElement("option");
+        opt.value = av.id;
+        opt.textContent = `${av.name} (${av.role})`;
+        opt.setAttribute("data-model", av.vrm_model);
+        opt.setAttribute("data-voice", av.voice?.voice_id || "");
+        opt.setAttribute("data-height", av.appearance?.height_scale || 1.0);
+        opt.setAttribute("data-shoulders", av.appearance?.shoulders_scale || 1.0);
+        opt.setAttribute("data-set", av.stage?.primary_set || "tech_stage");
+        rosterSelect.appendChild(opt);
+      });
+      console.info(`[CAS API] Roster synchronisé (${cachedRoster.length} avatars)`);
+    } catch (err) {
+      console.warn("[CAS API] Mode hors ligne / local fallback");
+    }
+  }
+
+  // Sélection rapide d'un avatar dans le header
+  document.getElementById("roster-select").addEventListener("change", (e) => {
+    const opt = e.target.selectedOptions[0];
+    if (!opt) return;
+
+    currentAvatarId = opt.value;
+    const avObj = cachedRoster.find(a => a.id === currentAvatarId);
+    const mod = opt.getAttribute("data-model");
+    const voice = opt.getAttribute("data-voice");
+    const h = opt.getAttribute("data-height");
+    const s = opt.getAttribute("data-shoulders");
+    const set = opt.getAttribute("data-set");
+
+    if (mod) document.getElementById("vrm-model-select").value = mod;
+    if (voice) document.getElementById("voice-select").value = voice;
+    if (avObj) {
+      document.getElementById("avatar-name").value = avObj.name || "";
+      document.getElementById("avatar-role").value = avObj.role || "";
+    } else {
+      document.getElementById("avatar-name").value = opt.textContent.split(" (")[0];
+    }
+
+    VrmEditor.resetAllMorphology();
+    if (h) {
+      VrmEditor.morpho.height = parseFloat(h) || 1.0;
+      document.getElementById("slider-height").value = h;
+      document.getElementById("val-height").textContent = Number(h).toFixed(2);
+    }
+    if (s) {
+      VrmEditor.morpho.shoulders = parseFloat(s) || 1.0;
+      document.getElementById("slider-shoulders").value = s;
+      document.getElementById("val-shoulders").textContent = Number(s).toFixed(2);
+    }
+    if (set) {
+      document.getElementById("set-select").value = set;
+      document.getElementById("hud-set-badge").textContent = `🎬 Set : ${set.replace("_", " ").toUpperCase()}`;
+    }
+
+    loadAvatar(mod, document.getElementById("framing-select").value, avObj?.customization || null);
+  });
+
+  async function refreshVrmMetaBadge(filename) {
+    const badge = document.getElementById("vrm-meta-badge");
+    if (!badge || !filename) return;
+    try {
+      const res = await fetch(`/api/vrm/info/${encodeURIComponent(filename)}`);
+      if (!res.ok) {
+        badge.textContent = `${filename}`;
+        return;
+      }
+      const d = await res.json();
+      const isCC0 = String(d.license || "").toUpperCase().includes("CC0");
+      const isComm = String(d.commercial || "").toLowerCase().includes("allow");
+      const licTag = isCC0
+        ? '<span style="color:#86efac; font-weight:700;">CC0 · 100% Commercial ✅</span>'
+        : isComm
+          ? '<span style="color:#67e8f9; font-weight:700;">Commercial OK ✅</span>'
+          : `<span style="color:#fbbf24;">Licence : ${d.license || "Voir VRoid"}</span>`;
+      badge.innerHTML = `<b>VRM ${d.spec_version}</b> · ${d.size_mb} Mo · ${d.bones} bones · ${d.expressions} expr · ${d.materials} mats<br>${licTag}`;
+    } catch (_) {
+      badge.textContent = filename;
+    }
+  }
+
+  // Changement de modèle VRM
+  document.getElementById("vrm-model-select").addEventListener("change", (e) => {
+    VrmEditor.resetAllMorphology();
+    loadAvatar(e.target.value, document.getElementById("framing-select").value);
+    refreshVrmMetaBadge(e.target.value);
+  });
+
+  // Upload direct d'une base .VRM (VRoid Studio)
+  document.getElementById("btn-upload-vrm").addEventListener("click", async () => {
+    const inp = document.getElementById("vrm-upload-file");
+    if (!inp.files || !inp.files.length) {
+      showToast("Choisis d'abord un fichier .vrm exporté depuis VRoid Studio !");
+      return;
+    }
+    const btn = document.getElementById("btn-upload-vrm");
+    btn.disabled = true;
+    btn.textContent = "⏳ Import en cours...";
+    try {
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      fd.append("name", document.getElementById("vrm-upload-name").value.trim());
+      const res = await fetch("/api/vrm/upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        await refreshModelsFromAPI(data.filename);
+        VrmEditor.resetAllMorphology();
+        loadAvatar(data.filename, "full");
+        refreshVrmMetaBadge(data.filename);
+        inp.value = "";
+        document.getElementById("vrm-upload-name").value = "";
+        showToast(`✅ ${data.filename} importé (${data.bones} bones, ${data.expressions} expr) !`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Import refusé : ${err.detail || res.status}`);
+      }
+    } catch (_) {
+      showToast("❌ Erreur réseau lors de l'import .VRM");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "<span>📥</span> Importer ce .VRM dans le Studio";
+    }
+  });
+
+  // Suppression propre d'un modèle custom/brouillon
+  document.getElementById("btn-delete-vrm").addEventListener("click", async () => {
+    const sel = document.getElementById("vrm-model-select");
+    const target = sel.value;
+    if (!target) return;
+    if (!window.confirm(`Supprimer définitivement "${target}" de la bibliothèque du Studio ?`)) return;
+    try {
+      const res = await fetch(`/api/vrm/${encodeURIComponent(target)}`, { method: "DELETE" });
+      if (res.ok) {
+        showToast(`🗑️ ${target} supprimé`);
+        await refreshModelsFromAPI("Base_Vita_CC0.vrm");
+        const nextModel = sel.value || "Compagnon.vrm";
+        loadAvatar(nextModel, "full");
+        refreshVrmMetaBadge(nextModel);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ ${err.detail || "Suppression impossible"}`);
+      }
+    } catch (_) {
+      showToast("❌ Erreur réseau suppression");
+    }
+  });
+
+  // ==========================================================================
+  // 7. ONGLETS, HUMEURS, DANSES, ACCESSOIRES, VOIX & CAMÉRAS
+  // ==========================================================================
   document.querySelectorAll(".cas-tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".cas-tab-btn").forEach(b => b.classList.remove("active"));
@@ -834,74 +2422,412 @@
       btn.classList.add("active");
       const targetId = btn.getAttribute("data-tab");
       document.getElementById(targetId).classList.add("active");
-    });
-  });
-
-  // Gestion des caméras
-  document.querySelectorAll(".cam-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".cam-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      const camType = btn.getAttribute("data-cam");
-      if (camType === "orbit") {
-        isOrbiting = true;
-      } else {
-        isOrbiting = false;
-        setCameraPreset(camType);
+      // Zoom automatique pratique sur le visage quand on ouvre Visage/Peau !
+      if (targetId === "tab-appearance" && OrbitCam.dist > 1.8) {
+        OrbitCam.setPreset("bust");
       }
     });
   });
 
-  // Sliders morphologie
-  ["height", "shoulders", "chest", "hips"].forEach(prop => {
-    const s = document.getElementById(`slider-${prop}`);
-    const v = document.getElementById(`val-${prop}`);
-    if (s && v) {
-      s.addEventListener("input", (e) => {
-        v.textContent = parseFloat(e.target.value).toFixed(2);
+  document.querySelectorAll("[data-mood]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const mood = btn.getAttribute("data-mood");
+      if (vrmInst && vrmInst.setMood) {
+        vrmInst.setMood(mood);
+        showToast(`Humeur appliquée : ${mood}`);
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-show]").forEach(card => {
+    card.addEventListener("click", () => {
+      const showName = card.getAttribute("data-show");
+      if (vrmInst && vrmInst.startShow) {
+        vrmInst.startShow(showName, () => showToast("Fin du show concert !"));
+        showToast(`Démarrage du show : ${showName.toUpperCase()}`);
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-pose]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const pose = btn.getAttribute("data-pose");
+      if (vrmInst && vrmInst.setPose) {
+        const hold = pose && pose.endsWith(".vrma") ? 0 : 15000;
+        vrmInst.setPose(pose, hold);
+        showToast(`Mouvement lancé : ${pose}`);
+      }
+    });
+  });
+
+  // Charge dynamiquement la catégorie "perso" (Vidéo → VRMA) depuis mixamo_pack.json
+  (async () => {
+    try {
+      const resp = await fetch(`/overlay/vrm/animations/mixamo_pack.json?v=${Date.now()}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const perso = (data.categories || []).find(c => c.id === "perso");
+      const grid = document.getElementById("cas-mocap-grid");
+      if (!grid || !perso || !Array.isArray(perso.clips) || !perso.clips.length) return;
+      grid.innerHTML = "";
+      perso.clips.forEach(clip => {
+        const btn = document.createElement("button");
+        btn.className = "btn-motion";
+        btn.dataset.pose = clip.file;
+        btn.title = clip.file;
+        btn.innerHTML = `<span>🎬</span> ${clip.label}`;
+        btn.addEventListener("click", () => {
+          if (vrmInst && vrmInst.setPose) {
+            vrmInst.setPose(clip.file, 0);
+            showToast(`Mocap 3D lancée : ${clip.label}`);
+          }
+        });
+        grid.appendChild(btn);
       });
+    } catch (_) {}
+  })();
+
+  document.getElementById("btn-stop-motion").addEventListener("click", () => {
+    if (vrmInst) {
+      if (vrmInst.stopShow) vrmInst.stopShow();
+      if (vrmInst.setPose) vrmInst.setPose("idle", 0);
+      showToast("Animation arrêtée (Retour au repos)");
     }
   });
 
-  // Sliders expressions
-  ["joy", "angry", "fun"].forEach(exp => {
-    const s = document.getElementById(`slider-exp-${exp}`);
-    const v = document.getElementById(`val-exp-${exp}`);
-    if (s && v) {
-      s.addEventListener("input", (e) => {
-        v.textContent = parseFloat(e.target.value).toFixed(2);
+  document.querySelectorAll(".accessory-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const acc = card.getAttribute("data-acc");
+      const newState = !card.classList.contains("active");
+      card.classList.toggle("active", newState);
+      card.querySelector("span:last-child").textContent = newState ? "ON" : "OFF";
+      card.querySelector("span:last-child").style.color = newState ? "var(--cyan)" : "var(--text-muted)";
+
+      if (vrmInst) {
+        if (acc === "mic" && vrmInst.setMicVisible) vrmInst.setMicVisible(newState);
+        else if (vrmInst.equipAccessory) vrmInst.equipAccessory(acc, newState);
+      }
+      showToast(`Accessoire ${acc} : ${newState ? "Équipé" : "Retiré"}`);
+    });
+  });
+
+  // Synthèse vocale + Lip-Sync
+  document.getElementById("btn-speak").addEventListener("click", async () => {
+    const text = document.getElementById("tts-demo-text").value.trim();
+    const voiceId = document.getElementById("voice-select").value;
+    showToast("Génération vocale Edge TTS en cours...");
+
+    try {
+      const res = await fetch("/api/tts/sample", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice_id: voiceId, text }),
       });
+      if (res.ok) {
+        const blob = await res.blob();
+        const audioUrl = URL.createObjectURL(blob);
+        if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+        activeAudio = new Audio(audioUrl);
+        activeAudio.addEventListener("loadedmetadata", () => {
+          const durationMs = Math.round(activeAudio.duration * 1000);
+          activeAudio.play();
+          if (vrmInst && vrmInst.say) vrmInst.say(text, durationMs);
+          showToast(`Parole active (${(durationMs / 1000).toFixed(1)}s) avec Lip-Sync`);
+        });
+        return;
+      }
+    } catch (_) {}
+
+    if (vrmInst && vrmInst.say) {
+      vrmInst.say(text, Math.max(3000, text.length * 75));
+      showToast("Lip-sync simulé");
     }
   });
 
-  // Sélecteur de décor
+  // Caméras presets 360°
+  document.querySelectorAll(".cam-btn[data-cam]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cam-btn[data-cam]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      OrbitCam.setPreset(btn.getAttribute("data-cam"));
+    });
+  });
+
+  document.getElementById("btn-autorotate").addEventListener("click", (e) => {
+    OrbitCam.autoRotate = !OrbitCam.autoRotate;
+    e.currentTarget.classList.toggle("active", OrbitCam.autoRotate);
+    showToast(OrbitCam.autoRotate ? "Rotation 360° automatique activée" : "Rotation automatique arrêtée");
+  });
+
+  document.getElementById("framing-select").addEventListener("change", (e) => {
+    OrbitCam.setPreset(e.target.value === "bust" ? "bust" : "full");
+  });
+
   document.getElementById("set-select").addEventListener("change", (e) => {
-    buildStudioSet(e.target.value);
-    showToast(`Plateau changé : ${e.target.value}`);
+    const setName = e.target.value;
+    document.getElementById("hud-set-badge").textContent = `🎬 Set : ${setName.replace("_", " ").toUpperCase()}`;
+    StageSetManager.build(setName);
+    showToast(`Décor 3D appliqué : ${setName}`);
   });
 
-  // Bouton Enregistrer
-  document.getElementById("btn-save").addEventListener("click", () => {
-    showToast("Avatar enregistré avec succès dans config/avatars_roster.json !");
+  // ==========================================================================
+  // 8. ACTIONS HEADER : ENREGISTRER, EXPORTER .VRM, ALÉATOIRE, GÉNÉTIQUE
+  // ==========================================================================
+  document.getElementById("btn-save").addEventListener("click", async () => {
+    const payload = {
+      id: currentAvatarId,
+      name: document.getElementById("avatar-name").value,
+      role: document.getElementById("avatar-role").value,
+      gender: document.getElementById("avatar-gender").value,
+      vrm_model: document.getElementById("vrm-model-select").value,
+      voice_id: document.getElementById("voice-select").value,
+      height_scale: VrmEditor.morpho.height,
+      shoulders_scale: VrmEditor.morpho.shoulders,
+      primary_set: document.getElementById("set-select").value,
+      equipped_accessories: vrmInst ? (vrmInst.equippedAccessories || []) : [],
+      customization: VrmEditor.exportCustomizationState(),
+    };
+
+    try {
+      const res = await fetch("/api/roster/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        showToast(`Profil [${payload.name}] + retouches CAS sauvegardés !`);
+        refreshRosterFromAPI();
+        return;
+      }
+    } catch (_) {}
+    showToast("Erreur sauvegarde API");
   });
 
-  // Bouton Aléatoire
+  document.getElementById("btn-export-vrm").addEventListener("click", async () => {
+    const baseModel = document.getElementById("vrm-model-select").value;
+    const defaultOut = (document.getElementById("avatar-name").value || "CustomAvatar").replace(/\s+/g, "_") + "_Custom";
+    const outName = window.prompt("Nom du nouveau fichier .VRM à créer (sans .vrm) :", defaultOut);
+    if (!outName || !outName.trim()) return;
+
+    showToast("⏳ Compilation du nouveau fichier .VRM en cours...");
+    try {
+      const res = await fetch("/api/vrm/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_model: baseModel,
+          output_name: outName.trim(),
+          root_scale: VrmEditor.morpho.height,
+          bone_scales: VrmEditor.computeBoneScales(),
+          materials_override: VrmEditor.matOverrides,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showToast(`✅ ${data.filename} créé (${data.size_mb} Mo) et prêt dans le studio !`);
+        await refreshModelsFromAPI(data.filename);
+        // Déclencher le téléchargement optionnel si l'utilisateur le souhaite
+        const a = document.createElement("a");
+        a.href = data.download_url;
+        a.download = data.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Échec export VRM : ${err.detail || res.status}`);
+      }
+    } catch (e) {
+      showToast(`❌ Erreur réseau export VRM`);
+    }
+  });
+
   document.getElementById("btn-randomize").addEventListener("click", () => {
-    const names = ["Aria", "Vance", "Kira", "Orion", "Zack", "Lyra", "Sora"];
-    document.getElementById("avatar-name").value = names[Math.floor(Math.random() * names.length)];
-    showToast("Paramètres aléatoires générés (Style Sims 3 CAS)");
+    const sel = document.getElementById("vrm-model-select");
+    const opts = Array.from(sel.options).map(o => o.value);
+    const rnd = opts[Math.floor(Math.random() * opts.length)] || "Compagnon.vrm";
+    sel.value = rnd;
+    VrmEditor.resetAllMorphology();
+    loadAvatar(rnd, "full");
+    showToast(`Avatar aléatoire : ${rnd}`);
   });
 
-  // Bouton Génétique
-  document.getElementById("btn-genetics").addEventListener("click", () => {
-    const cur = document.getElementById("avatar-name").value;
-    document.getElementById("avatar-name").value = `${cur} (Twin)`;
-    showToast("Cloné avec variation génétique ±5%");
+  document.getElementById("btn-genetics").addEventListener("click", async () => {
+    const srcName = document.getElementById("avatar-name").value;
+    const newName = `${srcName} Variant`;
+    try {
+      const res = await fetch("/api/roster/clone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_id: currentAvatarId, new_name: newName }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showToast(`🧬 Clone génétique créé : ${newName} !`);
+        await refreshRosterFromAPI();
+        document.getElementById("roster-select").value = data.cloned.id;
+        document.getElementById("roster-select").dispatchEvent(new Event("change"));
+        return;
+      }
+    } catch (_) {}
+    showToast("Erreur clone génétique");
   });
 
-  // Bouton Test Voix
-  document.getElementById("btn-test-voice").addEventListener("click", () => {
-    showToast("Test de synthèse vocale avec lip-sync en cours...");
+  // ==========================================================================
+  // 9. USINE BLENDER 5.2 (MPFB2 CC0 + IMPORT TRIPO3D/GLB -> VRM 1.0)
+  // ==========================================================================
+  document.getElementById("btn-open-factory").addEventListener("click", () => {
+    document.querySelectorAll(".cas-tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".cas-tab-content").forEach(c => c.classList.remove("active"));
+    document.getElementById("tab-factory").classList.add("active");
+  });
+
+  ["gender", "muscle", "weight", "height"].forEach(k => {
+    const sl = document.getElementById(`bf-${k}`);
+    const vl = document.getElementById(`bf-val-${k}`);
+    if (sl && vl) {
+      sl.addEventListener("input", () => { vl.textContent = Number(sl.value).toFixed(2); });
+    }
+  });
+
+  function showFactoryResult(data) {
+    const box = document.getElementById("bf-result-box");
+    const stem = data.name;
+    box.style.display = "block";
+    box.innerHTML = `
+      <div style="font-weight:700; color:#86efac; margin-bottom:6px;">✅ ${data.vrm_filename} généré (${data.vrm_size_mb} Mo · ${data.bones} bones · ${data.triangles} tris)</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <a class="btn-mini active" href="/api/vrm/download/${data.vrm_filename}" download style="text-decoration:none;">⬇ .VRM 1.0</a>
+        <a class="btn-mini" href="/api/blender/pack/${stem}/godot" download style="text-decoration:none;">⬇ .GLB Godot</a>
+        <a class="btn-mini" href="/api/blender/pack/${stem}/fiche" download style="text-decoration:none;">📄 Fiche Boutique</a>
+      </div>
+    `;
+  }
+
+  document.getElementById("btn-rf-remix").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-rf-remix");
+    const baseModel = document.getElementById("rf-base-model").value;
+    const name = document.getElementById("rf-name").value.trim() || "LBG_Remix";
+    const attachments = Array.from(document.querySelectorAll(".rf-att:checked")).map(cb => cb.value);
+    const swapHairModel = document.getElementById("rf-swap-hair").value;
+    if (!attachments.length && !swapHairModel) {
+      showToast("Coche au moins une pièce 3D ou choisis un échange de coiffure !");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "⏳ Blender 5.2 assemble le Remix / Kitbash...";
+    showToast(`⏳ Kitbash Blender sur ${baseModel}...`);
+    try {
+      const res = await fetch("/api/blender/remix_vrm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          base_model: baseModel,
+          name,
+          attachments,
+          primary_color: document.getElementById("rf-primary").value,
+          accent_color: document.getElementById("rf-accent").value,
+          swap_hair_model: swapHairModel,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showFactoryResult(data);
+        await refreshModelsFromAPI(data.vrm_filename);
+        VrmEditor.resetAllMorphology();
+        loadAvatar(data.vrm_filename, "full");
+        showToast(`✅ ${data.vrm_filename} remixé (${(data.parts || data.attachments || []).length} pièces) et chargé !`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Erreur Remix : ${err.detail || res.status}`);
+      }
+    } catch (e) {
+      showToast("❌ Erreur réseau Remix Blender");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "<span>🧩</span> Lancer le Remix / Kitbash dans Blender";
+    }
+  });
+
+  document.getElementById("btn-bf-create").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-bf-create");
+    const name = document.getElementById("bf-name").value.trim() || "LBG_Avatar";
+    btn.disabled = true;
+    btn.textContent = "⏳ Blender 5.2 génère le modèle (~15s)...";
+    showToast("⏳ Usine Blender 5.2 + MPFB2 en cours...");
+    try {
+      const res = await fetch("/api/blender/create_mpfb", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          gender: parseFloat(document.getElementById("bf-gender").value),
+          muscle: parseFloat(document.getElementById("bf-muscle").value),
+          weight: parseFloat(document.getElementById("bf-weight").value),
+          height: parseFloat(document.getElementById("bf-height").value),
+          skin_preset: document.getElementById("bf-skin-preset").value,
+          hair_preset: document.getElementById("bf-hair-preset").value,
+          outfit_style: document.getElementById("bf-outfit").value,
+          hair_color: document.getElementById("bf-hair").value,
+          top_color: document.getElementById("bf-top").value,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showFactoryResult(data);
+        await refreshModelsFromAPI(data.vrm_filename);
+        VrmEditor.resetAllMorphology();
+        loadAvatar(data.vrm_filename, "full");
+        showToast(`✅ ${data.vrm_filename} prêt dans le viewport 3D !`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Erreur Blender : ${err.detail || res.status}`);
+      }
+    } catch (e) {
+      showToast("❌ Erreur réseau Usine Blender");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "<span>⚡</span> Générer dans Blender (.VRM + .GLB Godot)";
+    }
+  });
+
+  document.getElementById("btn-bf-convert").addEventListener("click", async () => {
+    const fileInput = document.getElementById("bf-upload-file");
+    if (!fileInput.files || !fileInput.files.length) {
+      showToast("Choisis d'abord un fichier .glb ou .fbx !");
+      return;
+    }
+    const btn = document.getElementById("btn-bf-convert");
+    btn.disabled = true;
+    btn.textContent = "⏳ Conversion + Auto-Rig VRM 1.0 dans Blender...";
+    try {
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      fd.append("name", document.getElementById("bf-upload-name").value.trim());
+      const res = await fetch("/api/blender/convert_upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        showFactoryResult(data);
+        await refreshModelsFromAPI(data.vrm_filename);
+        VrmEditor.resetAllMorphology();
+        loadAvatar(data.vrm_filename, "full");
+        showToast(`✅ ${data.vrm_filename} converti et chargé !`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Erreur conversion : ${err.detail || res.status}`);
+      }
+    } catch (e) {
+      showToast("❌ Erreur réseau conversion Blender");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "<span>🚀</span> Convertir en VRM 1.0 + GLB Godot";
+    }
+  });
+
+  // Initialisation au chargement
+  Promise.all([refreshModelsFromAPI(), refreshRosterFromAPI()]).then(() => {
+    loadAvatar("Compagnon.vrm", "full");
+    refreshVrmMetaBadge("Compagnon.vrm");
   });
 
 })();
