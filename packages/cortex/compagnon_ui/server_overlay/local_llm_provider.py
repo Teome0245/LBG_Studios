@@ -23,6 +23,39 @@ logger = logging.getLogger("lbg.provider.local_llm")
 LIGHT_FALLBACK_MODEL = "huihui_ai/qwen3.5-abliterated:2B"
 
 
+def _turbo_base_url() -> str:
+    """URL Ollama GPU Turbo opportuniste (ex. RTX 3060 sur .10), vide si désactivé."""
+    enabled = os.getenv("LBG_OLLAMA_TURBO_ENABLED", "1").strip().lower()
+    if enabled in ("0", "false", "no", "off"):
+        return ""
+    return os.getenv("LBG_OLLAMA_TURBO_URL", "").strip().rstrip("/")
+
+
+def _turbo_probe_timeout_s() -> float:
+    try:
+        return max(0.3, min(float(os.getenv("LBG_OLLAMA_TURBO_PROBE_TIMEOUT_S", "1.5")), 5.0))
+    except ValueError:
+        return 1.5
+
+
+def _turbo_chat_timeout_s() -> float:
+    try:
+        return max(5.0, min(float(os.getenv("LBG_OLLAMA_TURBO_CHAT_TIMEOUT_S", "30.0")), 120.0))
+    except ValueError:
+        return 30.0
+
+
+def _turbo_cooldown_s() -> float:
+    try:
+        return max(10.0, float(os.getenv("LBG_OLLAMA_TURBO_COOLDOWN_S", "120.0")))
+    except ValueError:
+        return 120.0
+
+
+def _turbo_keep_alive() -> str:
+    return os.getenv("LBG_OLLAMA_TURBO_KEEP_ALIVE", "5m").strip() or "5m"
+
+
 def _flatten_messages(messages: list[Any]) -> str:
     parts: list[str] = []
     for m in messages:
@@ -183,15 +216,37 @@ class LocalLLMProvider:
         self.default_model = (
             os.getenv("LBG_COMPAGNON_LOCAL_MODEL", "").strip() or default_model
         )
-        # cache par hôte (light .111 / heavy .110)
+        # cache par hôte (light .111 / heavy .110 / turbo .10)
         self._tags_cache: dict[str, tuple[float, list[str]]] = {}
+        self._turbo_cooldown_until: float = 0.0
 
     def base_url_for_model(self, model: str | None) -> str:
         if _model_needs_heavy(model):
             return _heavy_base_url()
         return self.base_url
 
-    async def list_models(self, ttl_seconds: int = 30, *, base_url: str | None = None) -> list[str]:
+    def _is_turbo_in_cooldown(self) -> bool:
+        return time.time() < self._turbo_cooldown_until
+
+    def _trip_turbo_cooldown(self, reason: str) -> None:
+        cd = _turbo_cooldown_s()
+        self._turbo_cooldown_until = time.time() + cd
+        turbo_url = _turbo_base_url()
+        if turbo_url:
+            self._tags_cache.pop(turbo_url, None)
+        logger.warning(
+            "LocalLLMProvider: Mode Turbo (.10) en cooldown %.0fs (%s)",
+            cd,
+            reason,
+        )
+
+    async def list_models(
+        self,
+        ttl_seconds: int = 30,
+        *,
+        base_url: str | None = None,
+        timeout_override_s: float | None = None,
+    ) -> list[str]:
         url = (base_url or self.base_url).rstrip("/")
         now = time.time()
         cached_entry = self._tags_cache.get(url)
@@ -201,11 +256,15 @@ class LocalLLMProvider:
                 return cached
 
         try:
-            s = get_settings()
-            async with httpx.AsyncClient(
-                timeout=httpx_timeout(read=s.httpx_agent_capabilities_read_s)
-            ) as client:
+            if timeout_override_s is not None:
+                client_timeout: Any = httpx.Timeout(timeout_override_s, connect=min(timeout_override_s, 1.5))
+            else:
+                s = get_settings()
+                client_timeout = httpx_timeout(read=s.httpx_agent_capabilities_read_s)
+            async with httpx.AsyncClient(timeout=client_timeout) as client:
                 r = await client.get(f"{url}/api/tags")
+                if r.status_code != 200:
+                    return []
                 data = r.json()
                 models = [m.get("name") for m in data.get("models", []) if isinstance(m, dict)]
                 models = [m for m in models if isinstance(m, str) and m]
@@ -222,6 +281,8 @@ class LocalLLMProvider:
         read_s: float,
         n_predict: int,
         prefer_generate: bool,
+        *,
+        keep_alive: str = "30m",
     ) -> tuple[str, dict[str, Any], str]:
         """Exécute un appel Ollama (generate ou chat). Retourne (content, data, err_msg)."""
         async def _via_generate() -> str:
@@ -234,7 +295,7 @@ class LocalLLMProvider:
                         "prompt": flat,
                         "stream": False,
                         "think": False,
-                        "keep_alive": "30m",
+                        "keep_alive": keep_alive,
                         "options": {"num_predict": n_predict, "temperature": 0.3},
                     },
                 )
@@ -257,7 +318,7 @@ class LocalLLMProvider:
                     "messages": messages,
                     "stream": False,
                     "think": False,
-                    "keep_alive": "30m",
+                    "keep_alive": keep_alive,
                     "options": {
                         "num_predict": n_predict,
                         "temperature": 0.3,
@@ -285,11 +346,61 @@ class LocalLLMProvider:
         return content, data, err_msg
 
     async def generate(self, prompt: str | list[Any] | None = None, model: str | None = None) -> dict:
-        """Accepte un prompt str OU une liste messages (comme les providers cloud)."""
-        selected_model = model or self.default_model
-        host = self.base_url_for_model(selected_model)
+        """Accepte un prompt str OU une liste messages (comme les providers cloud).
 
+        Si `LBG_OLLAMA_TURBO_URL` (ex. RTX 3060 sur `.10:11434`) est configuré, en ligne
+        et possède le modèle demandé, il est utilisé en priorité (avec circuit-breaker
+        et fallback automatique vers le serveur H24 `.111` / `.110`).
+        """
+        selected_model = model or self.default_model
+        messages = _as_chat_messages(prompt if prompt is not None else "")
+        n_predict = _num_predict()
+        prefer_generate = os.getenv("LBG_LOCAL_LLM_PREFER_GENERATE", "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+
+        # 1. Mode Turbo opportuniste (RTX 3060 .10) — jamais bloquant si PC éteint/occupé
+        turbo_url = _turbo_base_url()
+        if turbo_url and not self._is_turbo_in_cooldown():
+            turbo_models = await self.list_models(
+                ttl_seconds=15,
+                base_url=turbo_url,
+                timeout_override_s=_turbo_probe_timeout_s(),
+            )
+            if not turbo_models:
+                self._trip_turbo_cooldown("injoignable ou aucun modèle")
+            elif selected_model in turbo_models:
+                t_content, t_data, t_err = await self._execute_generate(
+                    messages,
+                    selected_model,
+                    turbo_url,
+                    _turbo_chat_timeout_s(),
+                    n_predict,
+                    prefer_generate,
+                    keep_alive=_turbo_keep_alive(),
+                )
+                if t_content:
+                    return {
+                        "model_used": selected_model,
+                        "content": t_content,
+                        "raw": t_data if isinstance(t_data, dict) else {},
+                        "ollama_host": turbo_url,
+                        "turbo": True,
+                    }
+                self._trip_turbo_cooldown(t_err or "content vide / timeout")
+
+        # 2. Routage H24 (.111 light / .110 heavy)
+        host = self.base_url_for_model(selected_model)
         available = await self.list_models(base_url=host)
+        # Si l'hôte heavy (.110:11434) est éteint/injoignable, tenter le même modèle sur light (.111)
+        if not available and host != self.base_url:
+            light_available = await self.list_models(base_url=self.base_url)
+            if selected_model in light_available:
+                host = self.base_url
+                available = light_available
         if available and selected_model not in available:
             # Ne pas rétrograder un modèle heavy vers le default light d'un autre hôte
             if self.default_model in available:
@@ -299,15 +410,7 @@ class LocalLLMProvider:
                 selected_model = available[0]
                 host = self.base_url_for_model(selected_model)
 
-        messages = _as_chat_messages(prompt if prompt is not None else "")
         read_s = _chat_read_timeout_s(selected_model)
-        n_predict = _num_predict()
-        prefer_generate = os.getenv("LBG_LOCAL_LLM_PREFER_GENERATE", "").strip().lower() in (
-            "1",
-            "true",
-            "yes",
-            "on",
-        )
 
         content, data, err_msg = await self._execute_generate(
             messages, selected_model, host, read_s, n_predict, prefer_generate

@@ -55,8 +55,18 @@ ollama pull huihui_ai/gemma-4-abliterated:e2b
 
 | Hôte | Rôle | Modèles routés |
 |------|------|----------------|
-| **110** heavy | code / PM / dialogue — **CPU only** (pas de GPU) | `huihui_ai/qwen3-coder-abliterated:30b` (code MoE), `huihui_ai/gemma-4-abliterated:12b-qat` (PM/dialogue, alias `:12b`), `huihui_ai/gemma-4-abliterated:E4b-qat` (chill/forge), `prime-npc:25m` (micro-modèle PNJ 17 Mo) |
-| **111** light (NUC) | délestage latence / **Compagnon LAB** / PNJ | **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill), **`lfm3`** (1.7B tri-hybride, PNJ Tier 1 & routing), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
+| **`.10` Turbo GPU** *(opportuniste — RTX 3060 12 Go)* | Accélération Compagnon & Gladys quand le poste Windows `.10` est allumé (`:11434`, `keep_alive=5m`, circuit-breaker 120 s) | `huihui_ai/gemma-4-abliterated:E4b-qat` (**~62,8 tok/s**, 5,3 Go VRAM, ×11 vs `.111`), ou modèle `coder` pour Gladys si chargé |
+| **110** heavy | code (`llama-server` natif **`:8085`**, 32k ctx — Ollama `.110` OFF pour sanctuariser 29,6 Go RAM) — **CPU only** | `huihui_ai/qwen3-coder-abliterated:30b` (code MoE, ~14,7 t/s en `llama-server`), `huihui_ai/gemma-4-abliterated:12b-qat` (PM/dialogue) |
+| **111** light (NUC) | H24 délestage latence / **Compagnon LAB** / PNJ (`:11434`) | **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill & fallback H24 de `.10` via `LBG_OLLAMA_E4B_HOST=111`), **`prime-npc:custom`** (PNJ Tier 1), **`lfm3`** (1.7B), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
+
+### Mode Turbo GPU opportuniste (`.10` RTX 3060) & Circuit-Breaker (`local_llm_provider.py` + `gladys_agent_loop.py`)
+
+Déployé sur CT `.100` (`/opt/orchestrateur/.env`), validé par `packages/cortex/compagnon_ui/server_overlay/tests/test_turbo_routing.py` :
+
+| Composant | Variables clés | Comportement |
+|-----------|----------------|--------------|
+| **Compagnon (`LocalLLMProvider`)** | `LBG_OLLAMA_TURBO_ENABLED=1`, `LBG_OLLAMA_TURBO_URL=http://192.168.0.10:11434`, `LBG_OLLAMA_TURBO_PROBE_TIMEOUT_S=1.5`, `LBG_OLLAMA_TURBO_CHAT_TIMEOUT_S=45`, `LBG_OLLAMA_TURBO_COOLDOWN_S=120`, `LBG_OLLAMA_TURBO_KEEP_ALIVE=5m`, `LBG_OLLAMA_E4B_HOST=111` | Probe rapide 1,5 s : si `.10` est en ligne et possède le modèle, route sur GPU (VRAM libérée après 5 min). Sur erreur/timeout : circuit-breaker 120 s et bascule transparente H24 vers `.111:11434`. |
+| **Gladys Dev Agent (`gladys_agent_loop.py`)** | `LBG_GLADYS_TURBO_ENABLED=1`, `LBG_GLADYS_TURBO_URL=http://192.168.0.10:11434/v1`, `LBG_GLADYS_TURBO_MODEL`, `LBG_GLADYS_TURBO_PROBE_TIMEOUT_S=1.5`, `LBG_GLADYS_TURBO_TURN_TIMEOUT_S=60`, `LBG_GLADYS_TURBO_COOLDOWN_S=120` | Sélectionne un modèle `coder` sur `.10` uniquement si présent ; sinon fallback transparent vers `.110:8085` (`llama-server` `qwen3-coder-abliterated:30b`). |
 
 > `.110` sans GPU : préférer **E4b/2B/9b** pour l’interactif ; **14B/12b-qat** = batch / patient. Qualité type heavy en PoC → Colab T4 (`LBG_REASON_EPHEMERAL_*`, défaut `qwen3.5-abliterated:9b`).
 
