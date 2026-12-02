@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-01  
+**Mis à jour** : 2026-12-02  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,23 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-01)
+## Dernières actions réalisées (2026-11-30 / 2026-12-02)
+- 123. **Automatisation complète des Packs Boutique 3D via Gladys (`pack_launch_builder.py` + `build_avatar_shop_pack` + CLI officiel `butler`)** :
+    - **Pipeline autonome (`tools/studio_content_engine/pack_launch_builder.py`)** : enchaîne en 1 appel la génération de 4 avatars Blender CC0 (3 thèmes prêts : `cyber_fantasy`, `dark_scifi`, `royal_fantasy` ou liste custom), les 4 miniatures Cycles, la bannière Gumroad `1280×720`, la cover itch.io `630×500`, le bundle global `_ALL4.zip`, le guide copier-coller sans balises HTML, le clip promo vertical 15 s (optionnel) et le push officiel itch.io via `butler`.
+    - **API & Gladys** : `POST /api/blender/build_pack` + `GET /api/blender/launch/{pack_slug}/{filename}` exposés sur `.143:8090` ; outil `build_avatar_shop_pack` câblé dans `gladys_dev_tools.py` (timeout worker 500 s) + `gladys_agent_loop.py`, déployé sur CT `.100` (`orchestrateur-backend`) et worker `.143` rechargé (`10/10` pytest PASS, `ruff check` clean).
+    - **CLI officiel itch.io** : `butler v15.32.0` installé dans `~/.local/bin/butler` et authentifié (`~/.config/itch/butler_creds`, `chmod 600`, validé sur `sdesharches/cyber-fantasy-avatar-pack-1`).
+    - **Cron Bi-Hebdomadaire (2 packs/semaine)** : `tools/studio_content_engine/cron_biweekly_avatar_packs.py` (rotation 8 thèmes CC0, push auto `butler` sur canal `pack-XX`, file d'attente `PROCHAINS_POSTS_GUMROAD.md`) + timer systemd user `lbg-avatar-packs-biweekly.timer` activé (**Mardi & Vendredi 10h15**, prochain run vérifié `Fri 10:15`, `--dry-run` + `ruff check` OK).
+    - **Push promo auto YouTube Shorts + TikTok** : file `_promo_publish_queue.json` branchée en tête de `cron_daily_publisher.py` + alimentée automatiquement par `cron_biweekly_avatar_packs.py`. Clip `promo_nova_valkyrie_15s.mp4` (Pack #1 avec liens itch.io & Gumroad) déjà enfilé pour la prochaine diffusion programmée (**15h30**), puis chaque mardi/vendredi à **12h15** pour les packs suivants.
+    - **Documentation canonique synchronisée** : création de `docs/AVATAR_STUDIO_BOUTIQUE_3D.md`, mise à jour de `tools/studio_content_engine/README.md` (V3.4 + 4e timer), `docs/REGISTRE.md`, `packages/cortex/docs/local_llm_route_matrix.md` et `.agents/rules/local-llm-route-matrix.md` (Mode Turbo GPU `.10` + `.110:8085`).
+
+- 122. **Pack Commercial CC0 #1 (4 avatars prêts BOOTH/Gumroad/Godot) + Miniatures Cycles auto & Empaquetage `.ZIP`** :
+    - **Catalogue kitbash porté à 15 pièces 3D (`blender_vrm_worker.py` + `blender_vrm_factory.py` + `gladys_dev_tools.py` déployé `.100`)** : ajout de `crown` (couronne + gemme néon), `drone` (mini-drone compagnon d'épaule), `staff` (bâton magique dos), `scarf` (col/écharpe cyber).
+    - **Pipeline Boutique automatisé** : rendu miniature studio PNG `768×960` Cycles CPU headless avec socle anneau néon (`_render_studio_thumbnail`), génération `LICENCE.txt` + archive **`{stem}_BOOTH_PACK.zip`** (`.vrm` + `_godot.glb` + `thumbnail.png` + `FICHE_BOUTIQUE.md` + `LICENCE.txt`).
+    - **Avatar Studio CAS (`.143:8090`)** : routes `GET /api/blender/pack/{stem}/thumb`, `/zip`, `GET /api/blender/packs` + galerie visuelle **`🛍️ Packs Boutique Prêts à Vendre`** dans l'onglet `🪄 Usine Blender`.
+    - **4 avatars CC0 générés et contrôlés visuellement** : `LBG_Nova_Valkyrie` (11,49 Mo ZIP), `LBG_Kael_Ronin` (13,86 Mo ZIP), `LBG_Lyra_Archmage` (12,54 Mo ZIP), `LBG_Shade_Demon` (17,24 Mo ZIP) — tous `thumb=200`, `zip=200`.
+    - **Kit de lancement itch.io / Gumroad + Clip Promo 15 s (`_LAUNCH_PACK_1/`, servi via `GET /api/blender/launch/{filename}`)** :
+      * `banner_gumroad_1280x720.png`, `cover_itch_630x500.png`, `LBG_CyberFantasy_Pack1_ALL4.zip` (55,61 Mo), `KIT_LANCEMENT_ITCH_GUMROAD.md` (pages produits FR/EN + tags + posts Reddit/TikTok), et `promo_nova_valkyrie_15s.mp4` (1080×1920, 30.00 FPS strict, 450 frames, 22,14 Mo — avec fallback `assets/avatars/` ajouté à `stage3d_compositor.py`).
+
 - 121. **Upgrade Mocap 3D natif (`RTMW3D-x` / `Wholebody3d` 49 bones) + Solveur Anatomique v2 & Intégration Avatar Studio / Choreographer** :
     - **Pipeline Mocap 3D (`tools/studio_content_engine/video_to_vrma.py`)** :
       * Passage en mode `3d` par défaut via **`Wholebody3d` (`RTMW3D-x`, 133 keypoints 3D corps + pieds + 10 doigts)** sur `onnxruntime` CPU (0 €), avec cache automatique `<name>_raw3d.npz` (`--npz` pour ré-exporter `.bvh`/`.vrma` en 2 s sans relancer l'inférence).

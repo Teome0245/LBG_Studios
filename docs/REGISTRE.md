@@ -1,12 +1,13 @@
 # Registre LBG Studios
 
-**Date** : 2026-10-14 (piliers O1/O2/O3 · G5+ `:8787`)  
+**Date** : 2026-12-02 (piliers O1/O2/O3 · G5+ `:8787` · Avatar Studio `.143:8090` · Turbo GPU `.10`)  
 **Source de vérité** : ce fichier · runtime joueur : [`RUNTIME_GODOT.md`](RUNTIME_GODOT.md).
 
 **Objectif** : trois piliers — **O1 Compagnon** · **O2 MMO (banc d’essai)** · **O3 Joueurs IA** —  
 [`OBJECTIVES.md`](../OBJECTIVES.md) · restauration : [`RESTAURATION_PRODUIT.md`](RESTAURATION_PRODUIT.md).  
 **Organisme & Architecture globale** : [`ORGANISME_LBG.md`](ORGANISME_LBG.md) (Entité globale **Gladys**, incarnation **Lia**, organes d'action multimodaux `.10`/`.143`/`.140`/`.110`/`.246`).  
 **Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels : Recherche SearXNG local 0€, Code Mode (Programmatic Tool Calling), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
+**Avatar Studio CAS & Usine Packs 3D CC0** : [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) — Studio WebGL `.143:8090`, Blender 5.2 + 15 pièces kitbash + 6 bases VRoid CC0, automatisation `pack_launch_builder.py` / `butler` itch.io / cron bi-hebdo / promo Shorts & TikTok.  
 **Priorités actuelles** : [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) (snapshot O1/O2/O3).  
 **Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge).  
 **Session en cours (Cursor ↔ Antigravity)** : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md).  
@@ -89,14 +90,14 @@ Serveurs jeu (runtime) :
 
 | IP | Rôle | Notes |
 |----|------|-------|
-| **`.10`** | Poste Teome | Cursor, ComfyUI, pilotage humain — plus l’executor LAN |
-| **`.100`** | Cockpit / Compagnon / API | `:8093` Cockpit · `:3000` API · `:5174` Compagnon présence · `:3080` Open WebUI lab |
-| **`.110`** | Ollama **heavy** | `:11434` **CPU only** — `gemma-4-abliterated:12b` + `e2b` (+ `qwen3.5-abliterated:9b` disque) ; pas de 27B routé |
-| **`.111`** | Ollama **light** | `:11434` — `qwen3.5-abliterated:2B` / `0.8B` + `gemma-4-abliterated:e2b` (causerie Compagnon) · **Piper TTS** `:8098` (`voice_local`) |
+| **`.10`** | Poste Teome | Cursor, ComfyUI, RTX 3060 12 Go (**Mode Turbo GPU opportuniste** Ollama `:11434`, `keep_alive=5m`, circuit-breaker 120 s), pilotage humain |
+| **`.100`** | Cockpit / Compagnon / API | `:8093` Cockpit · `:3000` API · `:5174` Compagnon présence (layout IDE 3 colonnes + Cockpit Bento) · `:3080` Open WebUI lab |
+| **`.110`** | LLM **heavy** (`llama-server`) | **`:8085`** (`llama.cpp` natif, `qwen3-coder-abliterated:30b` 32k ctx, **CPU only**, Ollama OFF pour sanctuariser 29,6 Go RAM) |
+| **`.111`** | Ollama **light** (H24) | `:11434` — `qwen3.5-abliterated:2B` / `0.8B` + `gemma-4-abliterated:E4b-qat` (fallback H24 Compagnon) + `prime-npc:custom` (PNJ Tier 1) · **Piper TTS** `:8098` (`voice_local`) |
 | **`.140`** | Core Studio | Pilot `:8080`, backend `:8000`, orchestrateur `:8010` |
 | **`.141`** | CT `lbg-executor` | poll `/v1/team/wsl/*` — `lbg-lan-executor.service` |
 | **`.142`** | — | **IP libérée** (CT `lbg-hands` détruit 2026-10-02) — rôles absorbés par `.143` ; [`migration_hands_142_to_143.md`](migration_hands_142_to_143.md) |
-| **`.143`** | VM `lbg-omarchy` | **R720 `.201`** — éditeur + **mains** `linux_agent` `:5005` + Présence Agents D7 ; [`omarchy_vm_143.md`](../packages/cortex/docs/omarchy_vm_143.md) · [`ecosystem_dev_143.md`](../packages/cortex/docs/ecosystem_dev_143.md) |
+| **`.143`** | VM `lbg-omarchy` | **R720 `.201`** (GTX 1050 Ti passthrough) — éditeur + **mains** `linux_agent` `:5005` + **Avatar Studio CAS `:8090`** + **Gladys Dev Worker `:8095`** + Studio Musical `:8099` + SearXNG `:8888` ; [`omarchy_vm_143.md`](../packages/cortex/docs/omarchy_vm_143.md) · [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) |
 | **`.200` / `.201`** | Proxmox | `.200` = NUC (hôte CT 111) · `.201` = R720 (CT 100 / 110 / 141 · VM 140 / **143** / 245 / 246) |
 | **`.217`** | — | **Ancien VMware ESXi** (historique avant bascule Proxmox VE .200/.201) — **décommissionné, éteint** ; ne pas inventer de rôle |
 | **`.51`** | NAS Synology | `N:` = raccourci SMB ; **pas** OneDrive ; uptime irrégulier (~6 mois) |
@@ -236,6 +237,9 @@ flowchart LR
 
 | Date | Jalon | Où |
 |------|--------|-----|
+| 2026-12-02 | **Usine Packs Boutique 3D CC0 & Cron Bi-Hebdo** : `pack_launch_builder.py`, 15 pièces kitbash + 6 bases VRoid CC0, `build_avatar_shop_pack` Gladys, CLI `butler` itch.io, file promo auto Shorts/TikTok (`_promo_publish_queue.json`) | [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) · `tools/studio_content_engine/` |
+| 2026-12-01 | **Mode Turbo GPU opportuniste (`.10` RTX 3060)** + circuit-breaker 120 s + fallback H24 `.111`/`.110:8085` (62,8 tok/s sur `gemma-4-abliterated:E4b-qat`, ×11 vs CPU) | [`local_llm_route_matrix.md`](../packages/cortex/docs/local_llm_route_matrix.md) · `server_overlay/` |
+| 2026-12-01 | **Avatar Studio CAS v3 (`.143:8090`) & Mocap 3D 49 bones (`RTMW3D-x`)** : éditeur WebGL VRM, Blender 5.2 + MPFB2 + Remix/Kitbash, `video_to_vrma.py` | [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) · `tools/studio_content_engine/` |
 | 2026-11-10 | **Studio Content Engine (0€)** : Pipeline autonome vidéo courte verticale 9:16, lip-sync audio RMS, poses Blender 3D, sous-titres ASS, connecteurs TikTok / YouTube | `tools/studio_content_engine/` · [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) |
 | 2026-10-14 | Canon **O1 Compagnon / O2 MMO banc / O3 Joueurs IA** + règle mutations dures | [`OBJECTIVES.md`](../OBJECTIVES.md) · [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) |
 | 2026-10-14 | **D8** avatar bridge Desktop (SSE `:8765` · VRM overlay · contrat events v1) | [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) · [`avatar_presence_events_v1.md`](../packages/cortex/docs/avatar_presence_events_v1.md) |
