@@ -446,6 +446,34 @@ async def remix_vrm_avatar_blender(
         return {"ok": False, "error": f"Erreur remix/kitbash Blender : {type(exc).__name__}: {exc}"}
 
 
+async def build_avatar_shop_pack(
+    pack_name: str,
+    theme: str = "dark_scifi",
+    render_promo: bool = False,
+    itch_target: str = "",
+) -> dict[str, Any]:
+    """Automatise de A à Z un Pack Boutique 3D CC0 (4 avatars Blender .vrm + .glb Godot + miniatures Cycles + bannière 1280x720 + cover itch.io 630x500 + bundle ZIP + guide itch/Gumroad + clip promo vertical 15s optionnel + push butler itch.io optionnel)."""
+    import httpx
+
+    studio_url = os.getenv("LBG_AVATAR_STUDIO_URL", "http://192.168.0.143:8090")
+    payload = {
+        "pack_name": pack_name,
+        "theme": theme,
+        "render_promo": bool(render_promo),
+        "itch_target": itch_target or "",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=480.0) as client:
+            resp = await client.post(f"{studio_url}/api/blender/build_pack", json=payload)
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"Studio Pack HTTP {resp.status_code}: {resp.text[:300]}"}
+        data = resp.json()
+        data["studio_url"] = f"{studio_url}/"
+        return data
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur build_avatar_shop_pack : {type(exc).__name__}: {exc}"}
+
+
 async def video_to_vrma(
     name: str,
     video_path: str | None = None,
@@ -516,6 +544,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
     "remix_vrm_avatar_blender": remix_vrm_avatar_blender,
+    "build_avatar_shop_pack": build_avatar_shop_pack,
     "video_to_vrma": video_to_vrma,
 }
 
@@ -698,6 +727,10 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                                 "backpack",
                                 "sword_back",
                                 "tail",
+                                "crown",
+                                "drone",
+                                "staff",
+                                "scarf",
                             ],
                         },
                         "description": "Pièces 3D à greffer sur le squelette VRM",
@@ -707,6 +740,23 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "swap_hair_model": {"type": "string", "description": "Optionnel : nom d'un autre .vrm dont on emprunte la coiffure"},
                 },
                 "required": ["base_model", "name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "build_avatar_shop_pack",
+            "description": "Génère automatiquement un Pack Boutique 3D CC0 complet prêt pour itch.io / Gumroad / Godot 4 : 4 avatars remixés dans Blender + miniatures Cycles + bannière 1280x720 + cover itch.io 630x500 + bundle ZIP + guide copier-coller (+ clip promo vertical 15s si render_promo=true, + push itch.io via butler si itch_target fourni).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pack_name": {"type": "string", "description": "Nom du pack sans espaces (ex: DarkSciFi_Pack2)"},
+                    "theme": {"type": "string", "enum": ["cyber_fantasy", "dark_scifi", "royal_fantasy"], "description": "Thème du pack CC0"},
+                    "render_promo": {"type": "boolean", "description": "True pour rendre aussi le clip TikTok/Shorts vertical 15s (30 FPS)"},
+                    "itch_target": {"type": "string", "description": "Optionnel : cible butler (ex: sdesharches/mon-pack:assets)"},
+                },
+                "required": ["pack_name"],
             },
         },
     },
@@ -799,7 +849,9 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         headers["X-Gladys-Token"] = token
 
     req_timeout = 90.0
-    if isinstance(parsed_args, dict) and tool_name == "run_command":
+    if tool_name in ("build_avatar_shop_pack", "remix_vrm_avatar_blender", "create_vrm_avatar_blender", "convert_3d_to_vrm_blender", "video_to_vrma"):
+        req_timeout = 500.0
+    elif isinstance(parsed_args, dict) and tool_name == "run_command":
         try:
             req_timeout = max(90.0, float(parsed_args.get("timeout_s") or 60) + 15.0)
         except Exception:

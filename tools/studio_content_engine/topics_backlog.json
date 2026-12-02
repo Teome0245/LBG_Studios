@@ -694,50 +694,71 @@
     "topic": "Auto-héberger son serveur Mail en Rust avec Stalwart et DNS AdGuard pilotés par IA",
     "category": "Self-Hosting & Réseau",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-01T09:46:16.793665",
+    "youtube_url": "https://www.youtube.com/shorts/ZTHwtT4BwA0",
+    "tiktok_status": "success"
   },
   {
     "id": 83,
     "topic": "Le système de Karma et de Renaissance inspiré de La Quatrième Prophétie dans notre MMO",
     "category": "Game Design & T4C",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-01T12:35:51.174779",
+    "youtube_url": "https://www.youtube.com/shorts/OypZDWo6D8I",
+    "tiktok_status": "success"
   },
   {
     "id": 84,
     "topic": "Découper la mémoire d'un agent IA en silos JSON de 1,5 Ko pour éliminer les hallucinations",
     "category": "RAG & Cerveau Gladys",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-01T15:51:16.978217",
+    "youtube_url": "https://www.youtube.com/shorts/bEAVRpUJbDM",
+    "tiktok_status": "success"
   },
   {
     "id": 85,
     "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA #7",
     "category": "Homelab & Hardware",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-01T18:53:37.523992",
+    "youtube_url": "https://www.youtube.com/shorts/5gCMp3g-XVk",
+    "tiktok_status": "success"
   },
   {
     "id": 86,
     "topic": "LIA — Nexura Domina (Drop Electro 3D) | Performance VRM #7",
     "category": "Clip 3D & Chorégraphie VRM",
     "format": "music3d",
-    "status": "pending",
-    "music_preset": "nexura_drop_highlight"
+    "status": "published",
+    "music_preset": "nexura_drop_highlight",
+    "published_at": "2026-12-01T21:26:26.438881",
+    "youtube_url": "https://www.youtube.com/shorts/UHSYbP7V-48",
+    "tiktok_status": "success"
   },
   {
     "id": 87,
     "topic": "Comment nos 10 joueurs IA vivent et commercent dans notre MMO 3D sans tricher #7",
     "category": "Pilier O3 Joueurs IA",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-02T09:54:59.251841",
+    "youtube_url": "https://www.youtube.com/shorts/12KtG0P5M10",
+    "tiktok_status": "success"
   },
   {
     "id": 88,
     "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native #7",
     "category": "Pilier O1 Compagnon & Bureau",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-02T12:32:49.009899",
+    "youtube_url": "https://www.youtube.com/shorts/mO0MWtRIOUw",
+    "tiktok_status": "success"
   },
   {
     "id": 89,
@@ -749,6 +770,50 @@
   },
   {
     "id": 90,
+    "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout #7",
+    "category": "Pilier O2 MMO Prime",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 91,
+    "topic": "Pourquoi un serveur Dell R720 à 150 € d'occasion bat les abonnements Cloud pour l'IA #7",
+    "category": "Homelab & Hardware",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 92,
+    "topic": "LIA — Nexura Domina (Drop Electro 3D) | Performance VRM #7",
+    "category": "Clip 3D & Chorégraphie VRM",
+    "format": "music3d",
+    "status": "pending",
+    "music_preset": "nexura_drop_highlight"
+  },
+  {
+    "id": 93,
+    "topic": "Comment nos 10 joueurs IA vivent et commercent dans notre MMO 3D sans tricher #7",
+    "category": "Pilier O3 Joueurs IA",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 94,
+    "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native #7",
+    "category": "Pilier O1 Compagnon & Bureau",
+    "format": "stage3d",
+    "status": "pending"
+  },
+  {
+    "id": 95,
+    "topic": "LIA — Cantina Lost Heaven (Danses SWG 3D) | Mocap VRM #7",
+    "category": "Chorégraphie MMO & VRM",
+    "format": "music3d",
+    "status": "pending",
+    "music_preset": "swg_cantina_groove"
+  },
+  {
+    "id": 96,
     "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout #7",
     "category": "Pilier O2 MMO Prime",
     "format": "stage3d",

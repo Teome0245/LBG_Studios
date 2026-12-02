@@ -742,8 +742,9 @@ async function init() {
   timeline = await res.json();
   buildBakedStageLayers(timeline.palette || "cyan_rose");
 
+  const vrmTarget = params.get("vrm") || timeline?.vrm_model || "Compagnon.vrm";
   window.petInstance = petInstance = window.__createVrmPet(hostEl, {
-    modelUrl: "/overlay/vrm/Compagnon.vrm",
+    modelUrl: "/overlay/vrm/" + vrmTarget,
     framing: "full"
   });
 

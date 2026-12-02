@@ -13,7 +13,7 @@
         "provider": "edge_tts",
         "voice_id": "fr-FR-VivienneMultilingualNeural",
         "pitch": "+0Hz",
-        "rate": "+4%",
+        "rate": "+0%",
         "style": "cheerful"
       },
       "appearance": {
@@ -22,7 +22,11 @@
         "eyes_color": "#00FFCC",
         "height_scale": 1.0,
         "body_type": "standard",
-        "accessories": ["visor", "datapad"]
+        "accessories": [
+          "visor",
+          "datapad"
+        ],
+        "shoulders_scale": 1.0
       },
       "animation_style": {
         "idle": "Female_Locomotion_Pack_idle.vrma",
@@ -32,6 +36,47 @@
       "personality": {
         "tone": "enthousiaste, claire, orientée pratique et benchmark terrain",
         "catchphrase": "Moi c'est Lia de La Boîte à Geek, et aujourd'hui on démonte une idée reçue !"
+      },
+      "stage": {
+        "primary_set": "mmo_bridge"
+      },
+      "accessories": [],
+      "customization": {
+        "morpho": {
+          "height": 1,
+          "head": 0.88,
+          "shoulders": 1,
+          "chest": 1.17,
+          "waist": 0.81,
+          "hips": 1.02,
+          "arms": 1.05,
+          "legs": 1.15,
+          "leglen": 0.99,
+          "hairvol": 1.1
+        },
+        "facialMorphs": {
+          "Fcl_EYE_Spread": 0.35,
+          "Fcl_MTH_Up": 0,
+          "Fcl_MTH_Small": 0.25,
+          "Fcl_HA_Fung1": 1
+        },
+        "materials_override": {
+          "N00_000_00_HairBack_00_HAIR (Instance)": {
+            "visible": true,
+            "color": "#1E40AF",
+            "recolor_texture": true
+          },
+          "N00_000_Hair_00_HAIR (Instance)": {
+            "color": "#1E40AF",
+            "recolor_texture": true
+          },
+          "N00_000_00_EyeIris_00_EYE (Instance)": {
+            "color": "#99ff00",
+            "recolor_texture": true,
+            "emissive": "#99ff00",
+            "emissive_intensity": 2.3
+          }
+        }
       }
     },
     {
@@ -54,7 +99,9 @@
         "eyes_color": "#E67E22",
         "height_scale": 1.08,
         "body_type": "muscular",
-        "accessories": ["headset"]
+        "accessories": [
+          "headset"
+        ]
       },
       "animation_style": {
         "idle": "lookaround.vrma",
@@ -86,7 +133,10 @@
         "eyes_color": "#E91E63",
         "height_scale": 0.96,
         "body_type": "athletic",
-        "accessories": ["visor", "neural_headset"]
+        "accessories": [
+          "visor",
+          "neural_headset"
+        ]
       },
       "animation_style": {
         "idle": "Female_Locomotion_Pack_left turn.vrma",
@@ -118,7 +168,9 @@
         "eyes_color": "#3498DB",
         "height_scale": 0.98,
         "body_type": "slender",
-        "accessories": ["microphone_3d"]
+        "accessories": [
+          "microphone_3d"
+        ]
       },
       "animation_style": {
         "idle": "Female_Locomotion_Pack_idle.vrma",
@@ -128,6 +180,83 @@
       "personality": {
         "tone": "mélodique, rayonnante, artistique et futuriste",
         "catchphrase": "Faisons vibrer les ondes du cyber-espace !"
+      }
+    },
+    {
+      "id": "lia_twin_646",
+      "name": "Lia Variant",
+      "role": "Variant de Lia",
+      "bio": "Incarnation principale de l'intelligence artificielle locale LBG Studios. Dynamique, curieuse et pédagogue.",
+      "gender": "female",
+      "vrm_model": "Compagnon.vrm",
+      "voice": {
+        "provider": "edge_tts",
+        "voice_id": "fr-FR-VivienneMultilingualNeural",
+        "pitch": "+0Hz",
+        "rate": "+0%",
+        "style": "cheerful"
+      },
+      "appearance": {
+        "skin_tone": "#FFE0D0",
+        "hair_color": "#FF4081",
+        "eyes_color": "#3498DB",
+        "height_scale": 0.97,
+        "body_type": "standard",
+        "accessories": [
+          "visor",
+          "datapad"
+        ],
+        "shoulders_scale": 1.0
+      },
+      "animation_style": {
+        "idle": "Female_Locomotion_Pack_idle.vrma",
+        "talk_motion": "select_semantic_tech_motion",
+        "dance_motion": "Bellydancing.vrma"
+      },
+      "personality": {
+        "tone": "enthousiaste, claire, orientée pratique et benchmark terrain",
+        "catchphrase": "Moi c'est Lia de La Boîte à Geek, et aujourd'hui on démonte une idée reçue !"
+      },
+      "stage": {
+        "primary_set": "mmo_bridge"
+      },
+      "accessories": [],
+      "customization": {
+        "morpho": {
+          "height": 1,
+          "head": 0.88,
+          "shoulders": 1,
+          "chest": 1.17,
+          "waist": 0.81,
+          "hips": 1.02,
+          "arms": 1.05,
+          "legs": 1.15,
+          "leglen": 0.99,
+          "hairvol": 1.1
+        },
+        "facialMorphs": {
+          "Fcl_EYE_Spread": 0.35,
+          "Fcl_MTH_Up": 0,
+          "Fcl_MTH_Small": 0.25,
+          "Fcl_HA_Fung1": 1
+        },
+        "materials_override": {
+          "N00_000_00_HairBack_00_HAIR (Instance)": {
+            "visible": true,
+            "color": "#1E40AF",
+            "recolor_texture": true
+          },
+          "N00_000_Hair_00_HAIR (Instance)": {
+            "color": "#1E40AF",
+            "recolor_texture": true
+          },
+          "N00_000_00_EyeIris_00_EYE (Instance)": {
+            "color": "#99ff00",
+            "recolor_texture": true,
+            "emissive": "#99ff00",
+            "emissive_intensity": 2.3
+          }
+        }
       }
     }
   ]

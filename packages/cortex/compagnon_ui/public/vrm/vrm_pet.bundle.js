@@ -53045,6 +53045,9 @@ void main() {
   };
 
   // overlay/vrm/vrm_pet.js
+  if (typeof window !== "undefined") {
+    window.THREE = three_module_exports;
+  }
   function installColorSpaceGuard(THREE) {
     try {
       const desc = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, "colorSpace");
@@ -53681,6 +53684,8 @@ void main() {
     stageLightMagenta.position.set(1.2, 1.2, 1.2);
     scene.add(stageLightMagenta);
     let vrm = null;
+    let isVrm0 = false;
+    let baseModelYaw = 0;
     let talkingUntil = 0;
     let mouthAmp = 0;
     let activeVisemes = [];
@@ -53784,8 +53789,13 @@ void main() {
         if (rhNode && cyberMicGroup.parent !== rhNode) {
           if (cyberMicGroup.parent) cyberMicGroup.parent.remove(cyberMicGroup);
           rhNode.add(cyberMicGroup);
-          cyberMicGroup.position.set(0.018, 0.045, 0.025);
-          cyberMicGroup.rotation.set(0.25, 0.15, 0.6);
+          if (isVrm0) {
+            cyberMicGroup.position.set(-0.018, 0.045, -0.025);
+            cyberMicGroup.rotation.set(-0.25, 0.15 + Math.PI, -0.6);
+          } else {
+            cyberMicGroup.position.set(0.018, 0.045, 0.025);
+            cyberMicGroup.rotation.set(0.25, 0.15, 0.6);
+          }
           cyberMicGroup.scale.set(1.35, 1.35, 1.35);
         }
       } catch (_) {
@@ -54289,7 +54299,7 @@ void main() {
     }
     function getVrmaUrl(filename) {
       const base = modelUrl.substring(0, modelUrl.lastIndexOf("/"));
-      return (base ? base + "/animations/" : "animations/") + filename;
+      return (base ? base + "/animations/" : "animations/") + filename + "?v=" + Date.now();
     }
     async function loadVRMA(name, filename) {
       if (vrmaClips.has(name)) return vrmaClips.get(name);
@@ -55261,7 +55271,9 @@ void main() {
         if (!e) continue;
         _euler.set(e[0], e[1], e[2], "XYZ");
         _quat.setFromEuler(_euler);
-        poseObj[name] = { rotation: [_quat.x, _quat.y, _quat.z, _quat.w] };
+        poseObj[name] = {
+          rotation: isVrm0 ? [-_quat.x, _quat.y, -_quat.z, _quat.w] : [_quat.x, _quat.y, _quat.z, _quat.w]
+        };
       }
       const h = vrm.humanoid;
       try {
@@ -55430,7 +55442,7 @@ void main() {
     function faceTheCamera(v) {
       targetHeadingY = 0;
       currentHeadingY = 0;
-      v.scene.rotation.y = 0;
+      v.scene.rotation.y = baseModelYaw;
       v.scene.position.set(0, 0, 0);
       v.scene.updateMatrixWorld(true);
     }
@@ -55751,8 +55763,13 @@ void main() {
           return false;
         }
       }
-      model.position.set(def.offset[0], def.offset[1], def.offset[2]);
-      model.rotation.set(def.rotation[0], def.rotation[1], def.rotation[2]);
+      if (isVrm0) {
+        model.position.set(-def.offset[0], def.offset[1], -def.offset[2]);
+        model.rotation.set(-def.rotation[0], def.rotation[1] + Math.PI, -def.rotation[2]);
+      } else {
+        model.position.set(def.offset[0], def.offset[1], def.offset[2]);
+        model.rotation.set(def.rotation[0], def.rotation[1], def.rotation[2]);
+      }
       model.scale.set(def.scale, def.scale, def.scale);
       model.visible = true;
       boneNode.add(model);
@@ -55771,6 +55788,8 @@ void main() {
         try {
           vrm = gltf.userData.vrm;
           if (!vrm) throw new Error("pas de VRM dans le fichier");
+          isVrm0 = vrm.meta?.metaVersion === "0";
+          baseModelYaw = isVrm0 ? Math.PI : 0;
           VRMUtils.removeUnnecessaryVertices(gltf.scene);
           VRMUtils.combineSkeletons?.(gltf.scene);
           mixer = new AnimationMixer(vrm.scene);
@@ -55784,7 +55803,11 @@ void main() {
           });
           scene.add(vrm.scene);
           faceTheCamera(vrm);
-          applyAndroidTheme(vrm);
+          const modelFileLower = String(modelUrl || "").toLowerCase();
+          const shouldApplyAndroid = opts.androidTheme === true || opts.androidTheme !== false && (modelFileLower.endsWith("compagnon.vrm") || modelFileLower.endsWith("default.vrm"));
+          if (shouldApplyAndroid) {
+            applyAndroidTheme(vrm);
+          }
           poseFrom = "idle";
           poseTo = "idle";
           poseBlend = 1;
@@ -55830,10 +55853,10 @@ void main() {
         currentHeadingY += diff * Math.min(1, dt * turnSpeed);
         if (poseTo === "spin" && !activeVrmaAction) {
           spinAngle = (spinAngle + dt * 4.2) % (Math.PI * 2);
-          vrm.scene.rotation.y = currentHeadingY + spinAngle;
+          vrm.scene.rotation.y = baseModelYaw + currentHeadingY + spinAngle;
         } else {
           spinAngle = 0;
-          vrm.scene.rotation.y = currentHeadingY;
+          vrm.scene.rotation.y = baseModelYaw + currentHeadingY;
         }
         if (t > nextBlinkTime) {
           blinkProgress += dt * 10;
@@ -56249,7 +56272,7 @@ void main() {
       if (!vrm) return;
       targetHeadingY = (targetHeadingY + Math.PI) % (Math.PI * 2);
       currentHeadingY = targetHeadingY;
-      vrm.scene.rotation.y = currentHeadingY;
+      vrm.scene.rotation.y = baseModelYaw + currentHeadingY;
       vrm.scene.updateMatrixWorld(true);
       frameVrm(vrm);
     }
@@ -56285,12 +56308,6 @@ void main() {
       startShow,
       stopShow,
       isShowing,
-      get renderer() {
-        return renderer;
-      },
-      get THREE() {
-        return THREE;
-      },
       get camera() {
         return camera;
       },
@@ -56376,7 +56393,6 @@ void main() {
   }
   if (typeof window !== "undefined") {
     window.__createVrmPet = createVrmPet;
-    window.THREE = THREE;
   }
   return __toCommonJS(vrm_pet_exports);
 })();

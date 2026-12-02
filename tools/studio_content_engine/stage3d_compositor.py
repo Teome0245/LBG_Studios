@@ -86,6 +86,24 @@ TECH_MOTION_BANKS: list[list[dict[str, Any]]] = [
 
 MUSIC_SHOW_PRESETS: list[dict[str, Any]] = [
     {
+        "id": "mia_cyber_vocalist",
+        "title": "MIA — Cyber Resonance (Live Idol 3D 128 BPM)",
+        "category": "Concert Virtuel Anime & Vocaliste IA",
+        "audio_rel": "audio/lia_cyberpunk_song_30s_master.wav",
+        "vrm_model": "Mia.vrm",
+        "start_offset_sec": 0.0,
+        "duration_sec": 30.0,
+        "bpm": 128,
+        "palette": "cyan_rose",
+        "motions": [
+            {"dur": 4.0, "file": "Female Dance Pose.vrma", "label": "Intro Vocaliste", "cam": "push_in", "exp": "mystique", "exp_label": "Chant Virtuel"},
+            {"dur": 8.0, "file": "Dancing Maraschino Step.vrma", "label": "Idol Groove", "cam": "sway", "exp": "idol", "exp_label": "Couplet Anime"},
+            {"dur": 8.0, "file": "Jazz Dancing3.vrma", "label": "Danse Électro", "cam": "front_arc", "exp": "diva", "exp_label": "Montée Refrain"},
+            {"dur": 6.5, "file": "samba.vrma", "label": "Drop Concert", "cam": "drone_orbit", "exp": "climax", "exp_label": "Climax 128 BPM"},
+            {"dur": 3.5, "pose": "fingerHeart", "label": "Finger Heart Mia", "cam": "bust", "exp": "idol", "exp_label": "Final LBG Studios"},
+        ],
+    },
+    {
         "id": "nexura_drop_highlight",
         "title": "LIA — Nexura Domina (Drop Electro 3D)",
         "category": "Clip 3D & Chorégraphie VRM",
@@ -622,6 +640,7 @@ def build_music_timeline_and_audio(
     timeline = {
         "mode": "music",
         "title": final_title,
+        "vrm_model": preset.get("vrm_model", "Mia.vrm" if "mia" in preset.get("id", "").lower() else "Compagnon.vrm"),
         "category": preset.get("category", "Clip 3D Officiel"),
         "badge_left": "LIVE IDOL 3D",
         "badge_right": f"{bpm} BPM • MASTER STEREO",
@@ -656,7 +675,12 @@ def _start_stage_http_server(job_dir: Path, bind_host: str = "0.0.0.0") -> tuple
             clean = unquote(path.split("?", 1)[0].split("#", 1)[0])
             if clean.startswith("/overlay/"):
                 rel = clean[len("/overlay/") :]
-                return str((OVERLAY_DIR / rel).resolve())
+                target = (OVERLAY_DIR / rel).resolve()
+                if not target.is_file() and rel.startswith("vrm/") and rel.lower().endswith(".vrm"):
+                    alt = (ENGINE_DIR / "assets" / "avatars" / Path(rel).name).resolve()
+                    if alt.is_file():
+                        return str(alt)
+                return str(target)
             if clean.startswith("/job/"):
                 rel = clean[len("/job/") :]
                 return str((job_dir / rel).resolve())
@@ -801,38 +825,35 @@ def _try_render_on_win10_gpu(
     stage_url = f"http://{HOST_143_LAN_IP}:{stage_port}/job/render_stage3d.html?hq3d=1&ws={ws_param}"
     expected_frames = max(1, int(math.ceil(duration_sec * FPS)))
 
-    trigger_err: list[str] = []
-
-    def launch_remote_win10() -> None:
-        def _bg_post() -> None:
-            try:
-                with httpx.Client(timeout=max(60.0, duration_sec * 3.0)) as client:
-                    res = client.post(
-                        f"{WIN10_AGENT_URL}/execute",
-                        json={
-                            "action": "render_stage3d_clip",
-                            "parameters": {
-                                "stage_url": stage_url,
-                                "duration_sec": round(duration_sec, 2),
-                                "min_idle_sec": WIN10_MIN_IDLE_SEC,
-                            },
-                        },
-                    )
-                    if res.status_code != 200:
-                        trigger_err.append(f"HTTP {res.status_code}")
-                    else:
-                        r_data = res.json().get("result") or {}
-                        if r_data.get("status") not in ("ok", "started"):
-                            trigger_err.append(str(r_data.get("reason") or r_data))
-            except Exception as e:
-                trigger_err.append(str(e))
-
-        threading.Thread(target=_bg_post, daemon=True).start()
+    # Déclenchement de l'action distante de manière synchrone avant d'ouvrir la réception websocket
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            res = client.post(
+                f"{WIN10_AGENT_URL}/execute",
+                json={
+                    "action": "render_stage3d_clip",
+                    "parameters": {
+                        "stage_url": stage_url,
+                        "duration_sec": round(duration_sec, 2),
+                        "min_idle_sec": WIN10_MIN_IDLE_SEC,
+                    },
+                },
+            )
+            if res.status_code != 200:
+                logger.info("Agent .10 action refusée (HTTP %d) -> bascule déterministe immédiate sur .143.", res.status_code)
+                return False
+            r_data = res.json().get("result") or {}
+            if r_data.get("status") not in ("ok", "started"):
+                logger.info("Agent .10 non prêt (%s) -> bascule déterministe immédiate sur .143.", r_data)
+                return False
+    except Exception as exc:
+        logger.info("Agent .10 injoignable (%s) -> bascule déterministe immédiate sur .143.", exc)
+        return False
 
     try:
         n_frames = asyncio.run(
             _run_ws_frame_pipe_render(
-                browser_launcher=launch_remote_win10,
+                browser_launcher=lambda: None,
                 ws_port=ws_port,
                 expected_frames=expected_frames,
                 master_audio_path=master_audio_path,
@@ -843,7 +864,7 @@ def _try_render_on_win10_gpu(
         logger.info("Rendu GPU headless .10 terminé : %d frames uniques encodées à %d FPS !", n_frames, FPS)
         return True
     except Exception as exc:
-        logger.info("Rendu GPU .10 non utilisé (%s / %s) -> bascule déterministe sur .143.", exc, trigger_err)
+        logger.info("Rendu GPU .10 interrompu (%s) -> bascule déterministe sur .143.", exc)
         return False
 
 

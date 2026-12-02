@@ -1,18 +1,19 @@
-# Studio Content Engine V3.3 — Usine Autonome YouTube (Shorts + Longs 16:9) & TikTok
+# Studio Content Engine V3.4 — Usine Autonome Vidéo (YouTube + TikTok) & Boutique Avatars 3D CC0
 
-Pipeline de production et publication vidéo 3D **100 % local** (zéro abonnement Cloud récurrent) propulsé par **Lia** (`Compagnon.vrm` sous Three-VRM WebGL déterministe à `30.00 FPS`), couvrant l'ensemble de l'écosystème **LBG Studios** (O1 Compagnon/Gladys, O2 MMO Prime Godot 4.6 SWG+T4C, O3 Joueurs IA, Hardware & Self-Hosting).
+Pipeline de production et publication 3D **100 % local** (zéro abonnement Cloud récurrent) propulsé par **Lia** (`Compagnon.vrm` sous Three-VRM WebGL déterministe à `30.00 FPS`) et **Blender 5.2 LTS** (Avatar Studio CAS `.143:8090` + Usine de Packs Boutique CC0), couvrant l'ensemble de l'écosystème **LBG Studios** (O1 Compagnon/Gladys, O2 MMO Prime Godot 4.6 SWG+T4C, O3 Joueurs IA, Hardware & Self-Hosting).
 
 ---
 
 ## 1. Cadencement Automatique & Budget Quota API YouTube (`10 000 u/jour`)
 
-Les 3 timers utilisateur `systemd` (`~/.config/systemd/user/`) orchestrent la chaîne `@LBG-p8k` et le compte TikTok en parallèle sans jamais dépasser le plafond gratuit de **10 000 unités/jour** de YouTube Data API v3 (reset à 09h00 CET) :
+Les 4 timers utilisateur `systemd` (`~/.config/systemd/user/`) orchestrent la chaîne `@LBG-p8k`, le compte TikTok et la boutique itch.io/Gumroad en parallèle sans jamais dépasser le plafond gratuit de **10 000 unités/jour** de YouTube Data API v3 (reset à 09h00 CET) :
 
 | Timer `systemd` | Fréquence & Horaires | Format produit | Cibles de diffusion | Coût Quota YouTube |
 |---|---|---|---|---|
-| `lbg-content-daily.timer` | **5× / jour** (`09h30, 12h15, 15h30, 18h30, 21h15`) | Shorts 9:16 (`1080×1920`, 30 FPS) alternant `stage3d` (Tech/MMO parlés) et `music3d` (Clips chorégraphiés) | **YouTube Shorts + TikTok en `//`** (avec retry Playwright auto) | `5 × 1 600 = 8 000 u` |
+| `lbg-content-daily.timer` | **5× / jour** (`09h30, 12h15, 15h30, 18h30, 21h15`) | Shorts 9:16 (`1080×1920`, 30 FPS) : consomme en priorité la file promo packs (`_promo_publish_queue.json`), puis alterne `stage3d` (Tech/MMO parlés) et `music3d` (Clips chorégraphiés) | **YouTube Shorts + TikTok en `//`** (avec retry Playwright auto) | `5 × 1 600 = 8 000 u` |
 | `lbg-longform-weekly.timer` | **3× / semaine** (`Mar, Jeu, Dim à 16h30`) | Vidéos Longues 16:9 (`1920×1080`, 7–10 min, style `@KiaraIAFR` + Lia 3D) + Miniature `1280×720` + Chapitres | **YouTube Long-Form** | `1 600 + 50 = 1 650 u` *(jours dédiés → total `9 650 u`)* |
 | `lbg-music-weekly.timer` | **1× / semaine** (`Samedi à 13h45`) | **1 Clip Musical Original inédit** : Master `60s` 16:9 complet + **2 Shorts `30s`** (*Part 1* & *Part 2*) | **YouTube 16:9** (Samedi) + **2 Shorts YouTube/TikTok** dans la file | `1 600 + 50 = 1 650 u` *(Samedi → total `9 650 u`)* |
+| `lbg-avatar-packs-biweekly.timer` | **2× / semaine** (`Mar & Ven à 10h15`) | **1 Pack Boutique 3D CC0** (4 avatars `.vrm` + `_godot.glb`, miniatures Cycles, bannière `1280×720`, cover itch `630×500`, bundle ZIP, clip promo 15 s) | **itch.io** (push auto `butler`) + `PROCHAINS_POSTS_GUMROAD.md` + file promo Shorts/TikTok | `0 u` *(clip promo absorbé par un slot `lbg-content-daily`)* |
 
 Vérifier l'état des planificateurs :
 ```bash
@@ -53,6 +54,13 @@ systemctl --user list-timers --no-pager | grep lbg-
 - Si le PC Windows `.10` est allumé **et** inactif depuis ≥ 3 minutes (`LBG_WIN10_MIN_IDLE_SEC=180`), rendu GPU matériel invisible (`chrome --headless=new --use-angle=d3d11`).
 - Sinon, repli automatique transparent sur `.143` (`Xvfb` + Chromium WebGL + FFmpeg — qui passera en accélération matérielle NVENC/WebGL H24 lors du montage de la GTX 1050 Ti sur le R720 `.201`).
 
+### F. Avatar Studio CAS (`.143:8090`), Usine Blender 5.2 & Packs Boutique CC0
+- **Guide canonique détaillé** : [`docs/AVATAR_STUDIO_BOUTIQUE_3D.md`](../../docs/AVATAR_STUDIO_BOUTIQUE_3D.md).
+- **Avatar Studio CAS** ([avatar_studio_manager.py](avatar_studio_manager.py) + [assets/stage3d/avatar_studio_cas.html](assets/stage3d/avatar_studio_cas.html), service `lbg-avatar-studio.service` sur `.143:8090`) : éditeur WebGL VRM façon *Créer un Sim*, import `.vrm` VRoid Studio, 4 décors 3D PBR, onglet `🪄 Usine Blender` et galerie `🛍️ Packs Boutique Prêts à Vendre`.
+- **Usine Blender VRM 5.2** ([blender_vrm_factory.py](blender_vrm_factory.py) + [blender_vrm_worker.py](blender_vrm_worker.py)) : génération MPFB2 CC0, conversion GLB/FBX → VRM 1.0, et mode **Remix / Kitbash 15 pièces** (`horns`, `halo`, `cat_ears`, `visor`, `headset`, `wings`, `pauldrons`, `cape`, `backpack`, `sword_back`, `tail`, `crown`, `drone`, `staff`, `scarf`) sur 6 bases VRoid CC0/Commercial propres + miniatures Cycles `768×960` + ZIP boutique.
+- **Packs Boutique & Cron Bi-Hebdomadaire** ([pack_launch_builder.py](pack_launch_builder.py) + [cron_biweekly_avatar_packs.py](cron_biweekly_avatar_packs.py)) : génère 2 packs/semaine (rotation 8 thèmes CC0), pousse sur itch.io via `butler`, alimente `PROCHAINS_POSTS_GUMROAD.md` et enfile les clips promo 15 s dans `_promo_publish_queue.json` (diffusés automatiquement par `cron_daily_publisher.py`).
+- **Mocap 3D natif** ([video_to_vrma.py](video_to_vrma.py)) : `RTMW3D-x` (`Wholebody3d`, 133 keypoints 3D CPU 0 €) → solveur anatomique v2 → `.bvh` → `.vrma` 49 bones (corps + 30 bones doigts).
+
 ---
 
 ## 3. Commandes Manuelles Rapides
@@ -89,6 +97,18 @@ packages/cortex/.venv/bin/python tools/studio_content_engine/longform_bot.py \
 ### Lancer manuellement un nouveau Clip Musical Original (1 Long 60s + 2 Shorts 30s)
 ```bash
 packages/cortex/.venv/bin/python tools/studio_content_engine/cron_weekly_original_clip.py --genre electro_cyber
+```
+
+### Générer un Pack Boutique 3D CC0 complet (+ clip promo + push itch.io)
+```bash
+packages/cortex/.venv/bin/python tools/studio_content_engine/pack_launch_builder.py \
+  --name DarkSciFi_Pack2 --theme dark_scifi --render-promo \
+  --itch-target sdesharches/cyber-fantasy-avatar-pack-1:pack-02
+```
+
+### Simuler le prochain run du Cron Bi-Hebdomadaire Avatars (2 packs / semaine)
+```bash
+packages/cortex/.venv/bin/python tools/studio_content_engine/cron_biweekly_avatar_packs.py --dry-run
 ```
 
 ---

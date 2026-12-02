@@ -1247,7 +1247,286 @@ def _build_kitbash_attachment(
         _attach_mesh_to_bone(tail, rig, bn)
         created.append("tail")
 
+    elif att_type == "crown":
+        bn, _, _ = _bone_pos("head")
+        if not bn:
+            return []
+        parts = []
+        rad = hw * 0.98
+        base_z = crown_z - 0.012
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=rad,
+            minor_radius=0.009,
+            major_segments=32,
+            minor_segments=10,
+            location=(0.0, crown_y - 0.006, base_z),
+            rotation=(0.14, 0.0, 0.0),
+        )
+        band = bpy.context.active_object
+        for p in band.data.polygons:
+            p.use_smooth = True
+        band.data.materials.append(dark_mat)
+        parts.append(band)
+        # 5 pointes frontales + cristal central néon
+        for idx_p, ang_deg in enumerate((-62, -31, 0, 31, 62)):
+            ang = math.radians(ang_deg)
+            h_spike = 0.068 if idx_p == 2 else (0.048 if idx_p in (1, 3) else 0.034)
+            px = math.sin(ang) * rad
+            py = crown_y - 0.006 - math.cos(ang) * rad
+            bpy.ops.mesh.primitive_cone_add(
+                vertices=4,
+                radius1=0.014 if idx_p == 2 else 0.010,
+                radius2=0.001,
+                depth=h_spike,
+                location=(px, py, base_z + h_spike * 0.45),
+                rotation=(0.12, 0.0, ang),
+            )
+            sp = bpy.context.active_object
+            sp.data.materials.append(neon_mat if idx_p == 2 else dark_mat)
+            parts.append(sp)
+        # Cristal flottant au centre
+        bpy.ops.mesh.primitive_ico_sphere_add(
+            subdivisions=1,
+            radius=0.014,
+            location=(0.0, crown_y - 0.006 - rad - 0.006, base_z + 0.036),
+        )
+        gem = bpy.context.active_object
+        gem.scale = (0.7, 0.5, 1.45)
+        bpy.ops.object.transform_apply(scale=True)
+        gem.data.materials.append(neon_mat)
+        parts.append(gem)
+        merged = _join_objects(parts, "Kitbash_Crown")
+        _attach_mesh_to_bone(merged, rig, bn)
+        created.append("crown")
+
+    elif att_type == "drone":
+        bn, c_pos, c_tail = _bone_pos("upperChest", ["chest", "spine"])
+        if not bn:
+            return []
+        cz = max(c_tail.z + 0.16, crown_z - 0.08)
+        loc = Vector((-0.28, crown_y + 0.04, cz))
+        parts = []
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.052, location=loc)
+        core = bpy.context.active_object
+        for p in core.data.polygons:
+            p.use_smooth = True
+        core.data.materials.append(dark_mat)
+        parts.append(core)
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.075,
+            minor_radius=0.006,
+            major_segments=28,
+            minor_segments=10,
+            location=loc,
+            rotation=(0.45, 0.35, 0.0),
+        )
+        ring = bpy.context.active_object
+        for p in ring.data.polygons:
+            p.use_smooth = True
+        ring.data.materials.append(neon_mat)
+        parts.append(ring)
+        # Œil optique face avant (-Y)
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=14,
+            ring_count=10,
+            radius=0.019,
+            location=(loc.x, loc.y - 0.045, loc.z),
+        )
+        lens = bpy.context.active_object
+        lens.data.materials.append(neon_mat)
+        parts.append(lens)
+        merged = _join_objects(parts, "Kitbash_Drone")
+        _attach_mesh_to_bone(merged, rig, bn)
+        created.append("drone")
+
+    elif att_type == "staff":
+        bn, c_pos, c_tail = _bone_pos("upperChest", ["chest", "spine"])
+        if not bn:
+            return []
+        cz = (c_pos.z + c_tail.z) * 0.5 + 0.02
+        parts = []
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.013, depth=1.28, location=(0.0, 0.0, 0.0))
+        shaft = bpy.context.active_object
+        for p in shaft.data.polygons:
+            p.use_smooth = True
+        shaft.data.materials.append(dark_mat)
+        parts.append(shaft)
+        # Anneau de tête du bâton
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.075,
+            minor_radius=0.009,
+            major_segments=28,
+            minor_segments=10,
+            location=(0.0, 0.0, 0.69),
+            rotation=(math.pi * 0.5, 0.0, 0.0),
+        )
+        head_ring = bpy.context.active_object
+        head_ring.data.materials.append(dark_mat)
+        parts.append(head_ring)
+        # Cristal d'énergie au centre de l'anneau
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.038, location=(0.0, 0.0, 0.69))
+        orb = bpy.context.active_object
+        orb.scale = (0.75, 0.75, 1.35)
+        bpy.ops.object.transform_apply(scale=True)
+        orb.data.materials.append(neon_mat)
+        parts.append(orb)
+        merged = _join_objects(parts, "Kitbash_ArcaneStaff")
+        merged.location = (-0.02, chest_back_y + 0.05, cz - 0.04)
+        merged.rotation_euler = (0.04, 0.44, 0.0)
+        _attach_mesh_to_bone(merged, rig, bn)
+        created.append("staff")
+
+    elif att_type == "scarf":
+        bn, n_pos, _ = _bone_pos("neck", ["upperChest", "chest"])
+        if not bn:
+            return []
+        parts = []
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.076,
+            minor_radius=0.022,
+            major_segments=28,
+            minor_segments=12,
+            location=(0.0, n_pos.y - 0.004, n_pos.z + 0.006),
+            rotation=(0.12, 0.0, 0.0),
+        )
+        collar = bpy.context.active_object
+        collar.scale = (1.05, 1.0, 1.25)
+        bpy.ops.object.transform_apply(scale=True)
+        for p in collar.data.polygons:
+            p.use_smooth = True
+        collar.data.materials.append(dark_mat)
+        parts.append(collar)
+        # Liseré néon frontal du col
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.095,
+            minor_radius=0.005,
+            major_segments=28,
+            minor_segments=8,
+            location=(0.0, n_pos.y - 0.006, n_pos.z + 0.018),
+            rotation=(0.12, 0.0, 0.0),
+        )
+        trim = bpy.context.active_object
+        trim.data.materials.append(neon_mat)
+        parts.append(trim)
+        # Pan flottant arrière
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=4, y_subdivisions=8, size=1.0)
+        tail_sc = bpy.context.active_object
+        for v in tail_sc.data.vertices:
+            t = 0.5 - v.co.y
+            v.co.x = v.co.x * (0.08 + t * 0.06) + 0.04 + math.sin(t * 3.5) * 0.03
+            v.co.z = n_pos.z - t * 0.48
+            v.co.y = chest_back_y + 0.025 + t * 0.14
+        tail_sc.data.update()
+        solid = tail_sc.modifiers.new("Thick", "SOLIDIFY")
+        solid.thickness = 0.006
+        bpy.context.view_layer.objects.active = tail_sc
+        bpy.ops.object.modifier_apply(modifier=solid.name)
+        for p in tail_sc.data.polygons:
+            p.use_smooth = True
+        tail_sc.data.materials.append(dark_mat)
+        parts.append(tail_sc)
+        merged = _join_objects(parts, "Kitbash_CyberScarf")
+        _attach_mesh_to_bone(merged, rig, bn)
+        created.append("scarf")
+
     return created
+
+
+def _render_studio_thumbnail(
+    rig: bpy.types.Object,
+    bmap: dict[str, str],
+    out_png: Path,
+    accent_hex: str = "#00E5FF",
+) -> bool:
+    """Rend une miniature studio PNG 768x960 (Cycles CPU rapide) en A-Pose élégante avec socle néon."""
+    try:
+        # Passer doucement les bras en A-Pose naturelle uniquement pour le rendu miniature
+        bpy.context.view_layer.objects.active = rig
+        for key, angle_deg in (("leftUpperArm", -52.0), ("rightUpperArm", 52.0)):
+            bn = bmap.get(key)
+            if bn and bn in rig.pose.bones:
+                pb = rig.pose.bones[bn]
+                pb.rotation_mode = "XYZ"
+                pb.rotation_euler.y += math.radians(angle_deg)
+        for key, angle_deg in (("leftLowerArm", -8.0), ("rightLowerArm", 8.0)):
+            bn = bmap.get(key)
+            if bn and bn in rig.pose.bones:
+                pb = rig.pose.bones[bn]
+                pb.rotation_mode = "XYZ"
+                pb.rotation_euler.y += math.radians(angle_deg)
+        bpy.context.view_layer.update()
+
+        # Mesurer la hauteur totale visible (incluant halo/cornes/ailes)
+        max_z = 1.65
+        for o in bpy.data.objects:
+            if o.type == "MESH":
+                for c in o.bound_box:
+                    wz = (o.matrix_world @ Vector(c)).z
+                    if wz > max_z:
+                        max_z = wz
+
+        # Socle studio sombre + anneau néon au sol
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.62, depth=0.02, location=(0.0, 0.0, -0.012))
+        floor = bpy.context.active_object
+        floor.data.materials.append(_make_kitbash_mat("Thumb_Floor", "#0B1120", roughness=0.35, metallic=0.5))
+
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.52, minor_radius=0.008, major_segments=48, minor_segments=10, location=(0.0, 0.0, 0.004))
+        ring = bpy.context.active_object
+        ring.data.materials.append(_make_kitbash_mat("Thumb_Ring", accent_hex, roughness=0.1, metallic=0.2, emissive_hex=accent_hex, emissive_strength=3.0))
+
+        sc = bpy.context.scene
+        sc.render.engine = "CYCLES"
+        sc.cycles.device = "CPU"
+        sc.cycles.samples = 14
+        sc.cycles.max_bounces = 2
+        sc.cycles.use_denoising = False
+        sc.render.resolution_x = 768
+        sc.render.resolution_y = 960
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.film_transparent = False
+
+        w = sc.world or bpy.data.worlds.new("ThumbWorld")
+        sc.world = w
+        if w.node_tree:
+            bg = w.node_tree.nodes.get("Background")
+            if bg:
+                bg.inputs[0].default_value = (0.035, 0.052, 0.095, 1.0)
+                bg.inputs[1].default_value = 0.85
+
+        # Caméra portrait/corps entier cadrée sur [0 .. max_z + 0.1]
+        center_z = max_z * 0.50
+        dist = max(2.65, max_z * 1.65)
+        cam_data = bpy.data.cameras.new("ThumbCam")
+        cam_data.lens = 48.0
+        cam = bpy.data.objects.new("ThumbCam", cam_data)
+        bpy.context.collection.objects.link(cam)
+        cam.location = (0.34, -dist, center_z + 0.06)
+        look_dir = Vector((0.0, 0.0, center_z)) - cam.location
+        cam.rotation_euler = look_dir.to_track_quat("-Z", "Y").to_euler()
+        sc.camera = cam
+
+        # Éclairage 3 points studio
+        ar, ag, ab, _ = _hex_to_linear_rgba(accent_hex)
+        for nm, loc, energy, col in [
+            ("Thumb_Key", (1.6, -2.4, 2.4), 190.0, (1.0, 0.97, 0.94)),
+            ("Thumb_Fill", (-1.9, -1.9, 1.5), 95.0, (0.70, 0.86, 1.0)),
+            ("Thumb_Rim", (0.15, 2.0, 2.1), 185.0, (max(0.2, ar), max(0.2, ag), max(0.2, ab))),
+        ]:
+            ld = bpy.data.lights.new(nm, type="AREA")
+            ld.energy = energy
+            ld.color = col
+            ld.size = 1.3
+            lo = bpy.data.objects.new(nm, ld)
+            bpy.context.collection.objects.link(lo)
+            lo.location = loc
+            lo.rotation_euler = (Vector((0.0, 0.0, center_z)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        sc.render.filepath = str(out_png)
+        bpy.ops.render.render(write_still=True)
+        return out_png.is_file()
+    except Exception:
+        return False
 
 
 def _mode_remix_vrm(cfg: dict[str, Any]) -> dict[str, Any]:
@@ -1366,11 +1645,18 @@ def _mode_remix_vrm(cfg: dict[str, Any]) -> dict[str, Any]:
         for obj in [rig, *rig.children]
         if obj.type == "MESH"
     )
+    thumb_path = None
+    if cfg.get("out_thumb"):
+        tp = Path(cfg["out_thumb"])
+        if _render_studio_thumbnail(rig, bmap, tp, accent_hex=accent_hex):
+            thumb_path = str(tp)
+
     return {
         "vrm_path": str(out_vrm),
         "vrm_size_bytes": out_vrm.stat().st_size,
         "glb_path": str(out_glb) if out_glb else None,
         "glb_size_bytes": glb_size,
+        "thumb_path": thumb_path,
         "triangles": tri_count,
         "bones": len(rig.data.bones),
         "base_vrm": src.name,

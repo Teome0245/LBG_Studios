@@ -7,6 +7,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from "@pixiv/three-vrm-animation";
 
+if (typeof window !== "undefined") {
+  window.THREE = THREE;
+}
+
 /** Guard: three-vrm parfois assigne colorSpace sur texture undefined. */
 function installColorSpaceGuard(THREE) {
   try {
@@ -668,6 +672,8 @@ export function createVrmPet(hostEl, opts = {}) {
 
   /** @type {import('@pixiv/three-vrm').VRM | null} */
   let vrm = null;
+  let isVrm0 = false;
+  let baseModelYaw = 0;
   let talkingUntil = 0;
   let mouthAmp = 0;
   let activeVisemes = [];
@@ -788,8 +794,13 @@ export function createVrmPet(hostEl, opts = {}) {
         rhNode.add(cyberMicGroup);
         // Position locale dans la main droite :
         // La sphère du micro se dresse vers le haut et l'arrière pour arriver pile devant les lèvres
-        cyberMicGroup.position.set(0.018, 0.045, 0.025);
-        cyberMicGroup.rotation.set(0.25, 0.15, 0.60);
+        if (isVrm0) {
+          cyberMicGroup.position.set(-0.018, 0.045, -0.025);
+          cyberMicGroup.rotation.set(-0.25, 0.15 + Math.PI, -0.60);
+        } else {
+          cyberMicGroup.position.set(0.018, 0.045, 0.025);
+          cyberMicGroup.rotation.set(0.25, 0.15, 0.60);
+        }
         cyberMicGroup.scale.set(1.35, 1.35, 1.35);
       }
     } catch (_) { }
@@ -2412,7 +2423,13 @@ export function createVrmPet(hostEl, opts = {}) {
       if (!e) continue;
       _euler.set(e[0], e[1], e[2], "XYZ");
       _quat.setFromEuler(_euler);
-      poseObj[name] = { rotation: [_quat.x, _quat.y, _quat.z, _quat.w] };
+      // En VRM 0.x, le squelette normalisé fait face à -Z (tourné de 180° en Y vs VRM 1.0) :
+      // conjugaison par Ry(π) => (-qx, +qy, -qz, qw), identique à @pixiv/three-vrm-animation.
+      poseObj[name] = {
+        rotation: isVrm0
+          ? [-_quat.x, _quat.y, -_quat.z, _quat.w]
+          : [_quat.x, _quat.y, _quat.z, _quat.w],
+      };
     }
     const h = vrm.humanoid;
     try {
@@ -2609,7 +2626,7 @@ export function createVrmPet(hostEl, opts = {}) {
   function faceTheCamera(v) {
     targetHeadingY = 0;
     currentHeadingY = 0;
-    v.scene.rotation.y = 0;
+    v.scene.rotation.y = baseModelYaw;
     v.scene.position.set(0, 0, 0);
     v.scene.updateMatrixWorld(true);
   }
@@ -2966,8 +2983,13 @@ export function createVrmPet(hostEl, opts = {}) {
       }
     }
 
-    model.position.set(def.offset[0], def.offset[1], def.offset[2]);
-    model.rotation.set(def.rotation[0], def.rotation[1], def.rotation[2]);
+    if (isVrm0) {
+      model.position.set(-def.offset[0], def.offset[1], -def.offset[2]);
+      model.rotation.set(-def.rotation[0], def.rotation[1] + Math.PI, -def.rotation[2]);
+    } else {
+      model.position.set(def.offset[0], def.offset[1], def.offset[2]);
+      model.rotation.set(def.rotation[0], def.rotation[1], def.rotation[2]);
+    }
     model.scale.set(def.scale, def.scale, def.scale);
     model.visible = true;
     boneNode.add(model);
@@ -2989,6 +3011,11 @@ export function createVrmPet(hostEl, opts = {}) {
         vrm = gltf.userData.vrm;
         if (!vrm) throw new Error("pas de VRM dans le fichier");
 
+        // Détection VRM 0.x vs VRM 1.0 :
+        // VRM 0.x fait face à -Z → rotation de 180° (baseModelYaw = π) et conversion quaternion.
+        isVrm0 = vrm.meta?.metaVersion === "0";
+        baseModelYaw = isVrm0 ? Math.PI : 0;
+
         VRMUtils.removeUnnecessaryVertices(gltf.scene);
         VRMUtils.combineSkeletons?.(gltf.scene);
 
@@ -3005,8 +3032,15 @@ export function createVrmPet(hostEl, opts = {}) {
 
         scene.add(vrm.scene);
         faceTheCamera(vrm);
-        // Métamorphose Chibi Android Cyber Blue (Option 1)
-        applyAndroidTheme(vrm);
+        // Métamorphose Chibi Android Cyber Blue réservée au modèle Compagnon/default (ou opt explicite)
+        const modelFileLower = String(modelUrl || "").toLowerCase();
+        const shouldApplyAndroid =
+          opts.androidTheme === true ||
+          (opts.androidTheme !== false &&
+            (modelFileLower.endsWith("compagnon.vrm") || modelFileLower.endsWith("default.vrm")));
+        if (shouldApplyAndroid) {
+          applyAndroidTheme(vrm);
+        }
         // Pose idle dès le chargement (sortir du T-pose)
         poseFrom = "idle";
         poseTo = "idle";
@@ -3057,10 +3091,10 @@ export function createVrmPet(hostEl, opts = {}) {
       currentHeadingY += diff * Math.min(1, dt * turnSpeed);
       if (poseTo === "spin" && !activeVrmaAction) {
         spinAngle = (spinAngle + dt * 4.2) % (Math.PI * 2);
-        vrm.scene.rotation.y = currentHeadingY + spinAngle;
+        vrm.scene.rotation.y = baseModelYaw + currentHeadingY + spinAngle;
       } else {
         spinAngle = 0;
-        vrm.scene.rotation.y = currentHeadingY;
+        vrm.scene.rotation.y = baseModelYaw + currentHeadingY;
       }
 
       // 1. Clignements naturels des yeux cyber
@@ -3521,7 +3555,7 @@ export function createVrmPet(hostEl, opts = {}) {
     if (!vrm) return;
     targetHeadingY = (targetHeadingY + Math.PI) % (Math.PI * 2);
     currentHeadingY = targetHeadingY;
-    vrm.scene.rotation.y = currentHeadingY;
+    vrm.scene.rotation.y = baseModelYaw + currentHeadingY;
     vrm.scene.updateMatrixWorld(true);
     frameVrm(vrm);
   }

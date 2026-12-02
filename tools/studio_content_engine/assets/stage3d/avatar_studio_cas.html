@@ -653,6 +653,10 @@
           <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="cape"><span>🦸 Cape Dos</span></label>
           <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="backpack"><span>🎒 Jetpack / Sac</span></label>
           <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="tail"><span>🦊 Queue Animée</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="crown"><span>👑 Couronne</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="drone"><span>🛸 Mini-Drone</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="staff"><span>🪄 Bâton Magique</span></label>
+          <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" class="rf-att" value="scarf"><span>🧣 Col / Écharpe</span></label>
         </div>
       </div>
       <div class="form-group">
@@ -668,6 +672,11 @@
       </button>
 
       <div id="bf-result-box" style="display:none; margin-top:12px; padding:10px; border-radius:8px; background:rgba(0,255,102,0.08); border:1px solid rgba(0,255,102,0.35); font-size:11px;">
+      </div>
+
+      <div class="section-title" style="margin-top:18px;"><span>🛍️</span> Packs Boutique Prêts à Vendre (.ZIP + .GLB)</div>
+      <div id="bf-packs-gallery" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div style="font-size:10px; color:var(--text-muted); grid-column:span 2;">Chargement des packs...</div>
       </div>
 
       <div class="section-title" style="margin-top:22px;"><span>🪄</span> Créer un Avatar 100% Original CC0 (Blender + MPFB2)</div>
@@ -2676,10 +2685,47 @@
   // ==========================================================================
   // 9. USINE BLENDER 5.2 (MPFB2 CC0 + IMPORT TRIPO3D/GLB -> VRM 1.0)
   // ==========================================================================
+  async function refreshPacksGallery() {
+    const gal = document.getElementById("bf-packs-gallery");
+    if (!gal) return;
+    try {
+      const res = await fetch("/api/blender/packs");
+      if (!res.ok) return;
+      const data = await res.json();
+      const packs = (data.packs || []).filter(p => p.has_zip || p.has_thumb);
+      if (!packs.length) {
+        gal.innerHTML = '<div style="font-size:10px; color:var(--text-muted); grid-column:span 2;">Aucun pack ZIP généré pour le moment.</div>';
+        return;
+      }
+      gal.innerHTML = packs.map(p => `
+        <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(0,229,255,0.22); border-radius:8px; padding:6px; display:flex; flex-direction:column; gap:5px;">
+          ${p.thumb_url ? `<img src="${p.thumb_url}?t=${Date.now()}" alt="${p.name}" style="width:100%; height:115px; object-fit:cover; object-position:top; border-radius:5px; cursor:pointer; background:#090d16;" data-preview-vrm="${p.vrm_filename}">` : ""}
+          <div style="font-size:10px; font-weight:700; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${p.name}">${p.name}</div>
+          <div style="display:flex; gap:4px;">
+            <button class="btn-mini" style="flex:1; font-size:9px; padding:3px;" data-preview-vrm="${p.vrm_filename}">👁️ Voir</button>
+            ${p.zip_url ? `<a class="btn-mini active" href="${p.zip_url}" download style="flex:1; font-size:9px; padding:3px; text-align:center; text-decoration:none;">📦 ZIP</a>` : ""}
+          </div>
+        </div>
+      `).join("");
+      gal.querySelectorAll("[data-preview-vrm]").forEach(el => {
+        el.addEventListener("click", () => {
+          const fn = el.getAttribute("data-preview-vrm");
+          if (!fn) return;
+          document.getElementById("vrm-model-select").value = fn;
+          VrmEditor.resetAllMorphology();
+          loadAvatar(fn, "full");
+          refreshVrmMetaBadge(fn);
+          showToast(`Aperçu 360° : ${fn}`);
+        });
+      });
+    } catch (_) {}
+  }
+
   document.getElementById("btn-open-factory").addEventListener("click", () => {
     document.querySelectorAll(".cas-tab-btn").forEach(b => b.classList.remove("active"));
     document.querySelectorAll(".cas-tab-content").forEach(c => c.classList.remove("active"));
     document.getElementById("tab-factory").classList.add("active");
+    refreshPacksGallery();
   });
 
   ["gender", "muscle", "weight", "height"].forEach(k => {
@@ -2694,10 +2740,18 @@
     const box = document.getElementById("bf-result-box");
     const stem = data.name;
     box.style.display = "block";
+    const thumbHtml = data.thumb_url
+      ? `<img src="${data.thumb_url}?t=${Date.now()}" alt="${stem}" style="width:100%; max-height:190px; object-fit:contain; border-radius:6px; margin-bottom:8px; background:#090d16;">`
+      : "";
+    const zipBtn = data.zip_url
+      ? `<a class="btn-mini active" href="${data.zip_url}" download style="text-decoration:none; background:rgba(16,185,129,0.22); border-color:#34d399; color:#a7f3d0;">📦 .ZIP Pack Boutique${data.zip_size_mb ? ` (${data.zip_size_mb} Mo)` : ""}</a>`
+      : "";
     box.innerHTML = `
+      ${thumbHtml}
       <div style="font-weight:700; color:#86efac; margin-bottom:6px;">✅ ${data.vrm_filename} généré (${data.vrm_size_mb} Mo · ${data.bones} bones · ${data.triangles} tris)</div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <a class="btn-mini active" href="/api/vrm/download/${data.vrm_filename}" download style="text-decoration:none;">⬇ .VRM 1.0</a>
+        ${zipBtn}
+        <a class="btn-mini active" href="/api/vrm/download/${data.vrm_filename}" download style="text-decoration:none;">⬇ .VRM</a>
         <a class="btn-mini" href="/api/blender/pack/${stem}/godot" download style="text-decoration:none;">⬇ .GLB Godot</a>
         <a class="btn-mini" href="/api/blender/pack/${stem}/fiche" download style="text-decoration:none;">📄 Fiche Boutique</a>
       </div>
@@ -2734,8 +2788,10 @@
         const data = await res.json();
         showFactoryResult(data);
         await refreshModelsFromAPI(data.vrm_filename);
+        refreshPacksGallery();
         VrmEditor.resetAllMorphology();
         loadAvatar(data.vrm_filename, "full");
+        refreshVrmMetaBadge(data.vrm_filename);
         showToast(`✅ ${data.vrm_filename} remixé (${(data.parts || data.attachments || []).length} pièces) et chargé !`);
       } else {
         const err = await res.json().catch(() => ({}));

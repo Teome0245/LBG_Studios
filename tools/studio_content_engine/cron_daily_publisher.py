@@ -21,7 +21,91 @@ logger = logging.getLogger("daily_publisher")
 
 ENGINE_DIR = Path(__file__).resolve().parent
 BACKLOG_FILE = ENGINE_DIR / "topics_backlog.json"
+PROMO_QUEUE_FILE = ENGINE_DIR / "output" / "vrm_factory" / "_promo_publish_queue.json"
 VENV_PYTHON = Path(__file__).resolve().parents[2] / "packages" / "cortex" / ".venv" / "bin" / "python"
+
+
+def _publish_pending_promo_if_any() -> bool:
+    """Publie en priorité un clip promo Pack 3D en attente sur YouTube Shorts + TikTok."""
+    if not PROMO_QUEUE_FILE.is_file():
+        return False
+    try:
+        queue = json.loads(PROMO_QUEUE_FILE.read_text(encoding="utf-8"))
+        if not isinstance(queue, list):
+            return False
+    except Exception as exc:
+        logger.warning("Lecture _promo_publish_queue.json ignorée : %s", exc)
+        return False
+
+    item = next(
+        (it for it in queue if it.get("status") == "pending" and it.get("mp4_path") and Path(it["mp4_path"]).is_file()),
+        None,
+    )
+    if not item:
+        return False
+
+    mp4_path = Path(item["mp4_path"])
+    title = str(item.get("title") or mp4_path.stem)
+    yt_desc = item.get("youtube_description") or title
+    yt_tags = item.get("youtube_tags") or ["shorts", "vrm", "vtuber", "godot", "3d", "cc0", "lbg studios"]
+    tt_caption = item.get("tiktok_caption") or f"{title} #fyp #vrm #vtuber #godot #3d #cc0 #lbgstudios"
+
+    logger.info("=== Diffusion Programmée Clip Promo Pack 3D : '%s' (%s) ===", title, mp4_path.name)
+    if str(ENGINE_DIR) not in sys.path:
+        sys.path.insert(0, str(ENGINE_DIR))
+
+    yt_url = None
+    yt_error = None
+    try:
+        from youtube_publisher import upload_short_video
+
+        yt_res = upload_short_video(
+            video_path=mp4_path,
+            title=title,
+            description=yt_desc,
+            tags=yt_tags,
+            privacy_status="public",
+            schedule_minutes=45,
+        )
+        yt_url = yt_res.get("video_url")
+    except Exception as exc:
+        yt_error = str(exc)
+        logger.exception("Échec upload YouTube Shorts promo : %s", exc)
+
+    tt_status = "unknown"
+    tt_error = None
+    try:
+        from tiktok_publisher import trigger_tiktok_upload
+
+        tt_res = trigger_tiktok_upload(
+            video_name=mp4_path.name,
+            caption=tt_caption,
+            local_video_path=mp4_path,
+        )
+        tt_status = str(tt_res.get("status", "unknown"))
+        if tt_status not in ("success", "ok"):
+            logger.warning("TikTok promo 1er essai='%s', retry immédiat...", tt_status)
+            tt_res2 = trigger_tiktok_upload(
+                video_name=mp4_path.name,
+                caption=tt_caption,
+                local_video_path=mp4_path,
+            )
+            tt_status = str(tt_res2.get("status", tt_status))
+    except Exception as exc:
+        tt_error = str(exc)
+        logger.exception("Échec upload TikTok promo : %s", exc)
+
+    item["status"] = "published" if (yt_url or tt_status in ("success", "ok")) else "error"
+    item["published_at"] = datetime.datetime.now().isoformat(timespec="seconds")
+    item["youtube_url"] = yt_url
+    item["tiktok_status"] = tt_status
+    if yt_error:
+        item["youtube_error"] = yt_error
+    if tt_error:
+        item["tiktok_error"] = tt_error
+    PROMO_QUEUE_FILE.write_text(json.dumps(queue, indent=2, ensure_ascii=False), encoding="utf-8")
+    logger.info("=== Clip Promo Terminé : YouTube=%s | TikTok=%s ===", yt_url, tt_status)
+    return True
 
 
 def load_backlog() -> list[dict[str, Any]]:
@@ -161,6 +245,9 @@ def replenish_backlog_if_needed(backlog: list[dict[str, Any]]) -> None:
 
 
 def run_daily_drop() -> None:
+    if _publish_pending_promo_if_any():
+        return
+
     backlog = load_backlog()
     replenish_backlog_if_needed(backlog)
 
