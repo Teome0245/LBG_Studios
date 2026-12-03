@@ -304,6 +304,40 @@ class GladysAgentLoopTests(unittest.TestCase):
         self.assertFalse(sketch["dialogue"])
         self.assertTrue(Path(sketch["storyboard_md"]).is_file())
 
+    def test_pc_windows_document_tools_schema_and_invoke(self) -> None:
+        """Vérifie l'exposition et l'appel des outils pc_list_dir / pc_read_document / pc_write_document."""
+        import os
+
+        schema_names = {t["function"]["name"] for t in gdt.OPENAI_TOOLS_SCHEMA}
+        for name in ("pc_list_dir", "pc_read_document", "pc_write_document"):
+            self.assertIn(name, gdt.TOOL_DISPATCH)
+            self.assertIn(name, schema_names)
+
+        captured: list[dict] = []
+
+        async def _fake_invoke(desktop_action: dict, *, text: str = "", timeout_s: float = 25.0) -> dict:
+            captured.append(desktop_action)
+            return {"ok": True, "outcome": "ok", "echo": desktop_action}
+
+        async def _run() -> tuple[dict, dict, dict]:
+            with (
+                patch.dict(os.environ, {"LBG_GLADYS_DEV_WORKER_URL": "http://192.168.0.143:8095"}),
+                patch.object(gdt, "_invoke_windows_agent", side_effect=_fake_invoke),
+            ):
+                r1 = await gdt.execute_tool_call("pc_list_dir", {"path": r"C:\Users\sdesh\Documents\Laura"})
+                r2 = await gdt.execute_tool_call("pc_read_document", {"path": r"C:\Users\sdesh\Documents\Laura\notes.docx"})
+                r3 = await gdt.execute_tool_call(
+                    "pc_write_document",
+                    {"path": r"C:\Users\sdesh\Documents\Laura\CV_Laura.docx", "content": "# CV Laura"},
+                )
+            return r1, r2, r3
+
+        r1, r2, r3 = asyncio.run(_run())
+        self.assertTrue(r1["ok"])
+        self.assertTrue(r2["ok"])
+        self.assertTrue(r3["ok"])
+        self.assertEqual([c["kind"] for c in captured], ["list_dir", "read_document", "write_document"])
+
 
 if __name__ == "__main__":
     unittest.main()

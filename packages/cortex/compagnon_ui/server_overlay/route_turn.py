@@ -30,7 +30,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(impl[ée]mente|implemente|d[ée]veloppe|developpe|fais\s+le\s+code|peux[- ]tu\s+coder|code[- ]moi)\b|"
     r"\b(analyse\s+(?:le\s+d[ée]p[ôo]t|le\s+repo|ce\s+projet|cette\s+erreur|ce\s+bug|ce\s+code))\b|"
     r"\b(cursor|antigravity)\s+local\b|"
-    r"\b(?:read_file|edit_file|write_file|list_dir)\b"
+    r"(?:^|[\s(\"'«])[A-Za-z]:\\[^\s\"')\]>]+|"
+    r"\b(?:read_file|edit_file|write_file|list_dir|pc_list_dir|pc_read_document|pc_write_document)\b"
     r")"
 )
 
@@ -164,9 +165,9 @@ _DIRECT_ACTION_KEYWORDS = [
     r"proxmox.*sauvegardes?",
     r"sauvegardes?.*(?:ct|lxc|vm)\s*\d+",
     # Godot MMO (.246)
-    r"cheer",
-    r"acclamation",
-    r"applaud",
+    r"\bcheer\b",
+    r"\bacclamations?\b",
+    r"\bapplaud",
     r"voter.*show",
     r"soutenir.*artiste",
     r"lia_dance",
@@ -196,13 +197,15 @@ _DIRECT_ACTION_KEYWORDS = [
     r"show.*godot",
     r"la\s+perle.*show",
     r"g[ée]n[èe]re\s+les\s+hooks",
-    r"crafting",
-    r"recettes?",
-    r"artisanat",
+    r"\bcrafting\b",
+    r"\brecettes?\b.*(?:crafting|godot|mmo|prime|jeu|atelier)",
+    r"(?:crafting|godot|mmo).*\brecettes?\b",
+    r"\bartisanat\b.*(?:godot|mmo|prime|jeu|crafting)",
     r"loop.*jeu.*principal",
-    r"feedback\s+visuel",
-    r"aura",
-    r"avatar\s+vrm",
+    r"feedback\s+visuel.*(?:vrm|godot|comp[ée]tence|aura|skill)",
+    r"\baura\b.*(?:vrm|godot|comp[ée]tence|skill)",
+    r"(?:vrm|godot).*\baura\b",
+    r"avatar\s+vrm.*(?:feedback|aura|comp[ée]tence|skill\s+unlocked)",
     r"vrm.*comp[ée]tence",
     r"animation.*comp[ée]tence",
     r"skill\s+unlocked",

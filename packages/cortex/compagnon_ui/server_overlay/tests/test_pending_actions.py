@@ -420,6 +420,20 @@ class PendingActionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(act)
         self.assertEqual(act.context.get("download_url"), "magnet:?xt=urn:btih:59048719E8B0982D78C67A005DED0868E0BBB49C&dn=Spider-Man")
 
+    def test_detect_direct_action_no_false_positive_laura_or_recette(self) -> None:
+        """'Laura' ne doit pas matcher 'aura' (godot_vrm_visual_feedback), ni 'recette' de cuisine le crafting Godot."""
+        prompts = [
+            r"tu peux regarder les documents ici (C:\Users\sdesh\Documents\Laura) et me preparer un CV pour Laura ?",
+            "écris un script de présentation pour Laura",
+            "donne-moi une recette de tarte aux pommes",
+            "je voudrais exporter cet avatar VRM pour BOOTH",
+        ]
+        for p in prompts:
+            self.assertIsNone(
+                pa.detect_direct_action_intent(p, "c_fp"),
+                msg=f"Faux positif detect_direct_action_intent pour: {p!r}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

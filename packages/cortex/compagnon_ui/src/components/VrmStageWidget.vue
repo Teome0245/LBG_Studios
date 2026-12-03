@@ -13,6 +13,7 @@ const vrmFraming = ref('full')
 
 const availableModels = [
   { id: 'Compagnon.vrm', label: 'Compagnon (Lia)' },
+  { id: 'Lia_NeonEcho.vrm', label: 'Lia · Neon Echo' },
   { id: 'Anna.vrm', label: 'Anna' },
   { id: 'Aurora.vrm', label: 'Aurora' },
   { id: 'LadyKoi.vrm', label: 'LadyKoi' },

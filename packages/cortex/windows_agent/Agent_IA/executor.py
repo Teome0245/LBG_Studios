@@ -386,7 +386,7 @@ def copier_models_vers_onedrive(**kwargs):
     sources = [
         (os.path.join(win_root, "packages/swg-client/assets/avatars"), ["Anna.vrm", "Aurora.vrm", "Compagnon.vrm", "default.vrm", "LadyKoi.vrm"]),
         (os.path.join(win_root, "packages/cortex/pilot_web/orchestrator_avatar/models"), ["base_female.glb", "RobotExpressive.glb"]),
-        (vrm_dir, ["Compagnon.vrm", "LadyKoi.vrm", "Aurora.vrm", "Anna.vrm"])
+        (vrm_dir, ["Compagnon.vrm", "Lia_NeonEcho.vrm", "LadyKoi.vrm", "Aurora.vrm", "Anna.vrm"])
     ]
     copied = []
     errors = []

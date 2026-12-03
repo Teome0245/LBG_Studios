@@ -513,6 +513,7 @@ const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Compag
 const vrmFraming = ref('bust')
 const availableModels = [
   { id: 'Compagnon.vrm', label: 'Compagnon' },
+  { id: 'Lia_NeonEcho.vrm', label: 'Lia · Neon Echo' },
   { id: 'Anna.vrm', label: 'Anna' },
   { id: 'Aurora.vrm', label: 'Aurora' },
   { id: 'LadyKoi.vrm', label: 'LadyKoi' },

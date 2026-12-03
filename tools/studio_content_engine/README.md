@@ -123,6 +123,16 @@ packages/cortex/.venv/bin/python tools/studio_content_engine/pack_launch_builder
 packages/cortex/.venv/bin/python tools/studio_content_engine/cron_biweekly_avatar_packs.py --dry-run
 ```
 
+### Générer / Affiner la variante 3D `Lia_NeonEcho.vrm` (textures UV 3D + Blender 5.2 + planche Cycles 4 vues)
+```bash
+packages/cortex/.venv/bin/python tools/studio_content_engine/lia_neon_echo_textures.py
+blender --background --python tools/studio_content_engine/blender_build_lia_neon_echo.py -- \
+  --source tools/studio_content_engine/assets/avatars/Compagnon.vrm \
+  --textures-dir tools/studio_content_engine/output/vrm_factory/Lia_NeonEcho/textures \
+  --out-dir tools/studio_content_engine/output/vrm_factory/Lia_NeonEcho \
+  --head-scale 0.85 --render-sheet --samples 12
+```
+
 ### Générer un Turntable 360° Split-Screen + Sheet 4 vues (AI Video Consistency 0 €)
 ```bash
 packages/cortex/.venv/bin/python tools/studio_content_engine/blender_vrm_factory.py \

@@ -32,6 +32,7 @@ from mail_imap_preview import run_mail_imap_preview
 
 from face_parts_import_action import run_import_face_parts
 from comfyui_lifecycle import probe_comfyui, run_comfyui_lifecycle
+from document_access import list_dir_safe, read_document_safe, write_document_safe
 import agent_desktop
 
 # Safe loading of timezone to avoid crashes on Windows if tzdata is missing
@@ -2038,6 +2039,70 @@ async def invoke(payload: InvokeRequest):
             out = {**base, "ok": False, "outcome": "error", "error": str(e), "path": path}
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
+
+    if kind in {"list_dir", "read_document", "write_document"}:
+        path = action.get("path")
+        if not isinstance(path, str) or not path.strip():
+            out = {**base, "ok": False, "outcome": "bad_request", "error": "Champ `path` requis"}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+        path = path.strip()
+        if not _path_is_allowed(path):
+            allow_dirs = _file_allowlist_dirs()
+            out = {
+                **base,
+                "ok": False,
+                "outcome": "allowlist_denied",
+                "error": "Chemin non autorisé",
+                "path": path,
+                "file_allowlist_dirs_count": len(allow_dirs),
+                "file_allowlist_dirs_preview": [str(p) for p in allow_dirs[:5]],
+                "hint": "Ajouter le répertoire parent dans LBG_DESKTOP_FILE_ALLOWLIST_DIRS (C:\\Agent_IA\\desktop.env).",
+            }
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+        if not dry_run and _desktop_requires_approval() and not _desktop_approval_ok(ctx):
+            out = {**base, "ok": False, "outcome": "approval_denied", "error": "Approval token requis", "path": path}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+        if dry_run:
+            out = {**base, "ok": True, "outcome": "dry_run", "path": path}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+
+        resolved = Path(path).expanduser().resolve()
+        if kind == "list_dir":
+            max_depth = int(action.get("max_depth") or 2)
+            max_entries = int(action.get("max_entries") or 200)
+            res = list_dir_safe(resolved, max_depth=max_depth, max_entries=max_entries)
+            out = {**base, **res}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, "kind": kind, "path": path, "ok": res.get("ok"), "count": res.get("count")})
+            return out
+
+        if kind == "read_document":
+            max_chars = int(action.get("max_chars") or 24000)
+            res = read_document_safe(resolved, max_chars=max_chars)
+            out = {**base, **res}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, "kind": kind, "path": path, "ok": res.get("ok"), "chars": res.get("chars")})
+            return out
+
+        # write_document
+        content = action.get("content")
+        if not isinstance(content, str):
+            out = {**base, "ok": False, "outcome": "bad_request", "error": "Champ `content` requis (string)", "path": path}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+        overwrite = bool(action.get("overwrite", True))
+        open_in_editor = bool(action.get("open_in_editor", False))
+        res = write_document_safe(resolved, content, overwrite=overwrite)
+        if res.get("ok") and open_in_editor:
+            try:
+                _open_file_in_editor(resolved)
+            except Exception:
+                pass
+        out = {**base, **res}
+        _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, "kind": kind, "path": path, "ok": res.get("ok"), "bytes": res.get("bytes")})
+        return out
 
     if kind in {
         "comfyui_queue",

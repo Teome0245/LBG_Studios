@@ -55,6 +55,7 @@ Interface WebGL Three-VRM inspirée de *Créer un Sim* (Sims 3/4), accessible di
 ### Bases officielles installées (`tools/studio_content_engine/assets/avatars/`)
 - **4 bases 100 % CC0 (commercial libre)** : `Base_Vita_CC0.vrm`, `Base_Shibu_CC0.vrm`, `Base_Victoria_CC0.vrm`, `Base_DarkShibu_CC0.vrm` (54 bones, 14–15 expressions faciales & lip-sync natifs).
 - **2 bases neutres VRoid (Commercial Allow)** : `Base_FemNeutre_VRoid.vrm`, `Base_MascNeutre_VRoid.vrm`.
+- **Variante Lia additionnelle (`Lia_NeonEcho.vrm`)** : modèle androïde idol cyber blanc nacré / châssis sombre chromé / néons magenta & cyan / chevelure holographique quadrillée + visière cristalline & ear-pods 3D (`54` bones, `18` expressions + lip-sync, `15` SpringBones). Disponible dans Avatar Studio CAS (`.143:8090`), Compagnon Web (`.100:5174`, tiroir `⚙` → `Lia · Neon Echo`) et Compagnon Desktop (`overlay/vrm/Lia_NeonEcho.vrm`) sans remplacer l'original `Compagnon.vrm`. Régénérable à la demande via `lia_neon_echo_textures.py` + `blender_build_lia_neon_echo.py`.
 
 ### Catalogue des 15 pièces kitbash riggées (`blender_vrm_worker.py`)
 Calibrées automatiquement sur les repères anatomiques réels du maillage (`_measure_avatar_landmarks`) et skinnées sur le squelette VRM (compatible VRM 0.x et VRM 1.0) :

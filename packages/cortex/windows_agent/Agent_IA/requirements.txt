@@ -6,5 +6,6 @@ mss
 pillow
 pyautogui
 tzdata
+pypdf
 
 

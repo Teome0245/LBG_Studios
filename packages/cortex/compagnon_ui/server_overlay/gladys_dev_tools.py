@@ -828,6 +828,109 @@ async def generate_micro_sketch_25s(
         return {"ok": False, "error": f"Erreur generate_micro_sketch_25s : {type(exc).__name__}: {exc}"}
 
 
+# ---------------------------------------------------------------------------
+# Accès documentaire PC Windows (via Agent_IA .10:5005 /invoke sécurisé)
+# ---------------------------------------------------------------------------
+
+
+def _windows_agent_url() -> str:
+    for key in ("LBG_AGENT_DESKTOP_URL", "CORTEX_AGENT_DESKTOP_URL", "AGENT_WINDOWS_URL"):
+        cand = (os.getenv(key) or "").strip()
+        if cand and not cand.endswith(":1") and "127.0.0.1:1" not in cand:
+            return cand.rstrip("/")
+    return "http://192.168.0.10:5005"
+
+
+def _windows_approval_token() -> str:
+    return (
+        (os.getenv("LBG_DESKTOP_APPROVAL_TOKEN") or "").strip()
+        or (os.getenv("LBG_DEVOPS_APPROVAL_TOKEN") or "").strip()
+        or "confirmed"
+    )
+
+
+async def _invoke_windows_agent(
+    desktop_action: dict[str, Any],
+    *,
+    text: str = "",
+    timeout_s: float = 25.0,
+) -> dict[str, Any]:
+    """Appelle POST /invoke sur l'agent Windows (.10:5005) avec approval token + allowlist."""
+    import httpx
+
+    url = f"{_windows_agent_url()}/invoke"
+    payload = {
+        "actor_id": "gladys:pc_docs",
+        "text": text,
+        "context": {
+            "desktop_dry_run": False,
+            "desktop_approval": _windows_approval_token(),
+            "desktop_action": desktop_action,
+        },
+    }
+    try:
+        async with httpx.AsyncClient(timeout=timeout_s) as client:
+            resp = await client.post(url, json=payload)
+        if resp.status_code != 200:
+            return {
+                "ok": False,
+                "error": f"Agent Windows HTTP {resp.status_code} ({url}) : {resp.text[:300]}",
+            }
+        data = resp.json()
+        if not isinstance(data, dict):
+            return {"ok": False, "error": "Réponse agent Windows invalide"}
+        return data
+    except Exception as exc:
+        return {
+            "ok": False,
+            "error": (
+                f"Agent Windows injoignable ({url}) : {type(exc).__name__}: {exc}. "
+                "Vérifier que le PC Windows (.10) est allumé et Agent_IA actif sur le port 5005."
+            ),
+        }
+
+
+async def pc_list_dir(path: str, max_depth: int = 2, max_entries: int = 200) -> dict[str, Any]:
+    """Liste les fichiers d'un dossier autorisé sur le PC Windows (ex: C:\\Users\\sdesh\\Documents\\Laura)."""
+    if not path or not path.strip():
+        return {"ok": False, "error": "Champ 'path' requis (ex: C:\\Users\\sdesh\\Documents\\Laura)."}
+    return await _invoke_windows_agent(
+        {"kind": "list_dir", "path": path.strip(), "max_depth": max_depth, "max_entries": max_entries},
+        text=f"list_dir {path}",
+    )
+
+
+async def pc_read_document(path: str, max_chars: int = 24000) -> dict[str, Any]:
+    """Lit le texte d'un document autorisé sur le PC Windows (.txt, .md, .docx, .odt, .rtf, .pdf)."""
+    if not path or not path.strip():
+        return {"ok": False, "error": "Champ 'path' requis."}
+    return await _invoke_windows_agent(
+        {"kind": "read_document", "path": path.strip(), "max_chars": max_chars},
+        text=f"read_document {path}",
+    )
+
+
+async def pc_write_document(
+    path: str,
+    content: str,
+    overwrite: bool = True,
+    open_in_editor: bool = False,
+) -> dict[str, Any]:
+    """Crée ou met à jour un document (.md, .txt, .html, .docx) dans un dossier autorisé du PC Windows."""
+    if not path or not path.strip():
+        return {"ok": False, "error": "Champ 'path' requis."}
+    return await _invoke_windows_agent(
+        {
+            "kind": "write_document",
+            "path": path.strip(),
+            "content": content,
+            "overwrite": overwrite,
+            "open_in_editor": open_in_editor,
+        },
+        text=f"write_document {path}",
+    )
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
@@ -840,6 +943,9 @@ TOOL_DISPATCH: dict[str, Any] = {
     "grep_search": grep_search,
     "run_command": run_command,
     "web_search": web_search,
+    "pc_list_dir": pc_list_dir,
+    "pc_read_document": pc_read_document,
+    "pc_write_document": pc_write_document,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
     "remix_vrm_avatar_blender": remix_vrm_avatar_blender,
@@ -1198,6 +1304,53 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "pc_list_dir",
+            "description": "Liste un dossier sur le PC Windows de Stève (ex: C:\\Users\\sdesh\\Documents\\Laura) via l'agent Windows (.10:5005).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Chemin Windows complet (ex: C:\\Users\\sdesh\\Documents\\Laura)"},
+                    "max_depth": {"type": "integer"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pc_read_document",
+            "description": "Lit un document sur le PC Windows (.txt, .md, .docx, .odt, .rtf, .pdf) dans les dossiers autorisés.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Chemin Windows complet du fichier"},
+                    "max_chars": {"type": "integer"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pc_write_document",
+            "description": "Écrit un document (.docx, .md, .txt, .html) dans un dossier autorisé du PC Windows (ex: sauvegarder un CV généré).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Chemin Windows complet du document à créer"},
+                    "content": {"type": "string", "description": "Contenu texte ou Markdown (converti automatiquement si .docx)"},
+                    "overwrite": {"type": "boolean"},
+                    "open_in_editor": {"type": "boolean"},
+                },
+                "required": ["path", "content"],
+            },
+        },
+    },
 ]
 
 
@@ -1250,6 +1403,11 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
     passe systématiquement par le worker distant sur .143 — jamais de repli silencieux
     sur /app dans le conteneur.
     """
+    # Les outils PC Windows (pc_*) appellent directement l'agent Windows (.10:5005)
+    # depuis le serveur Compagnon (.100) qui dispose déjà de LBG_DESKTOP_APPROVAL_TOKEN.
+    if tool_name in ("pc_list_dir", "pc_read_document", "pc_write_document"):
+        return await execute_tool_call_local(tool_name, arguments)
+
     worker_url = (os.getenv("LBG_GLADYS_DEV_WORKER_URL") or "").strip().rstrip("/")
     if not worker_url:
         return await execute_tool_call_local(tool_name, arguments)

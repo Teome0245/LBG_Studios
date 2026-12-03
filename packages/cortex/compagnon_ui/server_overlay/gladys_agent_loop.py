@@ -42,6 +42,7 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(analyse\s+(?:le\s+d[ée]p[ôo]t|le\s+repo|ce\s+projet|cette\s+erreur|ce\s+bug|ce\s+code))\b|"
     r"\b(cr[ée]e|g[ée]n[èe]re|fabrique|convertis|remixe|kitbash|ajoute|publie|pr[ée]pare)\s+(?:(?:un|une|le|la|ce|des)\s+)?(?:(?:nouveau|nouvelle|prochain)\s+)?(?:avatar|mod[èe]le|perso|personnage|pnj|vrm|vrma|glb|fbx|pack|boutique|ailes|cornes|katana|cape|visière|jetpack)\b|"
     r"\b(blender|tripo3d|mpfb2?|kitbash|remix|itch\.io|gumroad|booth)\b.*\b(vrm|vrma|avatar|pnj|glb|personnage|pack|boutique)\b|"
+    r"(?:^|[\s(\"'«])[A-Za-z]:\\[^\s\"')\]>]+|"
     r"\b(cursor|antigravity)\s+local\b"
     r")"
 )
@@ -167,7 +168,8 @@ Règles :
 1. Lis la portion ciblée (read_file) avant d'éditer.
 2. Après edit_file/write_file, lance toujours le test ou diff (run_command : pytest/ruff/git diff).
 3. Studio 3D/Vidéo/YouTube : create_vrm_avatar_blender (CC0), remix_vrm_avatar_blender (kitbash), build_avatar_shop_pack (pack boutique complet), render_vrm_turntable_360 (turntable 360° split-screen + sheet 4 vues), convert_3d_to_vrm_blender, cinematic_video_pipeline (Wan VACE / LTX-2 sur .10:8188), youtube_outliers_packaging (outliers/bending/audit/21 hooks/retention/plan), generate_micro_sketch_25s (micro-sketch 25s 0 dialogue + 8 plans ComfyUI).
-4. Respecte les File Locks (lock_file/unlock_file/list_locked_files) : ne contourne jamais un fichier verrouillé. Ne conclus qu'après un test vert ou un échec explicite. Pas de blabla."""
+4. Respecte les File Locks (lock_file/unlock_file/list_locked_files) : ne contourne jamais un fichier verrouillé. Ne conclus qu'après un test vert ou un échec explicite. Pas de blabla.
+5. Documents PC Windows (chemins C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document et pc_write_document (qui gèrent .txt, .md, .docx, .odt, .rtf, .pdf via l'agent Windows .10:5005), jamais read_file/list_dir Linux ni pytest/git diff."""
 
 
 def _timeline_step(

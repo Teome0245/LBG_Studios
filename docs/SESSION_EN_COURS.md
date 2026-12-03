@@ -9,6 +9,45 @@
 ---
 
 ## Dernières actions réalisées (2026-11-30 / 2026-12-03)
+- 129. **Affinage 3D du modèle Lia vers le style Neon Echo (`Lia_NeonEcho.vrm` + `_godot.glb` + planche Cycles 4 vues)** :
+    - **Textures HD 2048×2048 projetées en 3D (`tools/studio_content_engine/lia_neon_echo_textures.py`)** :
+      * Rasterisation barycentrique des triangles 3D réels de `Compagnon.vrm` dans l'espace UV pour un découpage mécanique exact sans couture : céramique blanche nacrée, corset abdominal chromé sombre en V, articulations mécaniques (cou, épaules, coudes, poignets, hanches, genoux, chevilles), liserés néon émissifs magenta & cyan, triangle dorsal centré en 3D et marquages `LIA / 01`.
+      * Visage porcelaine lavande doux, iris anime cyber bleu/violet/cyan émissifs, chevelure holographique magenta → bleu électrique → cyan avec grille cyber.
+    - **Assembleur Blender 5.2 (`tools/studio_content_engine/blender_build_lia_neon_echo.py`)** :
+      * Proportions tête/corps élancées (`head-scale 0.85`) préservant intégralement les `54` humanBones, `18` expressions faciales/lip-sync et `15` SpringBones cheveux.
+      * Accessoires 3D sur-mesure riggés sur `head` : visière holographique cristalline transparente (`alpha 0.13`), ear-pods noirs chromés et boucles d'oreilles prismatiques losanges.
+    - **Livrables & validation** : `tools/studio_content_engine/assets/avatars/Lia_NeonEcho.vrm` (`15,93 Mo`, prêt Avatar Studio CAS `.143:8090`), `Lia_NeonEcho_godot.glb` + planche 4 vues Cycles `lia_neon_echo_sheet_4views.png` dans `output/vrm_factory/Lia_NeonEcho/`. Modèle additionnel au catalogue (`Compagnon.vrm` original conservé intact), rendu sélectionnable (`Lia · Neon Echo`) dans le tiroir **Compagnon Web `.100:5174`** (`VrmStageWidget.vue`, `LyraPanel.vue`, `public/vrm/Lia_NeonEcho.vrm`, déployé atomiquement via `deploy_compagnon_100.sh --smoke` OK) et **Compagnon Desktop** (`packages/compagnon-desktop/overlay/vrm/Lia_NeonEcho.vrm` + `executor.py`). `ruff check` OK.
+
+- 128. **Accès documentaire sécurisé PC Windows pour Gladys (`pc_list_dir`, `pc_read_document`, `pc_write_document` via Agent_IA `.10:5005`)** :
+    - **Agent Windows (`packages/cortex/windows_agent/Agent_IA/document_access.py` + `main.py` + `requirements.txt`)** :
+      * 3 nouveaux `kind` sous `POST /invoke` protégés par `LBG_DESKTOP_FILE_ALLOWLIST_DIRS` + `LBG_DESKTOP_APPROVAL_TOKEN` + audit JSONL : `list_dir` (borné, ignore `~$*`/`desktop.ini`), `read_document` (`.txt`/`.md`/`.csv`/`.json`/`.docx`/`.odt`/`.rtf`/`.pdf` + métadonnées images) et `write_document` (`.md`/`.txt`/`.html`/`.docx` OOXML natif stdlib, liste noire stricte d'extensions exécutables `.exe`/`.ps1`/`.bat`/`.cmd`/`.vbs`).
+      * Script 1-clic de mise à jour sur `.10` depuis le partage `A:` : `UPDATE_FROM_A.ps1` + `MAJ_AGENT_IA.cmd` (copie code → `C:\Agent_IA\`, ajoute `C:\Users\sdesh\Documents` dans `desktop.env`, installe `pypdf`, relance `Agent_IA` en session bureau).
+    - **Outils Gladys & routage (`gladys_dev_tools.py`, `gladys_agent_loop.py`, `route_turn.py`)** :
+      * Ajout de `pc_list_dir`, `pc_read_document`, `pc_write_document` exécutés directement depuis CT `.100` vers `192.168.0.10:5005/invoke` avec `LBG_DESKTOP_APPROVAL_TOKEN`.
+      * Détection automatique des chemins Windows (`C:\...`, `D:\...`) dans `route_turn.py` et `gladys_agent_loop.py` → route `dev_agent`.
+    - **Validation** : `ruff check` OK, `61/61` tests (`test_document_access.py`, `test_route_turn.py`, `test_pending_actions.py`, `test_gladys_agent.py`, `test_turbo_routing.py`) + `154/154` Cortex `backend/tests` PASS, worker `.143:8095` rechargé et CT `.100` déployé (`deploy_compagnon_100.sh --smoke`).
+
+- 127. **Correctif faux positifs `direct_action` Compagnon (`route_turn.py`, `pending_actions.py`) & déploiement CT `.100`** :
+    - **Cause racine** : le motif regex `r"aura"` sans limite de mot ni contexte VRM/Godot matchait la sous-chaîne `aura` dans `Laura` (et des mots courants comme `aurait`/`restauration`), armant l'action canonique `godot_vrm_visual_feedback` sur des requêtes sans rapport.
+    - **Durcissement** : ajout de limites de mots (`\b`) et contexte métier VRM/Godot/MMO requis sur `aura`, `avatar vrm`, `feedback visuel`, `recettes`/`artisanat` et `cheer`/`acclamation` dans `packages/cortex/compagnon_ui/server_overlay/route_turn.py` et `pending_actions.py`.
+    - **Validation & Déploiement** : `ruff check` OK, `38/38` tests routeur/actions (`test_route_turn.py`, `test_pending_actions.py` avec tests anti-faux-positifs `Laura`/`recette`/`avatar VRM`), `154/154` `backend/tests` PASS, déployé atomiquement sur CT `.100` (`deploy_compagnon_100.sh --smoke`, `package_sha=e6a793e561fe04f5…`).
+
+- 126. **Stabilisation Orchestrateur `.140`, Purge Disque `.100`, Config Ollama `.111` & Garde-Fous Anti-Récidive (Suite Alertes Slack Atlas/Team)** :
+    - **Cause racine `.140` (`140 KO` / `141 KO` / timeouts `:8010`)** : `lbg-orchestrator.service` consommait **10,27 Go RAM** / 87,6 % CPU et timeoutait sur `:8010` à cause d'une accumulation non purgée dans `/var/lib/lbg-ia-mmo/team_tasks.db` (312 Mo, 39 298 tâches, 62 784 messages), `/var/lib/lbg/jobs/state.json` (42 Mo, 2 554 jobs), `/var/lib/lbg/self/state.json` (5,2 Mo, 11 516 goals) et `team_trace.jsonl` (17 Mo).
+    - **Maintenance & déduplication `.140`** (backups gzip dans `/var/lib/lbg-ia-mmo/backups/20261203/`) :
+      * `team_tasks.db` compacté **312 Mo → 9,64 Mo** (`38 420` tâches > 7j et `61 142` messages > 7j purgés, `11` zombies `running` fermés), `jobs/state.json` **42 Mo → 2,86 Mo** (`200` jobs), `self/state.json` **5,2 Mo → 70,6 Ko** (`200` goals), `team_trace.jsonl` tronqué à `2 000` lignes.
+      * Déduplication file L2 `review` (**15 → 2** : 5× Atlas CT 111 fermées car résolues, 8 doublons Argus/Thémis fermés ; restent `099bf544` et `45b37770`).
+      * Résultats mesurés : RAM `lbg-orchestrator` **10,27 Go → 66 Mo**, `/healthz` **10 ms**, `/v1/team/wsl/health` **13 ms** (CT `.141` de nouveau vert), `/v1/team/campus/status` **4,55 s → 70 ms**, `/v1/self/status` **8,18 s → 40 ms**.
+    - **Coupure du spam Slack & crash-loops `.140`** : désactivation de 3 services legacy en crash-loop (`lbg-companion-bot`, `lbg-mmmorpg-ws`, `lbg-godot-sidecar-mirror`) et 6 timers obsolètes/bouclants (`lbg-team-godot-client-tracks-job`, `lbg-team-godot-supervisor-job`, `lbg-team-parallel-prime-job`, `lbg-team-m9-map-job`, `lbg-team-godot-dev-job`, `lbg-team-choeur-l1-job`).
+    - **Correctifs `.100` & `.111`** : purge Docker + cap `journald` (`200M` / `14j`, `3,1 Go` libérés) sur `.100` (`/` ramené de **83 % → 57 %**, `13 Go` libres) ; ajout de `OLLAMA_MAX_LOADED_MODELS=1` + `OLLAMA_KEEP_ALIVE=5m` dans `/etc/systemd/system/ollama.service.d/override.conf` sur `.111` (swap sain à 14 %).
+    - **Correctifs Proxmox `.200` / Watchdog `.140` / Audit Ollama** :
+      * Création du token dédié moindre-privilège `root@pam!lbg-readonly` (`--privsep 1`, rôle `PVEAuditor` sur `/`) sur `.200` et mise à jour de `LBG_PROXMOX_TOKEN` sur `.140` (`Proxmox 9.2.6 ok=True, alerts=[]`, fini le HTTP 401).
+      * Autorisation clé SSH locale `lbg@192.168.0.140` pour le self-probe mémoire de `lbg-infra-watchdog` (`prime`, `core` et `front` tous `ok=True`, `core` 94 % RAM dispo).
+      * Désactivation de `lbg-team-ops-ollama-job.timer` (legacy : exigeait Ollama `:11434` sur `.110`, remplacé par `llama-server :8085` en action 107).
+    - **Contrôles réguliers anti-récidive** :
+      * `.140` : drop-in systemd `stability.conf` (`TimeoutStopSec=15s`, `MemoryHigh=2G`, `MemoryMax=3G`), `lbg-orchestrator-healthguard.timer` (toutes les 5 min : sonde `/healthz` + `lbg-backend` + seuil RSS 2 Go → restart auto), et `lbg-team-db-maintenance.timer` (quotidien 03h45 : purge > 7j, fermeture zombies > 24h, dédup L2 `review`, rotation trace, VACUUM auto).
+      * `.100` : `lbg-docker-prune-weekly.timer` passé en quotidien 04h15 (purge build cache > 72h + images orphelines + `journalctl --vacuum-size=200M`).
+
 - 125. **Suite YouTube Gladys 100 % Locale (21 Formules de Hooks + Scorer, `/yt-retention`, `/yt-plan`) & Usine à Micro-Sketches 25s Sans Dialogue (`micro_sketch_builder.py`)** :
     - **21 Formules de Hooks, Hook Scorer, `/yt-retention` & `/yt-plan` (`tools/studio_content_engine/youtube_outliers_packaging.py` + `longform_script_builder.py`)** :
       * Catalogue `HOOK_FORMULAS_21` (6 catégories : contraste, preuve, erreur, défi, secret, histoire/twist), fonction `score_hook()` (`/100`, grade A+/A/B/C, durée orale estimée) intégrée à `BROUILLON_A_VALIDER.md`, et `generate_hook_variants()` via Gladys Turbo `.10` (`format: json`, `think: false`).

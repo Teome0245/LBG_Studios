@@ -98,6 +98,23 @@ class RouteTurnTests(unittest.TestCase):
         """Redémarrage freebox -> direct_action."""
         self.assertEqual(route_turn("redémarre la freebox", has_pending=False), "direct_action")
 
+    def test_no_false_positive_substrings_and_generic_words(self) -> None:
+        """Évite les faux positifs direct_action sur sous-chaînes ('Laura'->'aura') ou mots génériques ('recette', 'avatar VRM')."""
+        prompts_talk = [
+            "tu peux me preparer un CV pour Laura ?",
+            "il aura fini demain matin, on en reparle",
+            "peux-tu me donner une recette de crêpes rapide ?",
+            "crée-moi un nouvel avatar VRM cyberpunk pour la boutique",
+            "la restauration du serveur s'est bien passée",
+        ]
+        for p in prompts_talk:
+            self.assertEqual(route_turn(p, has_pending=False), "talk", msg=f"Faux positif direct_action pour: {p!r}")
+
+    def test_windows_path_routes_to_dev_agent_never_direct_action(self) -> None:
+        """Un chemin Windows (C:\\Users\\...) route vers Gladys outillée (dev_agent), jamais direct_action."""
+        prompt = r"tu peux regarder les documents ici (C:\Users\sdesh\Documents\Laura) et me preparer un CV pour Laura ?"
+        self.assertEqual(route_turn(prompt, has_pending=False), "dev_agent")
+
 
 if __name__ == "__main__":
     unittest.main()
