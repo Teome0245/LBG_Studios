@@ -322,6 +322,36 @@ def upload_short_video(
     }
 
 
+def post_top_comment(video_id: str, text: str, youtube_service: Any | None = None) -> dict[str, Any]:
+    """Poste un commentaire de premier niveau (liens boutique / affiliation prêts à épingler).
+
+    Note: l'API YouTube Data v3 nécessite le scope `youtube.force-ssl` pour poster un commentaire ;
+    si le token actuel n'a pas encore ce scope, échoue proprement sans interrompre l'upload.
+    """
+    clean_text = (text or "").strip()
+    if not video_id or not clean_text:
+        return {"ok": False, "status": "skipped_empty"}
+    try:
+        yt = youtube_service or get_authenticated_service()
+        resp = (
+            yt.commentThreads()
+            .insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": video_id,
+                        "topLevelComment": {"snippet": {"textOriginal": clean_text}},
+                    }
+                },
+            )
+            .execute()
+        )
+        return {"ok": True, "status": "posted", "comment_id": resp.get("id")}
+    except Exception as exc:
+        logger.warning("Commentaire auto non posté (scope youtube.force-ssl requis ou vidéo privée) : %s", exc)
+        return {"ok": False, "status": f"warning: {exc}"}
+
+
 def upload_long_video(
     video_path: Path,
     title: str,
@@ -330,6 +360,7 @@ def upload_long_video(
     thumbnail_path: Path | None = None,
     privacy_status: str = "public",
     schedule_minutes: int = 45,
+    pinned_comment: str | None = None,
 ) -> dict[str, str]:
     """Upload une vidéo longue 16:9 (1920x1080) avec chapitres horodatés, miniature 1280x720 et publication programmée."""
     if not video_path.exists():
@@ -414,12 +445,18 @@ def upload_long_video(
             thumb_status = f"warning: {exc}"
             logger.warning("Miniature personnalisée non appliquée (%s)", exc)
 
+    comment_status = "skipped"
+    if pinned_comment and privacy_status != "private" and schedule_minutes <= 0:
+        c_res = post_top_comment(video_id, pinned_comment, youtube_service=youtube)
+        comment_status = str(c_res.get("status", "skipped"))
+
     return {
         "status": "published",
         "video_id": video_id,
         "video_url": video_url,
         "title": clean_title,
         "thumbnail": thumb_status,
+        "comment": comment_status,
         "privacy": privacy_status,
     }
 

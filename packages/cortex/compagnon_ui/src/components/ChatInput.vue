@@ -66,10 +66,12 @@ const pendingImages = ref([])
 const fileInputRef = ref(null)
 const { addUserMessage, addMessage, loadConversations, draftPrompt, mentionInsert, messages } =
   useChat()
-const { sendPrompt } = useApi()
+const { sendPrompt, improvePrompt } = useApi()
 const { chatInputOffsetClass } = useLayout()
 const loading = ref(false)
 const proposing = ref(false)
+const improving = ref(false)
+const previousPromptBeforeImprove = ref('')
 
 const voiceState = ref('idle')
 const voiceSupported = ref(isSttSupported())
@@ -211,6 +213,7 @@ const offsetClass = chatInputOffsetClass
 
 const agentOptions = [
   { value: 'auto', label: 'Auto' },
+  { value: 'gladys', label: 'Gladys Dev' },
   { value: 'team', label: 'Team' },
   { value: 'cursor', label: 'Cursor' },
   { value: 'tools', label: 'Diagnostic' },
@@ -218,9 +221,10 @@ const agentOptions = [
 
 const modelOptions = [
   { value: 'auto', label: 'Auto' },
-  { value: 'fast', label: 'Fast' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'smart', label: 'Smart' },
+  { value: 'fast', label: 'Fast · Turbo .10' },
+  { value: 'balanced', label: 'Balanced · .111' },
+  { value: 'smart', label: 'Smart · Qwen 30B' },
+  { value: 'gemma4:12b', label: 'Gemma 4 12B · .10' },
 ]
 
 const profileOptions = [
@@ -537,6 +541,28 @@ const propose = async () => {
 
 const paletteRef = ref(null)
 
+/** Améliorer le prompt en 1 clic (façon Kiro v4) avec possibilité de revenir en arrière. */
+async function onImprovePrompt() {
+  const raw = input.value.trim()
+  if (raw.length < 4 || loading.value || proposing.value || improving.value) return
+  improving.value = true
+  previousPromptBeforeImprove.value = input.value
+  try {
+    const res = await improvePrompt(raw, { agent: selectedAgent.value })
+    if (res?.ok && res?.improved) {
+      input.value = String(res.improved)
+    }
+  } finally {
+    improving.value = false
+  }
+}
+
+function undoImprovePrompt() {
+  if (!previousPromptBeforeImprove.value) return
+  input.value = previousPromptBeforeImprove.value
+  previousPromptBeforeImprove.value = ''
+}
+
 /** Pilotage bar · ask → envoi direct ou ouverture palette si vide. */
 function onPilotageAsk(prompt) {
   if (!prompt) {
@@ -641,6 +667,28 @@ function onPilotageAsk(prompt) {
         </div>
 
         <div class="flex items-center gap-1.5">
+          <button
+            v-if="previousPromptBeforeImprove"
+            type="button"
+            title="Restaurer le prompt d'origine"
+            class="h-7 px-1.5 flex items-center justify-center rounded-lg text-[11px] text-amber-300/90 hover:text-amber-200 hover:bg-white/8 transition-colors cursor-pointer"
+            @click="undoImprovePrompt"
+          >
+            ↶
+          </button>
+
+          <button
+            type="button"
+            title="Améliorer le prompt en 1 clic (Gladys Turbo)"
+            class="h-7 px-2 flex items-center justify-center gap-1 rounded-lg text-[11px] text-teal-300/90 hover:text-teal-200 hover:bg-teal-500/10 border border-teal-500/20 disabled:opacity-30 transition-colors cursor-pointer"
+            :disabled="input.trim().length < 4 || loading || proposing || improving"
+            @click="onImprovePrompt"
+          >
+            <span v-if="!improving">✨</span>
+            <span v-else class="animate-spin">⏳</span>
+            <span class="hidden sm:inline">Améliorer</span>
+          </button>
+
           <input
             ref="fileInputRef"
             type="file"

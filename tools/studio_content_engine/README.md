@@ -1,4 +1,4 @@
-# Studio Content Engine V3.4 — Usine Autonome Vidéo (YouTube + TikTok) & Boutique Avatars 3D CC0
+# Studio Content Engine V3.5 — Usine Autonome Vidéo (YouTube + TikTok), Micro-Sketches 25s & Boutique Avatars 3D CC0
 
 Pipeline de production et publication 3D **100 % local** (zéro abonnement Cloud récurrent) propulsé par **Lia** (`Compagnon.vrm` sous Three-VRM WebGL déterministe à `30.00 FPS`) et **Blender 5.2 LTS** (Avatar Studio CAS `.143:8090` + Usine de Packs Boutique CC0), couvrant l'ensemble de l'écosystème **LBG Studios** (O1 Compagnon/Gladys, O2 MMO Prime Godot 4.6 SWG+T4C, O3 Joueurs IA, Hardware & Self-Hosting).
 
@@ -57,9 +57,21 @@ systemctl --user list-timers --no-pager | grep lbg-
 ### F. Avatar Studio CAS (`.143:8090`), Usine Blender 5.2 & Packs Boutique CC0
 - **Guide canonique détaillé** : [`docs/AVATAR_STUDIO_BOUTIQUE_3D.md`](../../docs/AVATAR_STUDIO_BOUTIQUE_3D.md).
 - **Avatar Studio CAS** ([avatar_studio_manager.py](avatar_studio_manager.py) + [assets/stage3d/avatar_studio_cas.html](assets/stage3d/avatar_studio_cas.html), service `lbg-avatar-studio.service` sur `.143:8090`) : éditeur WebGL VRM façon *Créer un Sim*, import `.vrm` VRoid Studio, 4 décors 3D PBR, onglet `🪄 Usine Blender` et galerie `🛍️ Packs Boutique Prêts à Vendre`.
-- **Usine Blender VRM 5.2** ([blender_vrm_factory.py](blender_vrm_factory.py) + [blender_vrm_worker.py](blender_vrm_worker.py)) : génération MPFB2 CC0, conversion GLB/FBX → VRM 1.0, et mode **Remix / Kitbash 15 pièces** (`horns`, `halo`, `cat_ears`, `visor`, `headset`, `wings`, `pauldrons`, `cape`, `backpack`, `sword_back`, `tail`, `crown`, `drone`, `staff`, `scarf`) sur 6 bases VRoid CC0/Commercial propres + miniatures Cycles `768×960` + ZIP boutique.
+- **Usine Blender VRM 5.2** ([blender_vrm_factory.py](blender_vrm_factory.py) + [blender_vrm_worker.py](blender_vrm_worker.py)) : génération MPFB2 CC0, conversion GLB/FBX → VRM 1.0, mode **Remix / Kitbash 15 pièces** (`horns`, `halo`, `cat_ears`, `visor`, `headset`, `wings`, `pauldrons`, `cape`, `backpack`, `sword_back`, `tail`, `crown`, `drone`, `staff`, `scarf`) sur 6 bases VRoid CC0/Commercial propres + miniatures Cycles `768×960` + mode **`turntable_360`** (vidéo split-screen `1280×720` plein pied + gros plan visage & Character Sheet 4 vues `FRONT/RIGHT/BACK/LEFT` inclus au ZIP boutique pour cohérence vidéo IA).
 - **Packs Boutique & Cron Bi-Hebdomadaire** ([pack_launch_builder.py](pack_launch_builder.py) + [cron_biweekly_avatar_packs.py](cron_biweekly_avatar_packs.py)) : génère 2 packs/semaine (rotation 8 thèmes CC0), pousse sur itch.io via `butler`, alimente `PROCHAINS_POSTS_GUMROAD.md` et enfile les clips promo 15 s dans `_promo_publish_queue.json` (diffusés automatiquement par `cron_daily_publisher.py`).
 - **Mocap 3D natif** ([video_to_vrma.py](video_to_vrma.py)) : `RTMW3D-x` (`Wholebody3d`, 133 keypoints 3D CPU 0 €) → solveur anatomique v2 → `.bvh` → `.vrma` 49 bones (corps + 30 bones doigts).
+
+### G. Suite YouTube Gladys 0 €, Micro-Sketches 25s Sans Dialogue & Pipeline Cinématique V2
+- **Suite YouTube Locale (`youtube_outliers_packaging.py` + skill `gladys-youtube-studio`)** :
+  - `scan` (`/yt-viral`) : repère les vidéos outliers (≥ ×3 la médiane) via `yt-dlp --flat-playlist`.
+  - `bend` : adapte un outlier à la niche LBG via Gladys Turbo `.10` (`format: json`, `think: false`) avec Triforce complète (Titre, Miniature ≤ 5–6 mots sans doublon, Hook < 15 s, Open Loops, Commentaire épinglé).
+  - `hooks` / `score-hook` : **21 formules de hooks éprouvées** + scorer `/100` (grade `A+`→`C`, durée orale) intégré à `BROUILLON_A_VALIDER.md`.
+  - `retention` (`/yt-retention`) : analyse d'un export CSV YouTube Studio (Hook Hold à 30 s + décrochages ≥ 4,5 pts).
+  - `plan` (`/yt-plan`) : génère un planning 4 semaines réaliste (`output/PLANNING_4_SEMAINES.md`).
+- **Usine à Micro-Sketches 25s sans dialogue (`micro_sketch_builder.py`)** :
+  - 4 presets FR prêts (`scrapaltai_campfire`, `cyber_forge_katana`, `wrong_loot_box`, `lia_server_3am`) + mode `--concept` généré par Gladys Turbo `.10`.
+  - Produit 8 plans verticaux `9:16` (~25 s, 0 dialogue, hook visuel `0:00` + twist final + cues SFX + titre/description FR avec lien boutique) et exporte **8 workflows ComfyUI RTX 3060 12 Go** (`wan_vace` multi-réf ou `ltx2` vidéo+audio) reliés aux `reference_sheet_4views.png` & `turntable_360_split.mp4` Blender.
+- **Pipeline Cinématique V2 (`tools/gladys_cinematic_pipeline.py`)** : détection live `/object_info` des moteurs (`wan_vace`, `wan_phantom`, `ltx2`, `svd_xt`) sur `.10:8188`, upload multipart des références et templates JSON calibrés 12 Go VRAM.
 
 ---
 
@@ -109,6 +121,23 @@ packages/cortex/.venv/bin/python tools/studio_content_engine/pack_launch_builder
 ### Simuler le prochain run du Cron Bi-Hebdomadaire Avatars (2 packs / semaine)
 ```bash
 packages/cortex/.venv/bin/python tools/studio_content_engine/cron_biweekly_avatar_packs.py --dry-run
+```
+
+### Générer un Turntable 360° Split-Screen + Sheet 4 vues (AI Video Consistency 0 €)
+```bash
+packages/cortex/.venv/bin/python tools/studio_content_engine/blender_vrm_factory.py \
+  turntable --vrm LBG_Nova_Valkyrie.vrm --frames 24 --samples 8 --fps 8
+```
+
+### Suite YouTube Gladys (Outliers, 21 Hooks, Rétention, Planning) & Micro-Sketch 25s
+```bash
+# Scanner les outliers x3 + générer 3 hooks scorés par Gladys Turbo .10
+python3 tools/studio_content_engine/youtube_outliers_packaging.py scan --min-mult 3.0
+python3 tools/studio_content_engine/youtube_outliers_packaging.py hooks --topic "Mon sujet" --count 3
+python3 tools/studio_content_engine/youtube_outliers_packaging.py plan --hours-per-week 4 --weeks 4
+
+# Générer un Micro-Sketch 25s sans dialogue (titre FR + 8 workflows ComfyUI Wan VACE/LTX-2)
+python3 tools/studio_content_engine/micro_sketch_builder.py --preset scrapaltai_campfire --backend wan_vace
 ```
 
 ---

@@ -1,0 +1,164 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "ltxv-2b-0.9.8-distilled-fp8.safetensors"
+    },
+    "_meta": {
+      "title": "LTX-2 / LTX-Video Checkpoint FP8"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "t5xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "ltxv"
+    },
+    "_meta": {
+      "title": "T5-XXL Encoder FP8"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "Futuristic AI companion Lia presenting a glowing holographic dashboard in a sleek dark studio, soft synthwave ambient sound, expressive natural motion",
+      "clip": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Prompt Positif (Visuel + Ambiance Audio)"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "low quality, worst quality, deformed, jittery, watermark, artifacts",
+      "clip": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Prompt Négatif"
+    }
+  },
+  "5": {
+    "class_type": "LTXVConditioning",
+    "inputs": {
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "4",
+        0
+      ],
+      "frame_rate": 24.0
+    },
+    "_meta": {
+      "title": "LTXV Conditioning"
+    }
+  },
+  "7": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 42,
+      "steps": 18,
+      "cfg": 3.0,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 1.0,
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "6",
+        1
+      ],
+      "latent_image": [
+        "6",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "KSampler LTX RTX 3060"
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "7",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "9": {
+    "class_type": "SaveWEBM",
+    "inputs": {
+      "filename_prefix": "gladys_ltx2",
+      "codec": "vp9",
+      "fps": 24.0,
+      "crf": 24.0,
+      "images": [
+        "8",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Export Vidéo LTX-2"
+    }
+  },
+  "10": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "thumbnail.png"
+    },
+    "_meta": {
+      "title": "Image de Départ (Avatar / Concept)"
+    }
+  },
+  "6": {
+    "class_type": "LTXVImgToVideo",
+    "inputs": {
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "5",
+        1
+      ],
+      "vae": [
+        "1",
+        2
+      ],
+      "image": [
+        "10",
+        0
+      ],
+      "width": 768,
+      "height": 512,
+      "length": 65,
+      "batch_size": 1,
+      "strength": 0.9
+    },
+    "_meta": {
+      "title": "LTXV Image-to-Video"
+    }
+  }
+}

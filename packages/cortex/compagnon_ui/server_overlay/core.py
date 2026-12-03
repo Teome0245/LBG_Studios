@@ -521,3 +521,65 @@ async def relation_memory_append_route(body: dict[str, Any]):
         detail=body.get("detail") if isinstance(body.get("detail"), dict) else None,
     )
 
+
+@router.post("/prompt/improve")
+@router.post("/prompt/improve/")
+async def improve_prompt_route(body: dict[str, Any]):
+    """Améliore un prompt utilisateur en 1 clic (façon Kiro v4) via le LLM Turbo local (.10) ou fallback propre."""
+    import os
+    import httpx
+
+    raw = str(body.get("prompt") or "").strip()
+    if len(raw) < 4:
+        return {"ok": False, "error": "Prompt trop court à améliorer.", "improved": raw}
+
+    agent = str(body.get("agent") or "auto").strip()
+    sys_msg = (
+        "Tu es un expert en prompt engineering pour l'assistant local Gladys/Lia (LBG Studios). "
+        "Réécris le prompt utilisateur en français pour qu'il soit plus clair, structuré, précis et directement actionnable "
+        "(objectif, contraintes, format attendu). Ne réponds PAS à la demande : renvoie UNIQUEMENT le prompt amélioré, "
+        "sans guillemets ni préambule, en 2 à 6 lignes max."
+    )
+    user_msg = f"Agent cible : {agent}\nPrompt brut à améliorer :\n{raw}"
+
+    turbo_url = (os.getenv("LBG_OLLAMA_TURBO_URL") or "http://192.168.0.10:11434").rstrip("/")
+    turbo_model = (os.getenv("LBG_OLLAMA_TURBO_MODEL") or "huihui_ai/gemma-4-abliterated:E4b-qat").strip()
+    fallback_url = (os.getenv("LBG_OLLAMA_LIGHT_URL") or "http://192.168.0.111:11434").rstrip("/")
+    fallback_model = (os.getenv("LBG_OLLAMA_LIGHT_MODEL") or "huihui_ai/gemma-4-abliterated:E4b-qat").strip()
+
+    for url, mdl, src_label in (
+        (turbo_url, turbo_model, f"turbo:{turbo_model}"),
+        (fallback_url, fallback_model, f"local:{fallback_model}"),
+    ):
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                resp = await client.post(
+                    f"{url}/api/chat",
+                    json={
+                        "model": mdl,
+                        "messages": [
+                            {"role": "system", "content": sys_msg},
+                            {"role": "user", "content": user_msg},
+                        ],
+                        "stream": False,
+                        "keep_alive": "5m",
+                        "options": {"temperature": 0.35},
+                    },
+                )
+            if resp.status_code == 200:
+                improved = str(resp.json().get("message", {}).get("content") or "").strip()
+                improved = improved.strip('"\'` \n')
+                if len(improved) >= 6:
+                    return {"ok": True, "improved": improved, "source": src_label}
+        except Exception:
+            continue
+
+    # Fallback déterministe local si aucun Ollama n'est joignable
+    structured = (
+        f"Objectif : {raw}\n"
+        "Contraintes : réponse concise en français, étapes vérifiables, zéro supposition non vérifiée.\n"
+        "Format attendu : plan court puis action concrète / commande prête à exécuter."
+    )
+    return {"ok": True, "improved": structured, "source": "heuristic_fallback"}
+
+

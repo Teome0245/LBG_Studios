@@ -299,6 +299,15 @@ class BlenderBuildPackRequest(BaseModel):
     itch_target: str = ""
 
 
+class BlenderTurntableRequest(BaseModel):
+    vrm_model: str
+    name: str | None = None
+    accent_color: str = "#00E5FF"
+    frames: int = 24
+    samples: int = 8
+    fps: int = 8
+
+
 def _hex_to_rgb_srgb(hex_color: str) -> tuple[float, float, float]:
     h = hex_color.strip().lstrip("#")
     if len(h) == 3:
@@ -968,6 +977,43 @@ def create_studio_app():
             raise HTTPException(status_code=404, detail="Archive ZIP boutique introuvable")
         return FileResponse(zp, media_type="application/zip", filename=f"{safe}_BOOTH_PACK.zip")
 
+    @app.get("/api/blender/pack/{stem}/turntable")
+    async def api_blender_pack_turntable(stem: str):
+        safe = Path(stem).name
+        mp4 = CURRENT_DIR / "output" / "vrm_factory" / safe / "turntable_360_split.mp4"
+        if not mp4.is_file():
+            raise HTTPException(status_code=404, detail="Turntable 360° introuvable")
+        return FileResponse(mp4, media_type="video/mp4", filename=f"{safe}_turntable_360_split.mp4")
+
+    @app.get("/api/blender/pack/{stem}/sheet")
+    async def api_blender_pack_sheet(stem: str):
+        safe = Path(stem).name
+        png = CURRENT_DIR / "output" / "vrm_factory" / safe / "reference_sheet_4views.png"
+        if not png.is_file():
+            raise HTTPException(status_code=404, detail="Character sheet 4 vues introuvable")
+        return FileResponse(png, media_type="image/png", filename=f"{safe}_reference_sheet_4views.png")
+
+    @app.post("/api/blender/turntable_360")
+    async def api_blender_turntable_360(req: BlenderTurntableRequest):
+        """Génère un turntable 360° split-screen + sheet 4 vues via Blender 5.2 (0 €, AI Video Consistency)."""
+        import blender_vrm_factory as bvf
+
+        try:
+            return await asyncio.to_thread(
+                bvf.render_turntable_360,
+                vrm_model=req.vrm_model,
+                name=req.name,
+                accent_color=req.accent_color,
+                frames=req.frames,
+                samples=req.samples,
+                fps=req.fps,
+            )
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except Exception as e:
+            logger.exception("Erreur génération Turntable 360°")
+            raise HTTPException(status_code=500, detail=str(e))
+
     @app.get("/api/blender/launch/{filename}")
     async def api_blender_launch_file(filename: str):
         safe = Path(filename).name
@@ -1015,16 +1061,22 @@ def create_studio_app():
                 vrm = d / f"{stem}.vrm"
                 zp = d / f"{stem}_BOOTH_PACK.zip"
                 th = d / "thumbnail.png"
-                if not vrm.is_file():
+                tt = d / "turntable_360_split.mp4"
+                sh = d / "reference_sheet_4views.png"
+                if not vrm.is_file() and not tt.is_file():
                     continue
                 packs.append({
                     "name": stem,
                     "vrm_filename": f"{stem}.vrm",
                     "has_thumb": th.is_file(),
                     "has_zip": zp.is_file(),
+                    "has_turntable": tt.is_file(),
+                    "has_sheet": sh.is_file(),
                     "zip_size_mb": round(zp.stat().st_size / (1024 * 1024), 2) if zp.is_file() else None,
                     "thumb_url": f"/api/blender/pack/{stem}/thumb" if th.is_file() else None,
                     "zip_url": f"/api/blender/pack/{stem}/zip" if zp.is_file() else None,
+                    "turntable_url": f"/api/blender/pack/{stem}/turntable" if tt.is_file() else None,
+                    "sheet_url": f"/api/blender/pack/{stem}/sheet" if sh.is_file() else None,
                     "godot_url": f"/api/blender/pack/{stem}/godot",
                     "fiche_url": f"/api/blender/pack/{stem}/fiche",
                 })

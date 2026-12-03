@@ -1529,6 +1529,188 @@ def _render_studio_thumbnail(
         return False
 
 
+def _detect_front_yaw_rad(rig: bpy.types.Object, bmap: dict[str, str]) -> float:
+    """Détermine la rotation Z (0 ou π) pour que l'avatar regarde vers -Y (caméra frontale).
+
+    En coordonnées Blender (+X à droite de la caméra regardant +Y depuis -Y) :
+    un personnage regardant vers -Y a son épaule/œil GAUCHE à +X et son épaule/œil DROIT à -X.
+    """
+    for left_key, right_key in (("leftEye", "rightEye"), ("leftUpperArm", "rightUpperArm"), ("leftShoulder", "rightShoulder")):
+        l_bn = bmap.get(left_key)
+        r_bn = bmap.get(right_key)
+        if l_bn and r_bn and l_bn in rig.data.bones and r_bn in rig.data.bones:
+            lx = (rig.matrix_world @ rig.data.bones[l_bn].head_local).x
+            rx = (rig.matrix_world @ rig.data.bones[r_bn].head_local).x
+            if abs(lx - rx) > 1e-4:
+                return 0.0 if lx > rx else math.pi
+    orig_spec = getattr(getattr(rig.data, "vrm_addon_extension", None), "spec_version", "1.0")
+    return math.pi if str(orig_spec).startswith("0") else 0.0
+
+
+def _mode_turntable_360(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Rend une séquence 360° dual-caméra (plein pied + gros plan visage) pour cohérence vidéo IA & fiches 4 vues."""
+    _clear_scene()
+    src = Path(cfg["source_vrm"])
+    if not src.is_file():
+        raise FileNotFoundError(f"Modèle VRM introuvable : {src}")
+
+    ext = src.suffix.lower()
+    if ext == ".vrm":
+        bpy.ops.import_scene.vrm(filepath=str(src))
+    elif ext in {".glb", ".gltf"}:
+        bpy.ops.import_scene.gltf(filepath=str(src))
+    else:
+        raise ValueError(f"Format non supporté pour turntable_360 : {ext}")
+
+    armatures = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    if not armatures:
+        raise RuntimeError("Aucune armature trouvée dans le modèle")
+    rig = armatures[0]
+    bmap = _get_vrm_bone_map(rig)
+    orig_spec = getattr(getattr(rig.data, "vrm_addon_extension", None), "spec_version", "1.0")
+
+    # A-Pose naturelle identique à la miniature studio (bras détendus pour exposer le torse et les côtés)
+    bpy.context.view_layer.objects.active = rig
+    for key, angle_deg in (("leftUpperArm", -50.0), ("rightUpperArm", 50.0)):
+        bn = bmap.get(key)
+        if bn and bn in rig.pose.bones:
+            pb = rig.pose.bones[bn]
+            pb.rotation_mode = "XYZ"
+            pb.rotation_euler.y += math.radians(angle_deg)
+    for key, angle_deg in (("leftLowerArm", -8.0), ("rightLowerArm", 8.0)):
+        bn = bmap.get(key)
+        if bn and bn in rig.pose.bones:
+            pb = rig.pose.bones[bn]
+            pb.rotation_mode = "XYZ"
+            pb.rotation_euler.y += math.radians(angle_deg)
+    bpy.context.view_layer.update()
+
+    base_yaw = _detect_front_yaw_rad(rig, bmap)
+    rig.rotation_mode = "XYZ"
+    rig.rotation_euler.z = base_yaw
+    bpy.context.view_layer.update()
+
+    # Mesure anatomique exacte (hauteur totale + hauteur tête)
+    max_z = 1.65
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            for c in o.bound_box:
+                wz = (o.matrix_world @ Vector(c)).z
+                if wz > max_z:
+                    max_z = wz
+
+    landmarks = _measure_avatar_landmarks(rig, bmap)
+    head_z = float(landmarks.get("eye_z") or (max_z * 0.86))
+
+    accent_hex = str(cfg.get("accent_color") or "#00E5FF")
+    frames = max(4, min(72, int(cfg.get("frames") or 24)))
+    samples = max(4, min(32, int(cfg.get("samples") or 8)))
+    panel_w = int(cfg.get("panel_width") or 640)
+    panel_h = int(cfg.get("panel_height") or 720)
+    frames_dir = Path(cfg["frames_dir"])
+    frames_dir.mkdir(parents=True, exist_ok=True)
+
+    # Socle studio neutre + anneau néon discret
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.60, depth=0.02, location=(0.0, 0.0, -0.012))
+    floor = bpy.context.active_object
+    floor.data.materials.append(_make_kitbash_mat("TT_Floor", "#0F172A", roughness=0.4, metallic=0.35))
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=0.50, minor_radius=0.007, major_segments=48, minor_segments=10, location=(0.0, 0.0, 0.004)
+    )
+    ring = bpy.context.active_object
+    ring.data.materials.append(
+        _make_kitbash_mat("TT_Ring", accent_hex, roughness=0.12, metallic=0.2, emissive_hex=accent_hex, emissive_strength=2.4)
+    )
+
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = samples
+    sc.cycles.max_bounces = 2
+    sc.cycles.use_denoising = False
+    sc.render.resolution_x = panel_w
+    sc.render.resolution_y = panel_h
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.film_transparent = False
+
+    w = sc.world or bpy.data.worlds.new("TTWorld")
+    sc.world = w
+    if w.node_tree:
+        bg = w.node_tree.nodes.get("Background")
+        if bg:
+            bg.inputs[0].default_value = (0.06, 0.08, 0.13, 1.0)
+            bg.inputs[1].default_value = 0.95
+
+    # Éclairage studio 360° homogène (évite les ombres bouchées sur le dos ou les profils)
+    center_z = max_z * 0.50
+    ar, ag, ab, _ = _hex_to_linear_rgba(accent_hex)
+    for nm, loc, energy, col in [
+        ("TT_KeyFront", (1.5, -2.5, 2.3), 185.0, (1.0, 0.98, 0.96)),
+        ("TT_FillLeft", (-2.1, -1.6, 1.6), 115.0, (0.85, 0.93, 1.0)),
+        ("TT_BackRim", (0.2, 2.3, 2.1), 150.0, (0.85, 0.92, 1.0)),
+        ("TT_AccentSide", (2.2, 1.0, 1.5), 90.0, (max(0.35, ar), max(0.35, ag), max(0.35, ab))),
+    ]:
+        ld = bpy.data.lights.new(nm, type="AREA")
+        ld.energy = energy
+        ld.color = col
+        ld.size = 1.6
+        lo = bpy.data.objects.new(nm, ld)
+        bpy.context.collection.objects.link(lo)
+        lo.location = loc
+        lo.rotation_euler = (Vector((0.0, 0.0, center_z)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+
+    # Caméra 1 : Plein pied verrouillée (zéro mouvement caméra)
+    full_dist = max(2.55, max_z * 1.62)
+    cam_full_data = bpy.data.cameras.new("TT_CamFull")
+    cam_full_data.lens = 50.0
+    cam_full = bpy.data.objects.new("TT_CamFull", cam_full_data)
+    bpy.context.collection.objects.link(cam_full)
+    cam_full.location = (0.0, -full_dist, center_z + 0.04)
+    cam_full.rotation_euler = (Vector((0.0, 0.0, center_z)) - cam_full.location).to_track_quat("-Z", "Y").to_euler()
+
+    # Caméra 2 : Gros plan visage / buste verrouillée
+    cam_head_data = bpy.data.cameras.new("TT_CamHead")
+    cam_head_data.lens = 70.0
+    cam_head = bpy.data.objects.new("TT_CamHead", cam_head_data)
+    bpy.context.collection.objects.link(cam_head)
+    cam_head.location = (0.0, -1.05, head_z + 0.01)
+    cam_head.rotation_euler = (Vector((0.0, 0.0, head_z - 0.02)) - cam_head.location).to_track_quat("-Z", "Y").to_euler()
+
+    full_files: list[str] = []
+    head_files: list[str] = []
+    for i in range(frames):
+        # Rotation horaire vue de dessus : 0°=FRONT, 90°=RIGHT, 180°=BACK, 270°=LEFT
+        angle_rad = base_yaw - (2.0 * math.pi * i / frames)
+        rig.rotation_euler.z = angle_rad
+        bpy.context.view_layer.update()
+
+        f_full = frames_dir / f"full_{i:03d}.png"
+        sc.camera = cam_full
+        sc.render.filepath = str(f_full)
+        bpy.ops.render.render(write_still=True)
+        full_files.append(str(f_full))
+
+        f_head = frames_dir / f"head_{i:03d}.png"
+        sc.camera = cam_head
+        sc.render.filepath = str(f_head)
+        bpy.ops.render.render(write_still=True)
+        head_files.append(str(f_head))
+
+    return {
+        "source_vrm": src.name,
+        "spec_version": str(orig_spec),
+        "base_yaw_deg": round(math.degrees(base_yaw), 1),
+        "frames": frames,
+        "samples": samples,
+        "panel_size": [panel_w, panel_h],
+        "max_z": round(max_z, 3),
+        "head_z": round(head_z, 3),
+        "full_files": full_files,
+        "head_files": head_files,
+    }
+
+
 def _mode_remix_vrm(cfg: dict[str, Any]) -> dict[str, Any]:
     """Importe une base VRM propre (0.x ou 1.0), greffe des pièces 3D kitbash / swap coiffure, et ré-exporte en VRM + GLB Godot."""
     _clear_scene()
@@ -1752,6 +1934,8 @@ def main() -> None:
             data = _mode_remix_vrm(cfg)
         elif mode == "convert_anim":
             data = _mode_convert_anim(cfg)
+        elif mode == "turntable_360":
+            data = _mode_turntable_360(cfg)
         else:
             raise ValueError(f"Mode inconnu : {mode}")
         payload = {"ok": True, "mode": mode, **data}

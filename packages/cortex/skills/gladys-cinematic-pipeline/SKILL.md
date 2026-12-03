@@ -1,28 +1,33 @@
 ---
 name: gladys-cinematic-pipeline
-description: Pipeline de production vidéo IA et cinématiques pour Gladys et le MMO. Pilote ComfyUI et la RTX 3060 (12 Go) sur le LAN (.10:8188) pour le rendu I2V SVD-XT haute vitesse.
+description: Pipeline de production vidéo IA multi-backend (Wan VACE multi-références, LTX-2 vidéo+audio natif, fallback SVD-XT) sur RTX 3060 12 Go (.10:8188). Alternative 100 % locale 0 € à MAGI-2 / Seedance 2.5.
 inputs:
-  cmd: (str) Commande (status, render)
-  workflow: (str, optionnel) Chemin vers le workflow JSON ComfyUI
+  cmd: (str) Commande (status, capabilities, generate, render, export-templates)
+  backend: (str, optionnel) auto | wan_vace | ltx2 | svd_xt
+  prompt: (str, optionnel) Prompt cinématique pour generate
+  ref_image: (str, optionnel) Chemin vers reference_sheet_4views.png ou miniature
+  ref_video: (str, optionnel) Chemin vers turntable_360_split.mp4
 commands:
   run: tools/gladys_cinematic_pipeline.py
 ---
 
-# Skill Gladys : Pipeline Cinématique Vidéo IA (RTX 3060 LAN)
+# Skill Gladys : Pipeline Cinématique Vidéo IA V2 (Wan VACE + LTX-2 sur RTX 3060)
 
 ## Rôle et Contexte
-Gladys orchestre la production d'animations vidéo courtes pour son incarnation Lia et les cinématiques du MMO *Scrapaltai* / *Lost Heaven* via l'accélérateur GPU NVIDIA RTX 3060 (12 Go) hébergé sur le poste Teome (`192.168.0.10:8188`).
-
-## Vitesse & Benchmark Validé
-- **Sur GTX 1050 Ti (4 Go lowvram)** : 18 heures 41 minutes.
-- **Sur RTX 3060 (12 Go)** : **4 minutes 42 secondes (gain de 240x)**.
+Gladys orchestre la production de clips vidéo IA cohérents à **0 €** sur la RTX 3060 (12 Go, `192.168.0.10:8188`) :
+- **Wan 2.1/2.2 VACE (`wan_vace`)** : multi-références d'images et de vidéos (alimenté directement par les `reference_sheet_4views.png` et `turntable_360_split.mp4` de l'Usine Blender) — alternative locale gratuite à MAGI-2 / Seedance 2.5.
+- **LTX-2 / LTX-Video (`ltx2`)** : génération vidéo + audio synchronisé optimisée pour 12 Go VRAM.
+- **SVD-XT (`svd_xt`)** : fallback historique.
 
 ## Utilisation CLI
 ```bash
-# Vérifier l'état de la VRAM RTX 3060 et de la file d'attente
-python3 tools/gladys_cinematic_pipeline.py status
+# Diagnostic live des moteurs installés sur ComfyUI .10:8188 + guide d'installation si manquant
+python3 tools/gladys_cinematic_pipeline.py capabilities
 
-# Lancer un rendu SVD-XT pour animer Lia
-python3 tools/gladys_cinematic_pipeline.py render \
-  --workflow packages/cortex/compagnon_ui/public/vrm/lia_svd_rtx3060_workflow.json
+# Générer un clip multi-références Wan VACE depuis un avatar Blender 360°
+python3 tools/gladys_cinematic_pipeline.py generate \
+  --backend wan_vace \
+  --prompt "Nova Valkyrie walking in a cyberpunk neon corridor, smooth camera" \
+  --ref-image tools/studio_content_engine/output/vrm_factory/LBG_Nova_Valkyrie/reference_sheet_4views.png \
+  --ref-video tools/studio_content_engine/output/vrm_factory/LBG_Nova_Valkyrie/turntable_360_split.mp4
 ```

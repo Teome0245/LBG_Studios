@@ -102,4 +102,9 @@ Déployés sur CT `.100` (`orchestrateur-backend`) et exécutés sur la VM `.143
 - `convert_3d_to_vrm_blender` : conversion GLB/FBX/Tripo3D → `.vrm` 1.0 auto-riggé.
 - `remix_vrm_avatar_blender` : kitbash 15 pièces + échange de coiffure sur base `.vrm`.
 - `build_avatar_shop_pack` : création complète d'un Pack Boutique 4 avatars (+ clip promo + push `butler` optionnels).
+- `render_vrm_turntable_360` : rendu Blender 5.2 dual-caméra **turntable 360° split-screen** (`1280×720` plein pied + gros plan visage) + **Character Sheet 4 vues** (`FRONT/RIGHT/BACK/LEFT`), exposé sur `.143:8090` (`POST /api/blender/turntable_360`, `GET /api/blender/pack/{stem}/turntable`, `/sheet`) et inclus automatiquement dans `{stem}_BOOTH_PACK.zip`.
+- `cinematic_video_pipeline` : pilotage ComfyUI RTX 3060 (`.10:8188`) multi-backend (`wan_vace` multi-références, `ltx2` vidéo+audio, `svd_xt`).
+- `youtube_outliers_packaging` : suite YouTube 0 € (`scan`, `bend`, `audit`, `hooks`, `score_hook`, `retention`, `plan`).
+- `generate_micro_sketch_25s` : générateur de micro-sketches viraux 25 s sans dialogue (titres FR, 8 plans `9:16` + twist + SFX + 8 workflows ComfyUI reliés aux assets 360°).
+- `lock_file` / `unlock_file` / `list_locked_files` : système File Lock protégeant les fichiers validés contre toute réécriture accidentelle.
 - `video_to_vrma` : Mocap 3D natif (`RTMW3D-x` / `Wholebody3d` 49 bones) vidéo → `.bvh` → `.vrma`.

@@ -219,6 +219,91 @@ class GladysAgentLoopTests(unittest.TestCase):
             self.assertTrue(r_ok.json()["ok"])
             self.assertIn("worker_ok", r_ok.json()["stdout"])
 
+    def test_file_lock_blocks_write_and_edit_until_unlocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_reg = Path(tmp) / "locks.json"
+            target = Path(tmp) / "protected.txt"
+            target.write_text("ligne initiale\n", encoding="utf-8")
+
+            with patch.dict("os.environ", {"LBG_GLADYS_LOCK_FILE": str(lock_reg)}):
+                res_lock = asyncio.run(gdt.lock_file(str(target), reason="Validé par Teome"))
+                self.assertTrue(res_lock["ok"])
+                self.assertTrue(res_lock["locked"])
+
+                listed = asyncio.run(gdt.list_locked_files())
+                self.assertEqual(listed["count"], 1)
+
+                res_w = asyncio.run(gdt.write_file(str(target), "écrasement interdit"))
+                self.assertFalse(res_w["ok"])
+                self.assertTrue(res_w.get("locked"))
+                self.assertEqual(target.read_text(encoding="utf-8"), "ligne initiale\n")
+
+                res_e = asyncio.run(gdt.edit_file(str(target), "initiale", "modifiée"))
+                self.assertFalse(res_e["ok"])
+                self.assertTrue(res_e.get("locked"))
+
+                res_u = asyncio.run(gdt.unlock_file(str(target)))
+                self.assertTrue(res_u["ok"])
+                self.assertTrue(res_u["was_locked"])
+
+                res_e2 = asyncio.run(gdt.edit_file(str(target), "initiale", "modifiée"))
+                self.assertTrue(res_e2["ok"])
+                self.assertEqual(target.read_text(encoding="utf-8"), "ligne modifiée\n")
+
+    def test_new_studio_and_lock_tools_registered_in_schema(self) -> None:
+        schema_names = {entry["function"]["name"] for entry in gdt.OPENAI_TOOLS_SCHEMA}
+        for name in (
+            "lock_file",
+            "unlock_file",
+            "list_locked_files",
+            "render_vrm_turntable_360",
+            "cinematic_video_pipeline",
+            "youtube_outliers_packaging",
+            "generate_micro_sketch_25s",
+        ):
+            self.assertIn(name, gdt.TOOL_DISPATCH)
+            self.assertIn(name, schema_names)
+
+    def test_youtube_hooks_retention_plan_and_micro_sketch(self) -> None:
+        import sys as _sys
+
+        sce_dir = str(Path(__file__).resolve().parents[5] / "tools" / "studio_content_engine")
+        if sce_dir not in _sys.path:
+            _sys.path.insert(0, sce_dir)
+        import micro_sketch_builder as msb
+        import youtube_outliers_packaging as yop
+
+        self.assertEqual(len(yop.HOOK_FORMULAS_21), 21)
+
+        good_hook = yop.score_hook("0 € cloud pour ton IA locale : voici le seul réglage qui double ta vitesse sur RTX 3060 — garde-le en tête jusqu'à la fin.")
+        bad_hook = yop.score_hook("Salut tout le monde, bienvenue sur la chaîne, aujourd'hui dans cette vidéo on va parler de choses.")
+        self.assertGreater(good_hook["score"], bad_hook["score"])
+        self.assertGreaterEqual(good_hook["score"], 85)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_file = Path(tmp) / "retention.csv"
+            csv_file.write_text(
+                "Time,Audience retention (%)\n0:00,100\n0:15,78\n0:30,58\n1:00,55\n1:30,42\n2:00,40\n",
+                encoding="utf-8",
+            )
+            ret = yop.analyze_retention_csv(csv_file)
+            self.assertTrue(ret["ok"])
+            self.assertEqual(ret["hook_hold_at"], "0:30")
+            self.assertEqual(ret["hook_hold_pct"], 58.0)
+            self.assertGreaterEqual(ret["drops_count"], 2)
+
+        plan = yop.build_monthly_content_plan(hours_per_week=4.0, weeks=4)
+        self.assertTrue(plan["ok"])
+        self.assertGreaterEqual(plan["total_deliverables"], 12)
+        self.assertIn("Semaine 4", plan["markdown"])
+
+        sketch = msb.build_micro_sketch(preset="scrapaltai_campfire", backend="wan_vace")
+        self.assertTrue(sketch["ok"])
+        self.assertEqual(sketch["shot_count"], 8)
+        self.assertEqual(len(sketch["workflow_files"]), 8)
+        self.assertFalse(sketch["dialogue"])
+        self.assertTrue(Path(sketch["storyboard_md"]).is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

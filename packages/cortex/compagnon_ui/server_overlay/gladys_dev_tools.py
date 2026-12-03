@@ -80,6 +80,88 @@ def _resolve_safe_path(rel_or_abs_path: str) -> Path:
 DEFAULT_READ_MAX_LINES = 150
 
 
+def _get_lock_registry_path() -> Path:
+    """Chemin du registre persistant de verrouillage de fichiers (File Lock façon Kiro v4)."""
+    env_p = (os.getenv("LBG_GLADYS_LOCK_FILE") or "").strip()
+    if env_p:
+        return Path(env_p).expanduser().resolve()
+    return (Path.home() / ".config" / "lbg" / "gladys_file_locks.json").resolve()
+
+
+def _load_file_locks() -> dict[str, dict[str, Any]]:
+    lp = _get_lock_registry_path()
+    if not lp.is_file():
+        return {}
+    try:
+        data = json.loads(lp.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_file_locks(locks: dict[str, dict[str, Any]]) -> None:
+    lp = _get_lock_registry_path()
+    lp.parent.mkdir(parents=True, exist_ok=True)
+    lp.write_text(json.dumps(locks, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _check_file_lock(resolved: Path) -> dict[str, Any] | None:
+    """Retourne un dict d'erreur si le fichier est verrouillé contre l'écriture/édition."""
+    locks = _load_file_locks()
+    key = str(resolved.resolve())
+    entry = locks.get(key)
+    if not entry:
+        return None
+    reason = entry.get("reason") or "Fichier validé et protégé par l'utilisateur"
+    return {
+        "ok": False,
+        "locked": True,
+        "path": key,
+        "reason": reason,
+        "error": f"Fichier verrouillé (File Lock actif) : {resolved.name} — {reason}. Utilise unlock_file pour autoriser la modification.",
+    }
+
+
+async def lock_file(path: str, reason: str = "Validé — ne plus modifier") -> dict[str, Any]:
+    """Verrouille un fichier contre toute modification par write_file / edit_file (File Lock)."""
+    import time
+
+    try:
+        resolved = _resolve_safe_path(path)
+        key = str(resolved.resolve())
+        locks = _load_file_locks()
+        locks[key] = {"reason": (reason or "Verrouillé").strip(), "locked_at": int(time.time())}
+        _save_file_locks(locks)
+        return {"ok": True, "locked": True, "path": key, "reason": locks[key]["reason"], "total_locks": len(locks)}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur lock_file : {type(exc).__name__}: {exc}"}
+
+
+async def unlock_file(path: str) -> dict[str, Any]:
+    """Déverrouille un fichier précédemment protégé par lock_file."""
+    try:
+        resolved = _resolve_safe_path(path)
+        key = str(resolved.resolve())
+        locks = _load_file_locks()
+        existed = key in locks
+        if existed:
+            del locks[key]
+            _save_file_locks(locks)
+        return {"ok": True, "unlocked": True, "was_locked": existed, "path": key, "total_locks": len(locks)}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur unlock_file : {type(exc).__name__}: {exc}"}
+
+
+async def list_locked_files() -> dict[str, Any]:
+    """Liste tous les fichiers actuellement verrouillés par File Lock."""
+    locks = _load_file_locks()
+    return {
+        "ok": True,
+        "count": len(locks),
+        "locks": [{"path": k, **v} for k, v in sorted(locks.items())],
+    }
+
+
 async def read_file(path: str, start_line: int | None = None, end_line: int | None = None) -> dict[str, Any]:
     """Lit le contenu d'un fichier texte avec pagination automatique (150 lignes max par appel pour préserver le contexte 32k)."""
     try:
@@ -127,6 +209,9 @@ async def write_file(path: str, content: str, overwrite: bool = True) -> dict[st
     """Crée ou remplace le contenu complet d'un fichier."""
     try:
         resolved = _resolve_safe_path(path)
+        lock_err = _check_file_lock(resolved)
+        if lock_err is not None:
+            return lock_err
         if resolved.exists() and not overwrite:
             return {"ok": False, "error": f"Le fichier existe déjà et overwrite=False : {path}"}
 
@@ -143,6 +228,9 @@ async def edit_file(path: str, target: str, replacement: str) -> dict[str, Any]:
     """Remplace un bloc de code par un nouveau bloc avec tolérance aux légères variations d'espaces/lignes."""
     try:
         resolved = _resolve_safe_path(path)
+        lock_err = _check_file_lock(resolved)
+        if lock_err is not None:
+            return lock_err
         if not resolved.is_file():
             return {"ok": False, "error": f"Fichier introuvable : {path}"}
 
@@ -532,11 +620,222 @@ async def video_to_vrma(
         return {"ok": False, "error": f"Erreur video_to_vrma : {type(exc).__name__}: {exc}"}
 
 
+async def render_vrm_turntable_360(
+    vrm_model: str,
+    name: str | None = None,
+    accent_color: str = "#00E5FF",
+    frames: int = 24,
+    samples: int = 8,
+    fps: int = 8,
+) -> dict[str, Any]:
+    """Génère via Avatar Studio (.143:8090) + Blender 5.2 un turntable 360° split-screen + sheet 4 vues (0 €)."""
+    studio_url = (os.getenv("LBG_AVATAR_STUDIO_URL") or "http://127.0.0.1:8090").rstrip("/")
+    payload = {
+        "vrm_model": vrm_model,
+        "name": name,
+        "accent_color": accent_color,
+        "frames": frames,
+        "samples": samples,
+        "fps": fps,
+    }
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=420.0) as client:
+            resp = await client.post(f"{studio_url}/api/blender/turntable_360", json=payload)
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"Avatar Studio HTTP {resp.status_code}: {resp.text[:300]}"}
+        data = resp.json()
+        data["studio_url"] = f"{studio_url}/"
+        return data
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur render_vrm_turntable_360 : {type(exc).__name__}: {exc}"}
+
+
+async def cinematic_video_pipeline(
+    action: str = "capabilities",
+    backend: str = "auto",
+    prompt: str = "",
+    ref_image: str = "",
+    ref_video: str = "",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Pilote le pipeline vidéo IA local V2 (Wan VACE multi-réf / LTX-2 / SVD-XT sur RTX 3060 .10:8188)."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_cinematic_pipeline.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    act = (action or "capabilities").strip().lower()
+    if act == "status":
+        cmd = [python_exe, str(script), "status", "--json"]
+    elif act == "generate":
+        if not prompt.strip():
+            return {"ok": False, "error": "prompt requis pour action='generate'"}
+        cmd = [python_exe, str(script), "generate", "--backend", backend or "auto", "--prompt", prompt]
+        if ref_image:
+            cmd.extend(["--ref-image", ref_image])
+        if ref_video:
+            cmd.extend(["--ref-video", ref_video])
+        if dry_run:
+            cmd.append("--dry-run")
+    else:
+        cmd = [python_exe, str(script), "capabilities", "--json"]
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=60.0)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            return {"ok": False, "error": f"cinematic_pipeline rc={proc.returncode}: {stderr[-300:] or stdout[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur cinematic_video_pipeline : {type(exc).__name__}: {exc}"}
+
+
+async def youtube_outliers_packaging(
+    action: str = "scan",
+    channels: list[str] | None = None,
+    min_multiplier: float = 3.0,
+    title: str = "",
+    channel_name: str = "",
+    thumb_hook: str = "",
+    thumb_sub: str = "",
+    hook_text: str = "",
+    description: str = "",
+    topic: str = "",
+    count: int = 3,
+    csv_path: str = "",
+    hours_per_week: float = 4.0,
+    weeks: int = 4,
+) -> dict[str, Any]:
+    """Suite YouTube locale 0 € (/yt-viral, /yt-package, 21 hooks + scorer, /yt-retention, /yt-plan)."""
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "youtube_outliers_packaging.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    act = (action or "scan").strip().lower()
+    if act == "bend":
+        if not title.strip():
+            return {"ok": False, "error": "title requis pour action='bend'"}
+        cmd = [python_exe, str(script), "bend", "--title", title, "--channel", channel_name, "--mult", str(min_multiplier)]
+    elif act == "audit":
+        if not title.strip() or not thumb_hook.strip():
+            return {"ok": False, "error": "title et thumb_hook requis pour action='audit'"}
+        cmd = [
+            python_exe,
+            str(script),
+            "audit",
+            "--title",
+            title,
+            "--thumb-hook",
+            thumb_hook,
+            "--thumb-sub",
+            thumb_sub,
+            "--hook",
+            hook_text,
+            "--description",
+            description,
+        ]
+    elif act == "hooks":
+        cmd = [python_exe, str(script), "hooks", "--count", str(count)]
+        if topic.strip():
+            cmd.extend(["--topic", topic.strip()])
+    elif act in ("score_hook", "score-hook"):
+        if not hook_text.strip():
+            return {"ok": False, "error": "hook_text requis pour action='score_hook'"}
+        cmd = [python_exe, str(script), "score-hook", "--hook", hook_text]
+    elif act == "retention":
+        if not csv_path.strip():
+            return {"ok": False, "error": "csv_path requis pour action='retention'"}
+        resolved_csv = _resolve_safe_path(csv_path)
+        cmd = [python_exe, str(script), "retention", "--csv", str(resolved_csv)]
+    elif act == "plan":
+        cmd = [python_exe, str(script), "plan", "--hours-per-week", str(hours_per_week), "--weeks", str(weeks)]
+    else:
+        cmd = [python_exe, str(script), "scan", "--min-mult", str(min_multiplier), "--max-videos", "15"]
+        if channels:
+            cmd.append("--channels")
+            cmd.extend([str(c) for c in channels[:6]])
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=120.0)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            return {"ok": False, "error": f"youtube_outliers rc={proc.returncode}: {stderr[-300:] or stdout[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur youtube_outliers_packaging : {type(exc).__name__}: {exc}"}
+
+
+async def generate_micro_sketch_25s(
+    preset: str = "scrapaltai_campfire",
+    concept: str = "",
+    avatar_stem: str = "",
+    backend: str = "wan_vace",
+    submit_comfyui: bool = False,
+) -> dict[str, Any]:
+    """Génère un micro-sketch viral 25s sans dialogue (8 plans + twist + SFX + 8 workflows ComfyUI Wan VACE/LTX-2)."""
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "micro_sketch_builder.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    cmd = [python_exe, str(script), "--backend", backend if backend in ("wan_vace", "ltx2") else "wan_vace"]
+    if concept.strip():
+        cmd.extend(["--concept", concept.strip()])
+    elif preset:
+        cmd.extend(["--preset", preset])
+    if avatar_stem.strip():
+        cmd.extend(["--avatar", avatar_stem.strip()])
+    if submit_comfyui:
+        cmd.append("--submit-comfyui")
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=120.0)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            return {"ok": False, "error": f"micro_sketch rc={proc.returncode}: {stderr[-300:] or stdout[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur generate_micro_sketch_25s : {type(exc).__name__}: {exc}"}
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
     "write_file": write_file,
     "edit_file": edit_file,
+    "lock_file": lock_file,
+    "unlock_file": unlock_file,
+    "list_locked_files": list_locked_files,
     "list_dir": list_dir,
     "grep_search": grep_search,
     "run_command": run_command,
@@ -545,6 +844,10 @@ TOOL_DISPATCH: dict[str, Any] = {
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
     "remix_vrm_avatar_blender": remix_vrm_avatar_blender,
     "build_avatar_shop_pack": build_avatar_shop_pack,
+    "render_vrm_turntable_360": render_vrm_turntable_360,
+    "cinematic_video_pipeline": cinematic_video_pipeline,
+    "youtube_outliers_packaging": youtube_outliers_packaging,
+    "generate_micro_sketch_25s": generate_micro_sketch_25s,
     "video_to_vrma": video_to_vrma,
 }
 
@@ -780,6 +1083,121 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "lock_file",
+            "description": "Verrouille un fichier contre toute modification accidentelle (File Lock).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "unlock_file",
+            "description": "Déverrouille un fichier protégé par File Lock.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_locked_files",
+            "description": "Liste les fichiers actuellement protégés par File Lock.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "render_vrm_turntable_360",
+            "description": "Rend dans Blender 5.2 un turntable 360° split-screen (plein pied + gros plan visage) + sheet 4 vues (0 €, AI Video Consistency).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "vrm_model": {"type": "string"},
+                    "name": {"type": "string"},
+                    "accent_color": {"type": "string"},
+                    "frames": {"type": "integer"},
+                    "samples": {"type": "integer"},
+                    "fps": {"type": "integer"},
+                },
+                "required": ["vrm_model"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cinematic_video_pipeline",
+            "description": "Pilote ComfyUI RTX 3060 (.10:8188) : capabilities/status/generate en Wan VACE multi-réf, LTX-2 vidéo+audio ou SVD-XT.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "capabilities", "generate"]},
+                    "backend": {"type": "string", "enum": ["auto", "wan_vace", "ltx2", "svd_xt"]},
+                    "prompt": {"type": "string"},
+                    "ref_image": {"type": "string"},
+                    "ref_video": {"type": "string"},
+                    "dry_run": {"type": "boolean"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "youtube_outliers_packaging",
+            "description": "Suite YouTube 0 € : scan outliers (x3), bending Triforce, audit packaging, 21 formules de hooks + scorer, analyse rétention CSV (/yt-retention) et planning mensuel (/yt-plan).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["scan", "bend", "audit", "hooks", "score_hook", "retention", "plan"]},
+                    "channels": {"type": "array", "items": {"type": "string"}},
+                    "min_multiplier": {"type": "number"},
+                    "title": {"type": "string"},
+                    "channel_name": {"type": "string"},
+                    "thumb_hook": {"type": "string"},
+                    "thumb_sub": {"type": "string"},
+                    "hook_text": {"type": "string"},
+                    "description": {"type": "string"},
+                    "topic": {"type": "string"},
+                    "count": {"type": "integer"},
+                    "csv_path": {"type": "string"},
+                    "hours_per_week": {"type": "number"},
+                    "weeks": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "generate_micro_sketch_25s",
+            "description": "Crée un micro-sketch viral 25s sans dialogue (8 plans 9:16 + twist + SFX + 8 workflows ComfyUI Wan VACE/LTX-2 liés aux avatars Blender 360°).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "preset": {"type": "string", "enum": ["scrapaltai_campfire", "cyber_forge_katana", "wrong_loot_box", "lia_server_3am"]},
+                    "concept": {"type": "string"},
+                    "avatar_stem": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wan_vace", "ltx2"]},
+                    "submit_comfyui": {"type": "boolean"},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -849,8 +1267,17 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         headers["X-Gladys-Token"] = token
 
     req_timeout = 90.0
-    if tool_name in ("build_avatar_shop_pack", "remix_vrm_avatar_blender", "create_vrm_avatar_blender", "convert_3d_to_vrm_blender", "video_to_vrma"):
+    if tool_name in (
+        "build_avatar_shop_pack",
+        "remix_vrm_avatar_blender",
+        "create_vrm_avatar_blender",
+        "convert_3d_to_vrm_blender",
+        "render_vrm_turntable_360",
+        "video_to_vrma",
+    ):
         req_timeout = 500.0
+    elif tool_name in ("youtube_outliers_packaging", "generate_micro_sketch_25s"):
+        req_timeout = 150.0
     elif isinstance(parsed_args, dict) and tool_name == "run_command":
         try:
             req_timeout = max(90.0, float(parsed_args.get("timeout_s") or 60) + 15.0)

@@ -302,6 +302,8 @@ def _build_booth_zip(pack_dir: Path, stem: str, license_text: str) -> Path:
         pack_dir / f"{stem}.vrm",
         pack_dir / f"{stem}_godot.glb",
         pack_dir / "thumbnail.png",
+        pack_dir / "reference_sheet_4views.png",
+        pack_dir / "turntable_360_split.mp4",
         pack_dir / "FICHE_BOUTIQUE.md",
         lic_path,
     ]
@@ -428,6 +430,230 @@ def convert_animation_to_vrma(source_path: str, name: str | None = None) -> dict
     }
 
 
+def _hex_to_rgb(hex_color: str, fallback: tuple[int, int, int] = (0, 229, 255)) -> tuple[int, int, int]:
+    s = (hex_color or "").strip().lstrip("#")
+    if len(s) == 6:
+        try:
+            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+        except ValueError:
+            pass
+    return fallback
+
+
+def _compose_turntable_assets(
+    full_files: list[Path],
+    head_files: list[Path],
+    out_mp4: Path,
+    out_sheet: Path,
+    title: str,
+    accent_color: str = "#00E5FF",
+    fps: int = 8,
+) -> dict[str, Any]:
+    """Assemble les rendus Blender en split-screen 1280x720 MP4 + Character Sheet 4 vues (FRONT/RIGHT/BACK/LEFT)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    if not full_files or len(full_files) != len(head_files):
+        raise RuntimeError("Nombre de frames plein pied / visage incohérent")
+
+    n = len(full_files)
+    accent_rgb = _hex_to_rgb(accent_color)
+    font_candidates = [
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+        "/usr/share/fonts/Adwaita/AdwaitaSans-Bold.ttf",
+    ]
+    font_path = next((fp for fp in font_candidates if Path(fp).is_file()), None)
+    if font_path:
+        font_lg = ImageFont.truetype(font_path, 22)
+        font_sm = ImageFont.truetype(font_path, 15)
+    else:
+        font_lg = ImageFont.load_default()
+        font_sm = ImageFont.load_default()
+
+    # 1. Composer les frames Split-Screen 1280x720 (plein pied gauche + gros plan visage droite)
+    split_dir = out_mp4.parent / "_split_tmp"
+    split_dir.mkdir(parents=True, exist_ok=True)
+    split_frames: list[Path] = []
+
+    def _angle_label(deg: int) -> str:
+        d = deg % 360
+        if d < 23 or d >= 338:
+            return f"{d:03d}° FRONT"
+        if 68 <= d <= 112:
+            return f"{d:03d}° RIGHT"
+        if 158 <= d <= 202:
+            return f"{d:03d}° BACK"
+        if 248 <= d <= 292:
+            return f"{d:03d}° LEFT"
+        return f"{d:03d}°"
+
+    try:
+        for idx, (fp, hp) in enumerate(zip(full_files, head_files, strict=True)):
+            with Image.open(fp) as im_f, Image.open(hp) as im_h:
+                f_img = im_f.convert("RGB").resize((640, 720), Image.Resampling.LANCZOS)
+                h_img = im_h.convert("RGB").resize((640, 720), Image.Resampling.LANCZOS)
+            canvas = Image.new("RGB", (1280, 720), (12, 16, 26))
+            canvas.paste(f_img, (0, 0))
+            canvas.paste(h_img, (640, 0))
+            draw = ImageDraw.Draw(canvas)
+            # Ligne séparatrice néon centrale
+            draw.rectangle([638, 0, 641, 720], fill=accent_rgb)
+            # Badges discrets pour verrouiller gauche/droite (utile pour Wan VACE / Seedance / Kling)
+            deg = int(round(idx * 360.0 / n)) % 360
+            draw.rectangle([12, 12, 165, 40], fill=(10, 15, 28))
+            draw.text((22, 18), "FULL BODY", fill=(220, 235, 255), font=font_sm)
+            draw.rectangle([652, 12, 815, 40], fill=(10, 15, 28))
+            draw.text((662, 18), "FACE CLOSE-UP", fill=(220, 235, 255), font=font_sm)
+            draw.rectangle([1115, 12, 1268, 40], fill=(10, 15, 28))
+            draw.text((1125, 18), _angle_label(deg), fill=accent_rgb, font=font_sm)
+            sp = split_dir / f"split_{idx:03d}.png"
+            canvas.save(sp, format="PNG")
+            split_frames.append(sp)
+
+        # 2. Composer la Character Reference Sheet 4 vues (0°, 90°, 180°, 270°)
+        cardinal_indices = [
+            ("FRONT (0°)", 0),
+            ("RIGHT (90°)", n // 4),
+            ("BACK (180°)", n // 2),
+            ("LEFT (270°)", (3 * n) // 4),
+        ]
+        sheet_w, sheet_h = 2560, 800
+        sheet = Image.new("RGB", (sheet_w, sheet_h), (11, 16, 28))
+        sdraw = ImageDraw.Draw(sheet)
+        sdraw.rectangle([0, 0, sheet_w, 64], fill=(16, 23, 42))
+        sdraw.rectangle([0, 62, sheet_w, 65], fill=accent_rgb)
+        sdraw.text((28, 20), f"{title} | 4-VIEW CHARACTER REFERENCE SHEET (LBG STUDIOS)", fill=(240, 246, 255), font=font_lg)
+        sdraw.text((sheet_w - 430, 22), "360° AI VIDEO CONSISTENCY READY", fill=accent_rgb, font=font_sm)
+
+        for slot, (label, fidx) in enumerate(cardinal_indices):
+            fidx_safe = min(n - 1, max(0, fidx))
+            with Image.open(full_files[fidx_safe]) as im_c:
+                panel = im_c.convert("RGB").resize((620, 690), Image.Resampling.LANCZOS)
+            x0 = 16 + slot * 636
+            sheet.paste(panel, (x0, 74))
+            sdraw.rectangle([x0, 74, x0 + 620, 764], outline=(45, 62, 92), width=2)
+            sdraw.rectangle([x0 + 12, 86, x0 + 160, 114], fill=(10, 15, 28))
+            sdraw.text((x0 + 22, 92), label, fill=accent_rgb, font=font_sm)
+
+        out_sheet.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(out_sheet, format="PNG")
+
+        # 3. Encodage MP4 H.264 24 fps compatible web + modèles vidéo IA
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if not ffmpeg_bin:
+            raise RuntimeError("ffmpeg introuvable pour encoder turntable_360_split.mp4")
+
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            ffmpeg_bin,
+            "-y",
+            "-framerate",
+            str(max(4, min(30, fps))),
+            "-i",
+            str(split_dir / "split_%03d.png"),
+            "-vf",
+            "fps=24",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "18",
+            "-movflags",
+            "+faststart",
+            str(out_mp4),
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        if proc.returncode != 0 or not out_mp4.is_file():
+            raise RuntimeError(f"Échec encodage FFmpeg turntable : {proc.stderr[-400:]}")
+    finally:
+        shutil.rmtree(split_dir, ignore_errors=True)
+
+    return {
+        "mp4_path": str(out_mp4),
+        "mp4_size_mb": round(out_mp4.stat().st_size / (1024 * 1024), 2),
+        "sheet_path": str(out_sheet),
+        "sheet_size_kb": round(out_sheet.stat().st_size / 1024, 1),
+        "duration_sec": round(n / float(max(4, min(30, fps))), 2),
+    }
+
+
+def render_turntable_360(
+    vrm_model: str,
+    name: str | None = None,
+    accent_color: str = "#00E5FF",
+    frames: int = 24,
+    samples: int = 8,
+    fps: int = 8,
+    update_zip: bool = True,
+) -> dict[str, Any]:
+    """Génère un turntable 360° split-screen (plein pied + gros plan visage) + sheet 4 vues à 0 € via Blender."""
+    cand_path = Path(vrm_model)
+    if cand_path.is_file():
+        src_vrm = cand_path.resolve()
+    else:
+        src_vrm = AVATARS_DIR / Path(vrm_model).name
+    if not src_vrm.is_file():
+        raise FileNotFoundError(f"Modèle VRM introuvable : {vrm_model}")
+
+    stem = _safe_stem(name or src_vrm.stem, src_vrm.stem)
+    pack_dir = FACTORY_OUT_DIR / stem
+    pack_dir.mkdir(parents=True, exist_ok=True)
+    out_mp4 = pack_dir / "turntable_360_split.mp4"
+    out_sheet = pack_dir / "reference_sheet_4views.png"
+
+    with tempfile.TemporaryDirectory(prefix="lbg_tt360_") as tmp_dir:
+        job = {
+            "mode": "turntable_360",
+            "source_vrm": str(src_vrm),
+            "frames_dir": tmp_dir,
+            "accent_color": accent_color,
+            "frames": max(4, min(72, int(frames))),
+            "samples": max(4, min(32, int(samples))),
+            "panel_width": 640,
+            "panel_height": 720,
+        }
+        info = _run_blender_job(job, timeout_sec=420)
+        full_files = [Path(p) for p in info.get("full_files", [])]
+        head_files = [Path(p) for p in info.get("head_files", [])]
+        media = _compose_turntable_assets(
+            full_files=full_files,
+            head_files=head_files,
+            out_mp4=out_mp4,
+            out_sheet=out_sheet,
+            title=stem,
+            accent_color=accent_color,
+            fps=fps,
+        )
+
+    # Met à jour le ZIP boutique s'il existe déjà pour y inclure le bonus 360° AI Consistency
+    zip_updated = False
+    existing_zip = pack_dir / f"{stem}_BOOTH_PACK.zip"
+    lic_path = pack_dir / "LICENCE.txt"
+    if update_zip and existing_zip.is_file() and lic_path.is_file():
+        _build_booth_zip(pack_dir, stem, lic_path.read_text(encoding="utf-8"))
+        zip_updated = True
+
+    return {
+        "ok": True,
+        "name": stem,
+        "source_vrm": src_vrm.name,
+        "spec_version": info.get("spec_version", "1.0"),
+        "base_yaw_deg": info.get("base_yaw_deg", 0.0),
+        "frames": info.get("frames", frames),
+        "samples": info.get("samples", samples),
+        "turntable_mp4_path": media["mp4_path"],
+        "turntable_mp4_size_mb": media["mp4_size_mb"],
+        "duration_sec": media["duration_sec"],
+        "sheet_4views_path": media["sheet_path"],
+        "sheet_4views_size_kb": media["sheet_size_kb"],
+        "turntable_url": f"/api/blender/pack/{stem}/turntable",
+        "sheet_url": f"/api/blender/pack/{stem}/sheet",
+        "zip_updated": zip_updated,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Usine Blender VRM 1.0 + GLB Godot (LBG Studios)")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -467,6 +693,14 @@ def main() -> None:
     p_anim.add_argument("--source", required=True)
     p_anim.add_argument("--name", default=None)
 
+    p_tt = sub.add_parser("turntable", help="Générer un turntable 360° split-screen + sheet 4 vues (AI Video Consistency)")
+    p_tt.add_argument("--vrm", required=True, help="Fichier .vrm (ex: Compagnon.vrm, LBG_Nova_Valkyrie.vrm)")
+    p_tt.add_argument("--name", default=None, help="Nom du dossier de sortie")
+    p_tt.add_argument("--accent-color", default="#00E5FF")
+    p_tt.add_argument("--frames", type=int, default=24, help="Nombre d'angles sur 360° (défaut: 24)")
+    p_tt.add_argument("--samples", type=int, default=8, help="Samples Cycles CPU (défaut: 8)")
+    p_tt.add_argument("--fps", type=int, default=8, help="Vitesse de rotation en images/sec (défaut: 8 -> 3s)")
+
     args = parser.parse_args()
     if args.cmd == "create":
         res = create_mpfb_vrm_character(
@@ -498,6 +732,15 @@ def main() -> None:
             primary_color=args.primary_color,
             accent_color=args.accent_color,
             swap_hair_model=args.swap_hair,
+        )
+    elif args.cmd == "turntable":
+        res = render_turntable_360(
+            vrm_model=args.vrm,
+            name=args.name,
+            accent_color=args.accent_color,
+            frames=args.frames,
+            samples=args.samples,
+            fps=args.fps,
         )
     else:
         res = convert_animation_to_vrma(source_path=args.source, name=args.name)

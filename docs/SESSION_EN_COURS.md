@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-02  
+**Mis à jour** : 2026-12-03  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,33 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-02)
+## Dernières actions réalisées (2026-11-30 / 2026-12-03)
+- 125. **Suite YouTube Gladys 100 % Locale (21 Formules de Hooks + Scorer, `/yt-retention`, `/yt-plan`) & Usine à Micro-Sketches 25s Sans Dialogue (`micro_sketch_builder.py`)** :
+    - **21 Formules de Hooks, Hook Scorer, `/yt-retention` & `/yt-plan` (`tools/studio_content_engine/youtube_outliers_packaging.py` + `longform_script_builder.py`)** :
+      * Catalogue `HOOK_FORMULAS_21` (6 catégories : contraste, preuve, erreur, défi, secret, histoire/twist), fonction `score_hook()` (`/100`, grade A+/A/B/C, durée orale estimée) intégrée à `BROUILLON_A_VALIDER.md`, et `generate_hook_variants()` via Gladys Turbo `.10` (`format: json`, `think: false`).
+      * `analyze_retention_csv()` (`/yt-retention`) : lit un CSV YouTube Studio (FR/EN), mesure le Hook Hold à 30 s, isole chaque décrochage ≥ 4,5 pts avec diagnostic et plan d'action.
+      * `build_monthly_content_plan()` (`/yt-plan`) : génère un planning 4 semaines réaliste (Markdown `output/PLANNING_4_SEMAINES.md` + JSON) combinant `longform_backlog.json` (vidéos > 8 min), packs boutique 3D bi-hebdo et micro-sketches globaux 25 s.
+    - **Usine à Micro-Sketches Viraux 25 s sans dialogue (`tools/studio_content_engine/micro_sketch_builder.py`)** :
+      * Recette internationale 0 dialogue (8 plans verticaux `9:16` de 3 s + hook visuel `0:00` + twist final + cues SFX + CTA boutique en 1re ligne).
+      * 4 presets FR prêts (`scrapaltai_campfire`, `cyber_forge_katana`, `wrong_loot_box`, `lia_server_3am` — titres et descriptions en français, prompts ComfyUI en anglais) + mode `--concept` généré par Gladys Turbo `.10`.
+      * Lie automatiquement les `reference_sheet_4views.png` + `turntable_360_split.mp4` Blender de l'avatar (`LBG_Nova_Valkyrie`, etc.) et génère les **8 workflows ComfyUI RTX 3060 12 Go** (`wan_vace` ou `ltx2`) dans `output/micro_sketches/<slug>/comfyui_shots/`.
+    - **Skill, Outils Gladys & Documentation** : création de `packages/cortex/skills/gladys-youtube-studio/` (`SKILL.md` + `run.sh`), extension de `youtube_outliers_packaging` (`hooks`, `score_hook`, `retention`, `plan`) et ajout de `generate_micro_sketch_25s` dans `gladys_dev_tools.py` + `gladys_agent_loop.py`. Documentation canonique synchronisée (`tools/studio_content_engine/README.md` V3.5, `docs/AVATAR_STUDIO_BOUTIQUE_3D.md`, `docs/REGISTRE.md`).
+    - **Validation & Déploiement** : `ruff check` **All checks passed!**, `pytest` Gladys/Turbo/Route **28/28 PASS**, Cortex `backend/tests` **154/154 PASS**, worker `.143:8095` rechargé et CT `.100` déployé atomiquement (`deploy_compagnon_100.sh --smoke`).
+
+- 124. **4 Upgrades Gladys issus de la veille YouTube (Turntable 360° Blender, Pipeline Cinématique Wan VACE/LTX-2, YouTube Outliers & Packaging Triforce, File Lock + UX Compagnon + Bench Gemma 4 `.10`)** :
+    - **Chantier 1 — Mode `turntable_360` + Sheet 4 vues dans l'Usine Blender (`blender_vrm_worker.py`, `blender_vrm_factory.py`, `avatar_studio_manager.py`)** :
+      * Détection auto de l'orientation frontale VRM 0.x / 1.0 (`_detect_front_yaw_rad`, 0° = `FRONT` garanti) + rendu dual-caméra Cycles CPU (plein pied + gros plan visage) assemblé en split-screen `1280×720` H.264 24 fps (`turntable_360_split.mp4`) et Character Sheet 4 vues `2560×800` (`reference_sheet_4views.png`, `FRONT/RIGHT/BACK/LEFT`), inclus automatiquement dans `{stem}_BOOTH_PACK.zip`.
+      * Nouvelles routes `.143:8090` : `POST /api/blender/turntable_360`, `GET /api/blender/pack/{stem}/turntable`, `GET /api/blender/pack/{stem}/sheet`. Validé E2E et contrôlé visuellement sur `LBG_Nova_Valkyrie.vrm` (`0,87 Mo` MP4 + `933,7 Ko` sheet 4 vues, ZIP mis à jour à `13,26 Mo`).
+    - **Chantier 2 — Upgrade `tools/gladys_cinematic_pipeline.py` V2 (Wan VACE multi-références + LTX-2 vidéo/audio sur RTX 3060 12 Go `.10:8188`)** :
+      * Détection live `/object_info` des moteurs (`wan_vace`, `wan_phantom`, `ltx2`, `svd_xt`) + guide setup 12 Go VRAM, upload multipart des références Blender vers ComfyUI, sous-commandes `capabilities`, `generate --backend auto|wan_vace|ltx2|svd_xt`, et export des 2 templates JSON calibrés 12 Go VRAM (`wan_vace_multiref_rtx3060_workflow.json`, `ltx2_av_rtx3060_workflow.json`). Skill `gladys-cinematic-pipeline/SKILL.md` synchronisé.
+    - **Chantier 3 — Module YouTube Outliers (×3+), Bending Gladys & Audit Packaging Triforce (`youtube_outliers_packaging.py`, `longform_script_builder.py`, `youtube_publisher.py`)** :
+      * Scanner `yt-dlp --flat-playlist` (0 €) + bending via Gladys Turbo `.10` (`format: json`, `think: false` → 5 s chrono) + audit automatique 8 règles (titre < 70 car, miniature ≤ 5–6 mots sans doublon, hook direct sans « salut tout le monde », open loops, CTA boutique/affiliation en 1re ligne). Intégré dans `BROUILLON_A_VALIDER.md` et `post_top_comment()` dans `youtube_publisher.py`.
+    - **Chantier 4 — File Lock Gladys, UX Compagnon & Benchmark RTX 3060 `.10` (`gladys_dev_tools.py`, `gladys_agent_loop.py`, `core.py`, `ChatInput.vue`, `useApi.js`, `tools/bench_gemma4_turbo_10.py`)** :
+      * Système **File Lock** persistant (`lock_file`, `unlock_file`, `list_locked_files` dans `~/.config/lbg/gladys_file_locks.json`) bloquant `write_file`/`edit_file` sur les fichiers validés, + exposition à Gladys de `render_vrm_turntable_360`, `cinematic_video_pipeline` et `youtube_outliers_packaging`.
+      * `compagnon_ui` : bouton **`✨ Améliorer`** (+ `↶` annuler) branché sur `POST /prompt/improve`, agent `Gladys Dev` et sélecteur de modèle à chaud (`Auto`, `Fast · Turbo .10`, `Balanced · .111`, `Smart · Qwen 30B`, `Gemma 4 12B · .10`).
+      * Benchmark live `.10` RTX 3060 : `huihui_ai/gemma-4-abliterated:E4b-qat` mesuré à **74,8 tok/s** gen / **172,5 tok/s** prefill, **4,94 Go VRAM (100 % VRAM)**, JSON tool-calling valide (`bench_gemma4_turbo_10.py --pull` prêt pour comparer face à `12b`).
+    - **Validation & Déploiement** : `ruff check` **All checks passed!**, `pytest` Gladys/Turbo/Route **27/27 PASS**, Cortex `backend/tests` **154/154 PASS**, build Vite `compagnon_ui` OK (`160 modules`), services `.143` (`lbg-avatar-studio`, `lbg-gladys-dev-worker`) rechargés et déployés sur CT `.100` (`deploy_compagnon_100.sh --smoke`).
+
 - 123. **Automatisation complète des Packs Boutique 3D via Gladys (`pack_launch_builder.py` + `build_avatar_shop_pack` + CLI officiel `butler`)** :
     - **Pipeline autonome (`tools/studio_content_engine/pack_launch_builder.py`)** : enchaîne en 1 appel la génération de 4 avatars Blender CC0 (3 thèmes prêts : `cyber_fantasy`, `dark_scifi`, `royal_fantasy` ou liste custom), les 4 miniatures Cycles, la bannière Gumroad `1280×720`, la cover itch.io `630×500`, le bundle global `_ALL4.zip`, le guide copier-coller sans balises HTML, le clip promo vertical 15 s (optionnel) et le push officiel itch.io via `butler`.
     - **API & Gladys** : `POST /api/blender/build_pack` + `GET /api/blender/launch/{pack_slug}/{filename}` exposés sur `.143:8090` ; outil `build_avatar_shop_pack` câblé dans `gladys_dev_tools.py` (timeout worker 500 s) + `gladys_agent_loop.py`, déployé sur CT `.100` (`orchestrateur-backend`) et worker `.143` rechargé (`10/10` pytest PASS, `ruff check` clean).

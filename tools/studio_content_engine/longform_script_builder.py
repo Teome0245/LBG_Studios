@@ -575,21 +575,33 @@ def _build_custom_topic_episode(topic: str, target_minutes: float) -> dict[str, 
     n_body_chapters = max(3, min(8, int(round(target_minutes * 0.85))))
     clean_t = topic.strip().rstrip(".!?")
 
-    # Tenter un plan sur-mesure via Ollama
+    # Tenter un plan sur-mesure via Ollama (méthode Triforce : Packaging-first + Hook < 15s + Open Loops)
     sys_outline = (
         "Tu es Lia, ingénieure IA locale chez LBG Studios. Génère le plan d'une vidéo YouTube longue francophone "
-        "concrète et chiffrée (façon Kiara IA locale). Réponds UNIQUEMENT en JSON valide sans markdown."
+        "concrète et chiffrée (façon Kiara IA locale) en appliquant strictement la Triforce : "
+        "titre clair <65 car, miniature <=4 mots SANS répéter le titre, hook direct <15s (interdiction de 'salut tout le monde'), "
+        "et 2 open loops de rétention à refermer plus tard. Réponds UNIQUEMENT en JSON valide sans markdown."
     )
     prompt_outline = (
         f"Sujet : « {clean_t} ».\n"
-        f"Crée un JSON avec : \"title\" (<75 car), \"subtitle\", \"thumbnail_hook\" (3-4 mots majuscules max), "
-        f"\"thumbnail_sub\" (3-4 mots max), et \"chapter_titles\" (liste de {n_body_chapters} titres de chapitres techniques progressifs)."
+        f"Crée un JSON avec : \"title\" (<65 car), \"subtitle\", \"thumbnail_hook\" (2-4 mots majuscules max, différent du titre), "
+        f"\"thumbnail_sub\" (2-3 mots max), \"open_loop_hook\" (1 phrase de curiosité pour le début qui promet un chiffre/piège révélé plus tard), "
+        f"\"pinned_comment\" (1 commentaire court orienté discussion + lien boutique itch.io/affiliation), "
+        f"et \"chapter_titles\" (liste de {n_body_chapters} titres de chapitres techniques progressifs)."
     )
     outline = _call_ollama_json(prompt_outline, sys_outline, timeout_s=30.0) or {}
     ep_title = str(outline.get("title") or clean_t)[:85]
     ep_sub = str(outline.get("subtitle") or "Analyse matérielle, architecture locale et retours de production LBG Studios")
-    thumb_hook = str(outline.get("thumbnail_hook") or "GUIDE IA LOCALE")[:22].upper()
-    thumb_sub = str(outline.get("thumbnail_sub") or "0€ CLOUD • CONCRET")[:24].upper()
+    thumb_hook = str(outline.get("thumbnail_hook") or "0€ CLOUD LOCAL")[:22].upper()
+    thumb_sub = str(outline.get("thumbnail_sub") or "VRAIS CHIFFRES")[:24].upper()
+    open_loop_hook = str(
+        outline.get("open_loop_hook")
+        or "Garde bien le chiffre de VRAM qu'on va mesurer dans 3 minutes en tête : c'est lui qui explique pourquoi 80 % des configs locales ralentissent."
+    )
+    pinned_comment = str(
+        outline.get("pinned_comment")
+        or "Nos packs avatars 3D CC0 (prêts Godot/VRM + 360° AI Consistency) : https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1 — Dis-moi ta config GPU/Homelab en commentaire !"
+    )
     raw_ch_titles = outline.get("chapter_titles")
     if not isinstance(raw_ch_titles, list) or len(raw_ch_titles) < 3:
         raw_ch_titles = [
@@ -609,9 +621,9 @@ def _build_custom_topic_episode(topic: str, target_minutes: float) -> dict[str, 
             "slide_subtitle": ep_sub,
             "highlights": [str(t) for t in raw_ch_titles[:3]],
             "sentences": [
-                f"Aujourd'hui on s'attaque à un sujet décisif quand on veut maîtriser son infrastructure et ses modèles chez soi : {clean_t}.",
-                "Entre les fiches marketing gonflées et la réalité du matériel grand public ou d'occasion, il est très facile de faire de mauvais choix techniques.",
-                "Moi c'est Lia de La Boîte à Geek : on va décortiquer ensemble le fonctionnement réel, la configuration concrète et nos vrais chiffres mesurés en local.",
+                f"{clean_t} : entre les fiches marketing gonflées et la réalité du matériel local, il suffit d'une mauvaise décision pour brider toute son IA.",
+                open_loop_hook,
+                "Moi c'est Lia de La Boîte à Geek : on décortique tout de suite la configuration concrète et nos vrais chiffres mesurés à 0 € cloud.",
             ],
         }
     ]
@@ -700,6 +712,8 @@ def _build_custom_topic_episode(topic: str, target_minutes: float) -> dict[str, 
         "subtitle": ep_sub,
         "thumbnail_hook": thumb_hook,
         "thumbnail_sub": thumb_sub,
+        "open_loop_hook": open_loop_hook,
+        "pinned_comment": pinned_comment,
         "badge_topic": "IA LOCALE & INGÉNIERIE",
         "palette": "cyan_rose",
         "sources": resolve_trusted_sources_for_topic(topic),
@@ -746,13 +760,39 @@ import math  # noqa: E402
 
 
 def export_markdown_review(episode: dict[str, Any], json_path: Path, md_path: Path) -> Path:
-    """Écrit le brouillon lisible `BROUILLON_A_VALIDER.md` pour validation humaine (façon Kiara)."""
+    """Écrit le brouillon lisible `BROUILLON_A_VALIDER.md` pour validation humaine (façon Kiara + Audit Triforce)."""
+    from youtube_outliers_packaging import DEFAULT_SHOP_CTA, audit_packaging_checklist, score_hook
+
+    first_sents = " ".join((episode.get("chapters") or [{}])[0].get("sentences", [])[:3])
+    pinned_comment = episode.get("pinned_comment") or f"{DEFAULT_SHOP_CTA} — Quelle est ta config IA locale ?"
+    audit = audit_packaging_checklist(
+        title=str(episode.get("title") or ""),
+        thumbnail_hook=str(episode.get("thumbnail_hook") or ""),
+        thumbnail_sub=str(episode.get("thumbnail_sub") or ""),
+        hook_text=first_sents,
+        description=f"{DEFAULT_SHOP_CTA}\n{episode.get('subtitle', '')}",
+    )
+    hook_eval = score_hook(first_sents)
+    audit_lines = [
+        f"## Audit Packaging Triforce (Score : {audit['score']}/100 · Hook : {hook_eval['score']}/100 [{hook_eval['grade']}, ~{hook_eval['estimated_seconds']}s])",
+        "",
+    ]
+    for chk in audit["checks"]:
+        mark = "OK" if chk["ok"] else "A CORRIGER"
+        audit_lines.append(f"- **[{mark}]** `{chk['rule']}` : {chk['detail']}")
+    audit_lines.extend([
+        "",
+        "### Commentaire Épinglé Prêt à Poster (Conversion Boutique / Affiliation)",
+        f"> {pinned_comment}",
+        "",
+    ])
+
     lines = [
         f"# Brouillon Vidéo Longue 16:9 — {episode['title']}",
         "",
         f"- **Sous-titre** : {episode.get('subtitle', '')}",
         f"- **Durée estimée** : ~{episode.get('estimated_minutes', 5.0)} min ({episode.get('word_count', 0)} mots, {len(episode.get('chapters', []))} chapitres)",
-        f"- **Texte Miniature 1280×720** : `{episode.get('thumbnail_hook', '')}` / `{episode.get('thumbnail_sub', '')}`",
+        f"- **Texte Miniature 1280×720** : `{episode.get('thumbnail_hook', '')}` / `{episode.get('thumbnail_sub', '')}` *(coin bas-droit réservé durée)*",
         f"- **Fichier source éditable** : `{json_path}`",
         "",
         "> **Workflow Kiara (Validation Humaine)** : Tu peux modifier librement les textes, chiffres ou slides dans `script_long.json`, puis lancer le rendu vidéo HD 16:9 :",
@@ -761,6 +801,7 @@ def export_markdown_review(episode: dict[str, Any], json_path: Path, md_path: Pa
         "> ```",
         "> *(Ajoute `--youtube` pour publier automatiquement avec chapitres horodatés et miniature HD.)*",
         "",
+        *audit_lines,
         "---",
         "",
     ]

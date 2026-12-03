@@ -207,6 +207,26 @@ export function useApi() {
     }
   }
 
-  return { loading, error, sendPrompt, fetchWorldStream, fetchRelationMemory, appendRelationMemory }
+  /**
+   * Amélioration de prompt en 1 clic (façon Kiro v4) via POST /prompt/improve
+   */
+  const improvePrompt = async (prompt, opts = {}) => {
+    try {
+      const res = await fetch(apiUrl('/prompt/improve'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: String(prompt || ''),
+          agent: opts.agent || 'auto',
+        }),
+      })
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` }
+      return await res.json()
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) }
+    }
+  }
+
+  return { loading, error, sendPrompt, improvePrompt, fetchWorldStream, fetchRelationMemory, appendRelationMemory }
 }
 
