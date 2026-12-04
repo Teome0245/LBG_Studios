@@ -583,3 +583,69 @@ async def improve_prompt_route(body: dict[str, Any]):
     return {"ok": True, "improved": structured, "source": "heuristic_fallback"}
 
 
+@router.get("/visio/health")
+@router.get("/visio/health/")
+async def visio_health_route():
+    """Santé et candidats Ollama pour le Mode Visio Live (Palier 1)."""
+    try:
+        from src.services.visio_stream import resolve_visio_candidates
+    except ImportError:
+        from visio_stream import resolve_visio_candidates  # type: ignore
+
+    candidates = resolve_visio_candidates()
+    return {
+        "ok": bool(candidates),
+        "mode": "palier_1_local",
+        "candidates": [
+            {"host": host, "model": mdl, "turbo": turbo} for host, mdl, turbo in candidates
+        ],
+    }
+
+
+@router.post("/visio/warmup")
+@router.post("/visio/warmup/")
+async def visio_warmup_route(body: dict[str, Any] | None = None):
+    """Précharge le modèle Visio en VRAM (.10 Turbo) à l'ouverture de l'appel."""
+    try:
+        from src.services.visio_stream import warmup_visio_model
+    except ImportError:
+        from visio_stream import warmup_visio_model  # type: ignore
+
+    model = str((body or {}).get("model") or "").strip() or None
+    return await warmup_visio_model(model=model)
+
+
+@router.post("/visio/stream")
+@router.post("/visio/stream/")
+async def visio_stream_route(body: dict[str, Any]):
+    """Flux SSE temps réel (token + phrase TTS + vision webcam optionnelle) pour le Mode Visio Lia."""
+    try:
+        from src.services.visio_stream import stream_visio_turn
+    except ImportError:
+        from visio_stream import stream_visio_turn  # type: ignore
+
+    prompt = str(body.get("prompt") or "").strip() or "Salut Lia."
+    history = body.get("history") if isinstance(body.get("history"), list) else None
+    image_b64 = body.get("image_b64") if isinstance(body.get("image_b64"), str) else None
+    model = str(body.get("model") or "").strip() or None
+    system_prompt = str(body.get("system_prompt") or "").strip() or None
+    try:
+        num_predict = int(body.get("num_predict") or 180)
+    except (TypeError, ValueError):
+        num_predict = 180
+
+    return StreamingResponse(
+        stream_visio_turn(
+            prompt,
+            history=history,
+            image_b64=image_b64,
+            model=model,
+            system_prompt=system_prompt,
+            num_predict=num_predict,
+        ),
+        media_type="text/event-stream",
+        headers=_STREAM_HEADERS,
+    )
+
+
+

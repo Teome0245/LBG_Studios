@@ -1,6 +1,6 @@
 # Sujets ouverts — LBG Studios
 
-**Mis à jour** : 2026-11-25  
+**Mis à jour** : 2026-12-04  
 **Rôle** : liste des sujets **pas encore traités** (hors tickets déjà `done`).  
 **Pas** un plan d’exécution détaillé — juste le backlog explicite.  
 Quand un sujet est clos : le déplacer en § Clos (avec date) ou le supprimer.
@@ -17,7 +17,8 @@ Canon session : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) · priorités : [`P
 
 ### O1 — Feeling Compagnon / présence
 
-_Aucun sujet ouvert en attente — O-FEEL-1, O-FEEL-2 et O-FEEL-3 clos._
+- **O-VISIO-LIA** *(en pause / prototype Palier 1 déployé sur `.100:5174/visio`)* : Mode Appel Visio Lia 100 % local (streaming SSE `/api/visio/stream` + découpage phrases TTS + VAD/barge-in + suivi regard webcam VRM + snapshots Vision). À reprendre plus tard : verrouiller le maintien VRAM sur Ollama `.10` (éviter le reload `21–32 s` entre deux tours alors que la génération chaude est `< 1 s`), calibrer les seuils micro/barge-in sur essai réel, et évaluer un éventuel Palier 2 full-duplex audio natif. Fiche complète : [`VISIO_LIA_PALIER1.md`](VISIO_LIA_PALIER1.md).
+_O-FEEL-1, O-FEEL-2 et O-FEEL-3 clos._
 
 
 ### O1 — Mains code / coûts LLM

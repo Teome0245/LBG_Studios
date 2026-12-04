@@ -1,6 +1,6 @@
 # Registre LBG Studios
 
-**Date** : 2026-12-03 (piliers O1/O2/O3 · G5+ `:8787` · Avatar Studio `.143:8090` · Turbo GPU `.10`)  
+**Date** : 2026-12-04 (piliers O1/O2/O3 · G5+ `:8787` · Avatar Studio `.143:8090` · Turbo GPU `.10` · Visio Lia Palier 1 archivé)  
 **Source de vérité** : ce fichier · runtime joueur : [`RUNTIME_GODOT.md`](RUNTIME_GODOT.md).
 
 **Objectif** : trois piliers — **O1 Compagnon** · **O2 MMO (banc d’essai)** · **O3 Joueurs IA** —  
@@ -9,7 +9,7 @@
 **Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels : Recherche SearXNG local 0€, Code Mode (Programmatic Tool Calling), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
 **Avatar Studio CAS & Usine Packs 3D CC0** : [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) — Studio WebGL `.143:8090`, Blender 5.2 + 15 pièces kitbash + 6 bases VRoid CC0 + Turntable 360° / Sheet 4 vues AI Consistency, automatisation `pack_launch_builder.py` / `butler` itch.io / cron bi-hebdo / Suite YouTube Gladys 0 € (`gladys-youtube-studio`) & Micro-Sketches 25 s (`micro_sketch_builder.py`).  
 **Priorités actuelles** : [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) (snapshot O1/O2/O3).  
-**Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge).  
+**Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge) · **Mode Appel Visio Lia (Palier 1, en pause)** : [`VISIO_LIA_PALIER1.md`](VISIO_LIA_PALIER1.md) (`.100:5174/visio`).  
 **Session en cours (Cursor ↔ Antigravity)** : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md).  
 **Règles Antigravity** : `../.agents/rules/` (+ global `~/.gemini/GEMINI.md`).  
 **Handoff sonde AD (Antigravity)** : [`handoff_antigravity_sonde_ad.md`](handoff_antigravity_sonde_ad.md).  

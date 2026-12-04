@@ -170,7 +170,7 @@ function ensureVrmAssets() {
       return
     }
     const script = document.createElement('script')
-    script.src = '/vrm/vrm_pet.bundle.js?v=20261201-ide'
+    script.src = '/vrm/vrm_pet.bundle.js?v=20261204-visio1'
     script.dataset.vrmPet = '1'
     script.onload = () => resolve()
     script.onerror = () => resolve()

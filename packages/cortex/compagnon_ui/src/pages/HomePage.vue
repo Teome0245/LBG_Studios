@@ -8,6 +8,7 @@ import CompagnonBentoCockpit from '../components/CompagnonBentoCockpit.vue'
 import InfraColumn from '../components/InfraColumn.vue'
 import AgentsLivePanel from '../components/AgentsLivePanel.vue'
 import CharacterDialsPanel from '../components/CharacterDialsPanel.vue'
+import VisioCallOverlay from '../components/VisioCallOverlay.vue'
 import { useLayout } from '../composables/useLayout'
 import { useChat } from '../composables/useChat'
 
@@ -18,6 +19,8 @@ const {
   agentsLiveCollapsed,
   characterPanelOpen,
   closeCharacterPanel,
+  visioCallOpen,
+  closeVisioCall,
 } = useLayout()
 
 const { messages } = useChat()
@@ -67,6 +70,11 @@ const hasConversation = computed(() => Boolean(messages.value && messages.value.
       <CharacterDialsPanel
         :open="characterPanelOpen"
         @close="closeCharacterPanel"
+      />
+
+      <VisioCallOverlay
+        v-if="visioCallOpen"
+        @close="closeVisioCall"
       />
     </div>
 

@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
     '/character',
     '/spontaneity',
     '/tts',
+    '/visio',
   ]
 
   const proxy = Object.fromEntries(

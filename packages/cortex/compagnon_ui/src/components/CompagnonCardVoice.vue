@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useChat } from '../composables/useChat'
+import { useLayout } from '../composables/useLayout'
 import { isTtsEnabled, setTtsEnabled, fetchTtsHealth, stopTts } from '@/lib/tts'
 
 const { messages, queuePrompt } = useChat()
+const { openVisioCall } = useLayout()
 
 const ttsOn = ref(false)
 const ttsReady = ref(false)
@@ -100,34 +102,46 @@ onMounted(() => {
       Bonjour Stève
     </h3>
 
-    <!-- Bouton VOIX Pill -->
-    <button
-      type="button"
-      class="px-3.5 py-1 rounded-full font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95 shrink-0"
-      :class="ttsOn
-        ? 'bg-teal-400 text-slate-950 shadow-teal-400/35 font-black ring-1 ring-teal-200'
-        : 'bg-teal-950/80 text-teal-300 border border-teal-500/40 hover:bg-teal-900/60'"
-      :title="ttsOn ? (ttsReady ? 'Couper la voix (TTS LAN)' : 'Voix activée — Piper hors ligne') : 'Activer la voix (TTS LAN Piper)'"
-      @click="toggleTts"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path
-          v-if="ttsOn"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4zM18.364 5.636a9 9 0 010 12.728"
-        />
-        <path
-          v-else
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4z"
-        />
-      </svg>
-      <span>{{ ttsOn ? 'Voix ON' : 'Voix' }}</span>
-    </button>
+    <!-- Boutons VOIX & VISIO Live -->
+    <div class="flex items-center justify-center gap-1.5 shrink-0 flex-wrap">
+      <button
+        type="button"
+        class="px-3 py-1 rounded-full font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md active:scale-95 shrink-0"
+        :class="ttsOn
+          ? 'bg-teal-400 text-slate-950 shadow-teal-400/35 font-black ring-1 ring-teal-200'
+          : 'bg-teal-950/80 text-teal-300 border border-teal-500/40 hover:bg-teal-900/60'"
+        :title="ttsOn ? (ttsReady ? 'Couper la voix (TTS LAN)' : 'Voix activée — Piper hors ligne') : 'Activer la voix (TTS LAN Piper)'"
+        @click="toggleTts"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            v-if="ttsOn"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4zM18.364 5.636a9 9 0 010 12.728"
+          />
+          <path
+            v-else
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M15.536 8.464a5 5 0 010 7.072M12 6v12m0 0l-4-4H5a1 1 0 01-1-1v-2a1 1 0 011-1h3l4-4z"
+          />
+        </svg>
+        <span>{{ ttsOn ? 'Voix ON' : 'Voix' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="px-3 py-1 rounded-full font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-1 transition-all cursor-pointer shadow-md active:scale-95 shrink-0 bg-cyan-950/85 text-cyan-200 border border-cyan-400/45 hover:bg-cyan-500 hover:text-slate-950 hover:border-cyan-300"
+        title="Ouvrir l'appel Visio Lia temps réel (100 % local, barge-in + regard webcam)"
+        @click="openVisioCall"
+      >
+        <span>📹</span>
+        <span>Visio</span>
+      </button>
+    </div>
 
     <!-- LES 4 BOUTONS QUI SE RÉDUISENT SOUS VOIX DÈS LE DÉBUT D'UNE CONVERSATION -->
     <transition name="accordion">

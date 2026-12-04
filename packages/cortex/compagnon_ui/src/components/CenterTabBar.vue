@@ -19,6 +19,7 @@ const {
   toggleAgentsLive,
   toggleOpsMetrics,
   toggleCharacterPanel,
+  openVisioCall,
 } = useLayout()
 
 const { conversations, conversationId, messages, startNewChat } = useChat()
@@ -147,6 +148,17 @@ onUnmounted(() => {
             class="hidden xl:inline text-[9px] text-slate-500 font-mono"
           >{{ formatRamGiB(memUsedMb) }}/{{ formatRamGiB(memTotalMb) }}</span>
         </div>
+
+        <!-- Bouton Appel Visio Lia temps réel (Palier 1) -->
+        <button
+          type="button"
+          class="px-2.5 py-1 rounded-md border border-cyan-400/35 bg-cyan-950/55 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 hover:border-cyan-300 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+          title="Appel Visio Lia (100 % local : streaming vocal, barge-in, suivi regard)"
+          @click="openVisioCall"
+        >
+          <span>📹</span>
+          <span class="hidden sm:inline">Visio</span>
+        </button>
 
         <!-- Bouton toggle cockpit droit + menu discret ⋯ -->
         <button

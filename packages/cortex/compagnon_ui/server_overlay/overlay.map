@@ -49,5 +49,6 @@ route_turn.py	backend/src/services/route_turn.py
 media_search.py	backend/src/services/media_search.py
 gladys_dev_tools.py	backend/src/services/gladys_dev_tools.py
 gladys_agent_loop.py	backend/src/services/gladys_agent_loop.py
+visio_stream.py	backend/src/services/visio_stream.py
 character/compagnon_v1.json	backend/src/config/character/compagnon_v1.json
 character/compagnon_v1.json	backend/src/services/character/compagnon_v1.json

@@ -4,13 +4,15 @@ import LyraPage from "../pages/LyraPage.vue";
 import BrainConsciencePage from "../pages/BrainConsciencePage.vue";
 import AgentsMapPage from "../pages/AgentsMapPage.vue";
 import ProvidersCatalogPage from "../pages/ProvidersCatalogPage.vue";
+import VisioPage from "../pages/VisioPage.vue";
 
 const routes = [
   { path: "/", component: HomePage },
   { path: "/lyra", component: LyraPage },
   { path: "/brain", component: BrainConsciencePage },
   { path: "/agents/map", component: AgentsMapPage },
-  { path: "/providers/catalog", component: ProvidersCatalogPage }
+  { path: "/providers/catalog", component: ProvidersCatalogPage },
+  { path: "/visio", component: VisioPage }
 ];
 
 export const router = createRouter({

@@ -1,14 +1,57 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-03  
+**Mis à jour** : 2026-12-04  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
-**Fil** : canon O1/O2/O3 — **Usine de Contenu Studio 3D (TikTok / YouTube) & Virtual Avatar Studio CAS (Sims 3/4) avec Roster Modulaire et Décors PBR 30 FPS**.
+**Fil** : canon O1/O2/O3 — **Usine de Contenu Studio 3D (TikTok / YouTube), Virtual Avatar Studio CAS & Mode Appel Visio Lia temps réel (Palier 1, 100 % local)**.
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-03)
+## Dernières actions réalisées (2026-11-30 / 2026-12-04)
+- 134. **Validation E2E Wan 2.2 TI2V 5B (`.10:8188` RTX 3060) & Production Vitrine 61 s 9:16 Multi-Actes + Synthwave Orchestral Local** :
+    - **Installation & validation modèles `.10`** : `tools/comfyui_win10/install_wan_models.ps1` + `INSTALL_WAN_MODELS.cmd` (`chmod 755` Samba + détection `E:\ComfyUI_models` + migration auto 0 retéléchargement). ComfyUI `0.20.1` démarré via `Agent_IA` (`comfyui_ensure`) et validé live : `wan22_ti2v` (`wan2.2_ti2v_5B_fp16.safetensors` + `wan2.2_vae.safetensors` + `umt5_xxl_fp8_e4m3fn_scaled.safetensors`) et `wan_vace` (`wan2.1_vace_1.3B_fp16.safetensors` + `wan_2.1_vae.safetensors`) tous `weights_ready: true`.
+    - **Premiers rendus 10 s `9:16` validés** : `Lia_NeonEcho` (`showcase_10s_lia_neonecho.mp4`, `10,07 s`, `9,96 Mo`) et mascotte Gladys Chef d'Orchestre détourée (`showcase_10s_start_9x16_clean.mp4`, `10,07 s`, `7,23 Mo`, ~7 min/plan en cache chaud).
+    - **Pipeline 61 s Multi-Actes résumable (`tools/studio_content_engine/gladys_showcase_60s.py`)** : 6 actes / 12 plans (`512×896`, `20 steps`, `125 frames @ 24 fps`, zéro drift grâce aux 5 ancres HD dédiées) + bande-son synthwave/orchestrale 120 BPM locale (`gladys_symphony_61s.wav`, `10,51 Mo`, 0 €).
+    - **Master final livré pour révision locale** : `tools/studio_content_engine/output/showcases/gladys_conductor_60s/gladys_conductor_showcase_61s_1080x1920.mp4` (`1080×1920`, `30 fps`, H.264 + AAC 44.1 kHz stéréo, **`61,07 s`**, `52,0 Mo`, contrôlé visuellement sur planche 12 frames).
+
+- 133. **Prototype Mode Appel Visio Lia 100 % Local (Palier 1 — façon Nuance Labs dans `compagnon_ui`)** :
+    - **Backend vrai token-streaming & vision (`packages/cortex/compagnon_ui/server_overlay/visio_stream.py` + `core.py` + `overlay.map`)** :
+      * Nouvelles routes `GET /visio/health`, `POST /visio/warmup` (préchargement VRAM `.10` Turbo), et `POST /visio/stream` (SSE vrai `stream: true` sur Ollama `.10` RTX 3060 → fallback H24 `.111` + support multimodal `images: [base64]` avec retry sans image si le modèle fallback ne supporte pas la vision).
+      * `SentenceBuffer` découpe les tokens en phrases/clauses complètes en temps réel (`event: sentence`) dès la 1ʳᵉ ponctuation pour démarrer la synthèse vocale sans attendre la fin de la réponse.
+    - **Micro-présence VRM temps réel (`packages/compagnon-desktop/overlay/vrm/vrm_pet.js` + `vrm_pet.bundle.js` synchronisé dans `compagnon_ui/public/vrm/`)** :
+      * Nouvelles API `setVisioGaze(nx, ny, active)` (suivi regard + orientation douce tête/cou), `setVisioListening(active, audioLevel)` (inclinaison attentive + hochements auto), `triggerVisioNod()` et `triggerVisioBargeIn()`.
+    - **Audio Full-Duplex & Caméra 100 % navigateur (`src/lib/visioAudio.js`, `src/lib/visioCamera.js`, `src/components/VisioCallOverlay.vue`, `src/pages/VisioPage.vue`)** :
+      * Machine à états VAD + Barge-in (`Web Audio API` passe-bande 260–3400 Hz, seuil adaptatif + sur-seuil anti-écho quand Lia parle) coupant instantanément SSE + file TTS sur interruption.
+      * File TTS préchargée phrase-par-phrase (`createSentenceTtsQueue`) avec lip-sync VRM `playVisemes` et fallback Web Speech API.
+      * Tracking visage webcam 100 % local (`FaceDetector` natif ou centroïde peau/mouvement 64×48 sans CDN) + snapshots JPEG Vision (`Auto` / `Toujours` / `Off` + bouton `📸 Montrer`).
+      * Entrées 1-clic **`📹 Visio`** dans `CompagnonCardVoice.vue` et `CenterTabBar.vue` + route directe `/visio` (`http://192.168.0.100:5174/visio`).
+    - **Validation & Déploiement CT `.100`** : `ruff check` OK, `pytest` `server_overlay` (`34` tests dont `6/6` `test_visio_stream.py`) + `154/154` Cortex `backend/tests` PASS, `node --test` (`17/17` dont `5/5` `visioAudio.test.js`), build Vite (`164 modules`), déployé atomiquement sur CT `.100` (`deploy_compagnon_100.sh --smoke`, `package_sha=7277d87458c2bbae…`, `/api/visio/stream` & `/visio` validés live).
+    - **Statut (Archivé / En pause)** : fiche de reprise créée dans [`docs/VISIO_LIA_PALIER1.md`](VISIO_LIA_PALIER1.md) et suivi inscrit en backlog [`docs/SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md) (`O-VISIO-LIA` — point ouvert : rechargement VRAM Ollama `.10` `21–32 s` malgré génération chaude `< 1 s`, calibrage terrain micro/regard).
+
+- 132. **Fusion Atelier de Chorégraphie 3D + Virtual Avatar Studio CAS en un studio unifié sur `.143:8090`** :
+    - **Backend unifié (`tools/studio_content_engine/avatar_studio_manager.py`)** : ajout des routes `/api/choreo/manifest` (`226` animations unifiées : VRMA, Mocap 3D, Danses SWG, `Aeysa Viking Live IK 95 BPM` & `Cyber Groove`), `/api/choreo/tracks` (`9` pistes audio locales), `/api/choreo/audio_aeysa`, `/api/choreo/sequence` (alias `/api/load_sequence` & `/api/save_sequence` → `config/active_choreography.json`).
+    - **UI unifiée (`avatar_studio_cas.html` + `assets/stage3d/choreo_sequencer_module.js`)** : switch 1-clic dans l'en-tête **`🎨 Avatar Studio (CAS)` ↔ `🎬 Chorégraphe 3D`** sur un seul viewport WebGL Three-VRM (`#cas` / `#choreo`), catalogue filtrable `226` animations, tiroir Timeline multi-pistes (Mouvements / Caméras / Expressions) avec playhead, analyseur FFT, lip-sync audio live, preset 1-clic **Aeysa Viking 4 plans (95 BPM)**, capture PNG / enregistrement WebM, et ajout du 5e décor 3D **`cyber_viking` (Cyber-Nordic Viking : runes, monolithes, braseros, Algiz néon)**.
+    - **Redirection `.140` & validation E2E** : `/opt/LBG_IA_MMO/pilot_web/choreographer.html` redirige vers `http://192.168.0.143:8090/#choreo` (archive `choreographer_legacy.html` conservée). `ruff check` OK, `154/154` Cortex `backend/tests` PASS, service `lbg-avatar-studio.service` redémarré, contrôle Playwright headless `226 items / 7 blocs timeline / 0 erreur JS`.
+
+- 131. **Remake 3D Cyber-Nordic Viking `@aeysamusic` avec Lia (`Compagnon.vrm`) & Solveur IK 2-bones pieds ancrés + levée de talons 95 BPM (`vrm_pet.js`)** :
+    - **Solveur IK 2-bones en espace monde (`packages/compagnon-desktop/overlay/vrm/vrm_pet.js` + `vrm_pet.bundle.js`)** :
+      * Correction des signes d'écartement des jambes (`+Z` gauche / `-Z` droite) dans `aeysaSinging` et `cyberGroove` (fin des jambes croisées) et correction du bras gauche (relâché naturellement le long du flanc, zéro passage dans le dos).
+      * Ajout de `captureLegIKRest()`, `solveTwoBoneLegIK()`, `applyGroundedLegIK()` et `setMusicTime(sec)` : pieds verrouillés en position monde fixe sur les pointes/orteils, levée de talons alternée en pivot avant-pied (`~31°`), flexion élastique des genoux et transfert latéral des hanches verrouillés sur une seule phase musicale exacte (`95,0 BPM`, `t0 = 0,316 s`).
+    - **Clips finaux 1080×1920 30,00 FPS (`tools/studio_content_engine/output/lia_tiktok_7710865158939102486/`)** :
+      * **Rendu 1** (`rendu1_concert_fullscreen.mp4`, `27 Mo`) : scène 3D Cyber-Nordic Viking plein écran (cercle runique Elder Futhark, monolithes, braseros, rune Algiz néon, fjord/aurore & foule aux torches en vue de dos, ombres de contact sous les pieds, 4 plans caméra exacts du TikTok).
+      * **Rendu 2** (`rendu2_stage3d_hud.mp4`, `29 Mo`) : habillage Stage3D officiel (`amber_cyan`, HUD + égaliseur 24 bandes FFT) + comparatif côte à côte `comparatif_1_2_split.mp4` (`18 Mo`) et `comparatif_source_r1_r2.png`.
+    - **Intégration dans les catalogues Danses (`.140` + `.143:8090`)** : ajout de **`Aeysa Viking Live (IK 95 BPM)`** en tête de `Danses & Grooves` dans l'**Atelier de Chorégraphie 3D** (`choreographer.html` + `manifest.json` + `vrm_pet.bundle.js` déployés sur `.140`) et du bouton **`🎤 Aeysa Viking (IK 95 BPM)`** dans **Avatar Studio CAS** (`avatar_studio_cas.html`, `.143:8090`).
+
+- 130. **Pipeline Vitrine 10 s 9:16 100 % Local 0 € (Wan 2.2 TI2V 5B + Wan 2.1 VACE) & Installeur 1-clic ComfyUI `.10`** :
+    - **Installeur 1-clic Windows `.10` (`tools/comfyui_win10/install_wan_models.ps1` + `INSTALL_WAN_MODELS.cmd`)** :
+      * Téléchargement résumable (`curl.exe -C -`) + vérification de taille des poids officiels Comfy-Org vérifiés HTTP 200 : **Wan 2.2 TI2V 5B** (`wan2.2_ti2v_5B_fp16.safetensors` 9,99 Go chargé en `fp8_e4m3fn` + `wan2.2_vae.safetensors` 1,41 Go + `umt5_xxl_fp8_e4m3fn_scaled.safetensors` 6,74 Go) et **Wan 2.1 VACE 1.3B** (`wan2.1_vace_1.3B_fp16.safetensors` 4,31 Go + `wan_2.1_vae.safetensors` 254 Mo). Option `-SkipVace` (~18,1 Go) et `-InstallCustomNodes` (0 custom node requis sur ComfyUI `0.20.1`).
+    - **Pipeline Cinématique Gladys V3 (`tools/gladys_cinematic_pipeline.py`)** :
+      * Détection réelle des poids installés (`UNETLoader`, `CLIPLoader`, `VAELoader`, `CheckpointLoaderSimple`) en plus des nœuds (`weights_ready`, `ready_backends`, `missing_weights`).
+      * Nouveau backend **`wan22_ti2v`** 100 % nœuds natifs ComfyUI `0.20.1` (`UNETLoader fp8_e4m3fn` + `ModelSamplingSD3` + `CLIPLoader device="cpu"` + `Wan22ImageToVideoLatent` 24 FPS + `CreateVideo`/`SaveVideo` MP4 H.264) et correctif **`TrimVideoLatent`** + MP4 H.264 natif sur `wan_vace`.
+      * Nouveau moteur **`showcase-10s`** (Options 1 & 3) : 3 presets (`avatar_boutique`, `product_fashion`, `cyber_hero`), compatible avatars 3D boutique (`--avatar LBG_Nova_Valkyrie`, `Lia_NeonEcho`) ou photo produit (`--image ...`), chaînage automatique 2×5 s (`121` frames @ 24 fps, extraction dernière frame `ffmpeg`) → assemblage `1080×1920` 30 fps H.264 + `--queue-promo` vers `_promo_publish_queue.json`.
+    - **Câblage Gladys & Déploiement** : ajout de l'outil `generate_showcase_10s` + extension `cinematic_video_pipeline` dans `gladys_dev_tools.py`, `gladys_agent_loop.py` et `skills/gladys-cinematic-pipeline/SKILL.md`. `ruff check` OK, `58 passed` (`server_overlay/tests`), `154 passed` (`backend/tests`), worker `.143:8095` rechargé et CT `.100` déployé (`deploy_compagnon_100.sh --smoke`).
+
 - 129. **Affinage 3D du modèle Lia vers le style Neon Echo (`Lia_NeonEcho.vrm` + `_godot.glb` + planche Cycles 4 vues)** :
     - **Textures HD 2048×2048 projetées en 3D (`tools/studio_content_engine/lia_neon_echo_textures.py`)** :
       * Rasterisation barycentrique des triangles 3D réels de `Compagnon.vrm` dans l'espace UV pour un découpage mécanique exact sans couture : céramique blanche nacrée, corset abdominal chromé sombre en V, articulations mécaniques (cou, épaules, coudes, poignets, hanches, genoux, chevilles), liserés néon émissifs magenta & cyan, triangle dorsal centré en 3D et marquages `LIA / 01`.

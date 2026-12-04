@@ -42,6 +42,7 @@ const pilotBannerDismissed = ref(loadBool(BANNER_KEY, true))
 /** CPU/RAM header — visible par défaut (v2, maquette IDE) */
 const opsMetricsVisible = ref(loadBool(OPS_METRICS_KEY, true))
 const characterPanelOpen = ref(loadBool(CHARACTER_PANEL_KEY, false))
+const visioCallOpen = ref(false)
 
 watch(histCollapsed, (v) => saveBool(HIST_KEY, v))
 watch(cockpitOpen, (v) => saveBool(COCKPIT_KEY, v))
@@ -84,6 +85,15 @@ export function useLayout() {
   const closeCharacterPanel = () => {
     characterPanelOpen.value = false
   }
+  const openVisioCall = () => {
+    visioCallOpen.value = true
+  }
+  const closeVisioCall = () => {
+    visioCallOpen.value = false
+  }
+  const toggleVisioCall = () => {
+    visioCallOpen.value = !visioCallOpen.value
+  }
 
   /** Alias rétrocompat */
   const leftCollapsed = histCollapsed
@@ -106,6 +116,7 @@ export function useLayout() {
     pilotBannerDismissed,
     opsMetricsVisible,
     characterPanelOpen,
+    visioCallOpen,
     toggleHist,
     toggleCockpit,
     toggleInfra,
@@ -116,6 +127,9 @@ export function useLayout() {
     toggleOpsMetrics,
     toggleCharacterPanel,
     closeCharacterPanel,
+    openVisioCall,
+    closeVisioCall,
+    toggleVisioCall,
     leftCollapsed,
     rightCollapsed,
     toggleLeft,

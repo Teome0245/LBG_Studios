@@ -217,12 +217,12 @@ const POSE_EULERS = {
     chest: [0.08, -0.03, 0.03],
     neck: [-0.04, 0.02, 0.02],
     head: [-0.08, -0.02, 0.03],
-    leftUpperLeg: [-0.12, -0.08, -0.18],
-    rightUpperLeg: [0.04, 0.08, 0.18],
-    leftLowerLeg: [0.25, 0, 0],
-    rightLowerLeg: [0.20, 0, 0],
-    leftFoot: [0.02, -0.18, 0],
-    rightFoot: [0.02, 0.18, 0],
+    leftUpperLeg: [-0.08, 0.10, 0.20],
+    rightUpperLeg: [-0.08, -0.10, -0.20],
+    leftLowerLeg: [0.22, 0, 0],
+    rightLowerLeg: [0.22, 0, 0],
+    leftFoot: [0.02, 0.14, 0],
+    rightFoot: [0.02, -0.14, 0],
   },
   /** Pointer vers la gauche (geste doux et courtois de la main, coude souple vers l'avant). */
   pointLeft: {
@@ -618,6 +618,18 @@ export function createVrmPet(hostEl, opts = {}) {
   const targetMouseNdc = new THREE.Vector2(0, 0);
   let mouseActive = false;
   let mouseActiveTimer = null;
+
+  // Mode Visio Live (Palier 1) : suivi regard webcam + réactions d'écoute + hochements naturels
+  const visioGaze = new THREE.Vector2(0, 0);
+  const targetVisioGaze = new THREE.Vector2(0, 0);
+  let visioGazeActive = false;
+  let visioListening = false;
+  let visioAudioLevel = 0;
+  let visioNodStartMs = 0;
+  let visioNodDurationMs = 420;
+  let visioNodStrength = 0;
+  let nextAutoNodMs = 0;
+  let visioTiltSign = 1;
   window.addEventListener("mousemove", (e) => {
     targetMouseNdc.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     targetMouseNdc.y = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
@@ -817,6 +829,18 @@ export function createVrmPet(hostEl, opts = {}) {
   let mixer = null;
   let activeVrmaAction = null;
   let activeVrmaName = null;
+  let externalMusicTime = null;
+  function setMusicTime(sec) {
+    externalMusicTime = (sec === null || sec === undefined) ? null : Number(sec);
+  }
+  function getAeysaGroove(tSec) {
+    // Phase exacte mesurée sur l'audio & les coupes vidéo @aeysamusic : 95.0 BPM, beat 1 à t0 = 0.316s (T = 0.63158s)
+    const beatPeriod = 60.0 / 95.0;
+    const phi = Math.PI * (tSec - 0.316) / beatPeriod; // +π à chaque temps musical !
+    const s = Math.cos(phi);        // +1 sur temps pairs (appui GAUCHE, talon droit levé) ↔ -1 sur temps impairs (appui DROITE, talon gauche levé)
+    const beatImpact = s * s;       // 1.0 sur CHAQUE temps (compression genoux), 0.0 au passage milieu
+    return { phi, s, beatImpact };
+  }
   const vrmaClips = new Map();
   const vrmaLoading = new Map();
 
@@ -1510,6 +1534,44 @@ export function createVrmPet(hostEl, opts = {}) {
     setTimeout(() => setMood("tense"), 900);
   }
 
+  /** Pilote le regard et l'orientation douce de la tête depuis le tracking webcam Visio. */
+  function setVisioGaze(nx = 0, ny = 0, active = true) {
+    visioGazeActive = Boolean(active);
+    if (visioGazeActive) {
+      targetVisioGaze.set(
+        Math.max(-1, Math.min(1, Number(nx) || 0)),
+        Math.max(-1, Math.min(1, Number(ny) || 0))
+      );
+    } else {
+      targetVisioGaze.set(0, 0);
+    }
+  }
+
+  /** Active/met à jour la posture d'écoute active pendant que l'utilisateur parle en Visio. */
+  function setVisioListening(active, audioLevel = 0) {
+    const next = Boolean(active);
+    if (next && !visioListening) {
+      visioTiltSign = Math.random() < 0.5 ? 1 : -1;
+      nextAutoNodMs = performance.now() + 1400 + Math.random() * 1400;
+    }
+    visioListening = next;
+    visioAudioLevel = Math.max(0, Math.min(1, Number(audioLevel) || 0));
+  }
+
+  /** Déclenche un micro-hochement de tête conversationnel naturel. */
+  function triggerVisioNod(strength = 1.0, durationMs = 420) {
+    visioNodStartMs = performance.now();
+    visioNodDurationMs = Math.max(220, Math.min(900, Number(durationMs) || 420));
+    visioNodStrength = Math.max(0.25, Math.min(1.4, Number(strength) || 1.0));
+  }
+
+  /** Réaction instantanée lorsqu'on interrompt Lia (barge-in). */
+  function triggerVisioBargeIn() {
+    setTalking(false);
+    setMood("curious");
+    triggerVisioNod(0.85, 340);
+  }
+
   /**
    * @param {string} name idle | pointLeft | pointRight | pointScreen | wave | think | approve | cheer | bow
    * @param {number} [holdMs] durée avant retour idle (0 = tenir)
@@ -2126,61 +2188,60 @@ export function createVrmPet(hostEl, opts = {}) {
         if (animated.leftUpperLeg) {
           animated.leftUpperLeg = [
             -0.42 * dropFactor, // cuisse avancée
-            -0.25 * dropFactor, // hanche ouverte vers l'extérieur
-            -0.34 * dropFactor, // écartement large et stable
+            0.22 * dropFactor,  // hanche ouverte vers l'extérieur
+            0.28 * dropFactor,  // +Z = écartement large vers la gauche
           ];
         }
         if (animated.leftLowerLeg) {
           animated.leftLowerLeg = [squatKnee, 0, 0];
         }
         if (animated.leftFoot) {
-          animated.leftFoot = [-0.22 * dropFactor, -0.28, 0]; // pied ouvert en éventail
+          animated.leftFoot = [-0.22 * dropFactor, 0.22, 0]; // pied ouvert en éventail
         }
 
         if (animated.rightUpperLeg) {
           animated.rightUpperLeg = [
             -0.42 * dropFactor,
-            0.25 * dropFactor,
-            0.34 * dropFactor,
+            -0.22 * dropFactor,
+            -0.28 * dropFactor,
           ];
         }
         if (animated.rightLowerLeg) {
           animated.rightLowerLeg = [squatKnee, 0, 0];
         }
         if (animated.rightFoot) {
-          animated.rightFoot = [-0.22 * dropFactor, 0.28, 0];
+          animated.rightFoot = [-0.22 * dropFactor, -0.22, 0];
         }
       } else {
-        // --- PHASE DÉHANCHÉ DIVA (Contrapposto : Jambe d'appui vs Jambe libre) ---
-        // Stance ouverte garantie : les cuisses ne sont JAMAIS collées ni croisées
-        const isLeftBearing = hipSway < 0;
+        // --- PHASE DÉHANCHÉ DIVA (Stance ouverte + transfert fluide gauche/droite, jamais croisé) ---
+        const wL = 0.5 + 0.5 * Math.sin(phaseHips);
+        const wR = 1.0 - wL;
         if (animated.leftUpperLeg) {
           animated.leftUpperLeg = [
-            isLeftBearing ? 0.06 : -0.26, // jambe libre avancée ou jambe d'appui en retrait
-            -0.18, // hanche ouverte
-            -0.26 - (isLeftBearing ? 0.04 : -0.04), // écartement constant vers la gauche
+            0.04 * wL - 0.22 * wR,
+            0.12,
+            0.22 - hipRoll * 0.72,
           ];
         }
         if (animated.leftLowerLeg) {
-          // Genou toujours fléchi (jambe d'appui déverrouillée à 0.25 rad, jambe libre fléchie à 0.55 rad)
-          animated.leftLowerLeg = [isLeftBearing ? 0.25 + kneeBounce * 0.4 : 0.55 + kneeBounce, 0, 0];
+          animated.leftLowerLeg = [0.16 + wR * 0.34 + kneeBounce * 0.5, 0, 0];
         }
         if (animated.leftFoot) {
-          animated.leftFoot = [isLeftBearing ? 0.02 : footTap * 0.7, -0.25, 0];
+          animated.leftFoot = [0.02 + wR * 0.08, 0.16, 0];
         }
 
         if (animated.rightUpperLeg) {
           animated.rightUpperLeg = [
-            !isLeftBearing ? 0.06 : -0.26,
-            0.18,
-            0.26 + (!isLeftBearing ? 0.04 : -0.04), // écartement constant vers la droite
+            0.04 * wR - 0.22 * wL,
+            -0.12,
+            -0.22 - hipRoll * 0.72,
           ];
         }
         if (animated.rightLowerLeg) {
-          animated.rightLowerLeg = [!isLeftBearing ? 0.25 + kneeBounce * 0.4 : 0.55 + kneeBounce, 0, 0];
+          animated.rightLowerLeg = [0.16 + wL * 0.34 + kneeBounce * 0.5, 0, 0];
         }
         if (animated.rightFoot) {
-          animated.rightFoot = [!isLeftBearing ? 0.02 : footTap * 0.7, 0.25, 0];
+          animated.rightFoot = [0.02 + wL * 0.08, -0.16, 0];
         }
       }
 
@@ -2257,100 +2318,59 @@ export function createVrmPet(hostEl, opts = {}) {
       }
     }
     if (poseTo === "aeysaSinging") {
-      // Cadence 128 BPM (pulsation de base 13.404 rad/s)
-      const tempo = t * 13.404;
-      const tempoHalf = tempo * 0.5;
+      // Verrouillage strict sur la phase musicale exacte (95.0 BPM, t0 = 0.316s) : hanches, rebond et talons 100% solidaires
+      const { phi, s, beatImpact } = getAeysaGroove(t);
       const breathe = Math.sin(t * 1.8);
 
-      // 1. Déphasages cinématiques vifs et synchronisés (128 BPM / 64 BPM)
-      const phaseHips = tempoHalf;
-      const phaseSpine = tempoHalf - 0.22;
-      const phaseChest = tempoHalf - 0.40;
-      const phaseHead = tempo - 0.45;
-
-      // 2. Déhanché Signature Aeysa Festival : Bascule latérale Z et rotation Y prononcées avec kick pop
-      const kickCurve = Math.pow(Math.max(0, Math.sin(tempo)), 2.2);
-      const kickPop = kickCurve * 0.08;
-
-      // Bascule latérale Z : déhanché affirmé (la hanche monte d'un côté et descend de l'autre à ~18°)
-      const rawRoll = Math.sin(phaseHips);
-      const hipRoll = rawRoll * 0.32 + (rawRoll > 0 ? kickPop : -kickPop);
-
-      // Rotation Y : projection de la hanche vers l'avant-côté à ~15°
-      const hipSway = Math.cos(phaseHips) * 0.26;
-
-      // Cambrure lombaire féminine sensuelle (bassin en antéversion cambrée permanente)
-      const hipPitch = -0.15 + Math.abs(Math.sin(phaseHips)) * 0.06;
+      // 1. Déhanché synchrone au transfert d'appui (s = +1 → hanche gauche haute en appui, s = -1 → hanche droite haute en appui)
+      const hipRoll = s * 0.16;
+      const hipSway = Math.sin(phi) * 0.10;
+      const hipPitch = -0.09 - beatImpact * 0.06;
 
       if (animated.hips) {
         animated.hips = [hipPitch, hipSway, hipRoll];
       }
 
-      // 3. Compensation de la colonne vertébrale en S (le torse reste élégant et stable pendant que les hanches dansent)
+      // 2. Compensation colonne vertébrale en S (buste stable et centré au-dessus de l'appui)
       if (animated.spine) {
         animated.spine = [
-          0.06 + breathe * 0.015,
+          0.07 + beatImpact * 0.03 + breathe * 0.012,
           -hipSway * 0.65,
-          -hipRoll * 0.85,
+          -hipRoll * 0.82,
         ];
       }
       if (animated.chest) {
         animated.chest = [
-          0.08 + breathe * 0.025,
+          0.06 + beatImpact * 0.02 + breathe * 0.02,
           -hipSway * 0.35,
-          -hipRoll * 0.45,
+          -hipRoll * 0.38,
         ];
       }
 
-      // 4. Tête & Regard : contact visuel caméra captivant et micro-tilts
-      const headNod = Math.sin(phaseHead) * 0.04;
-      const headTilt = Math.cos(tempoHalf) * 0.05;
+      // 3. Tête & Micro calés sur le même kick 95 BPM
+      const headNod = (beatImpact - 0.5) * 0.07;
+      const headTilt = s * 0.04;
       if (animated.head) {
         animated.head = [
-          -0.10 + headNod,
+          -0.08 + headNod,
           hipSway * 0.20,
           headTilt - hipRoll * 0.15,
         ];
       }
       if (animated.neck) {
-        animated.neck = [-0.04, 0.01, 0.01];
+        animated.neck = [-0.03, 0.01, 0.01];
       }
 
-      // 5. Jambes Signature : Stance large, transfert de poids rythmé & genou libre fléchi
-      const isLeftBearing = hipRoll > 0; // la hanche gauche est haute et porte le poids
-      const bearingKnee = 0.12 + kickCurve * 0.04; // genou d'appui presque tendu
-      const freeKnee = 0.46 + kickCurve * 0.08;    // genou libre fléchi vers l'intérieur pour libérer la hanche
+      // 4. Pré-pose jambes neutre ouverte (les angles finaux sont résolus au millimètre par l'IK 2-bones ancré au sol)
+      if (animated.leftUpperLeg) animated.leftUpperLeg = [-0.25, 0.12, 0.20];
+      if (animated.leftLowerLeg) animated.leftLowerLeg = [0.50, 0, 0];
+      if (animated.leftFoot) animated.leftFoot = [-0.15, 0.14, 0];
+      if (animated.rightUpperLeg) animated.rightUpperLeg = [-0.25, -0.12, -0.20];
+      if (animated.rightLowerLeg) animated.rightLowerLeg = [0.50, 0, 0];
+      if (animated.rightFoot) animated.rightFoot = [-0.15, -0.14, 0];
 
-      if (animated.leftUpperLeg) {
-        animated.leftUpperLeg = [
-          isLeftBearing ? 0.04 : -0.18, // cuisse libre avancée
-          -0.14,                         // hanche ouverte en éventail
-          -0.24,                         // stance large et stable
-        ];
-      }
-      if (animated.leftLowerLeg) {
-        animated.leftLowerLeg = [isLeftBearing ? bearingKnee : freeKnee, 0, 0];
-      }
-      if (animated.leftFoot) {
-        animated.leftFoot = [isLeftBearing ? 0.02 : 0.08, -0.22, 0]; // micro-relevé du talon sur pied libre
-      }
-
-      if (animated.rightUpperLeg) {
-        animated.rightUpperLeg = [
-          !isLeftBearing ? 0.04 : -0.18,
-          0.14,
-          0.24,
-        ];
-      }
-      if (animated.rightLowerLeg) {
-        animated.rightLowerLeg = [!isLeftBearing ? bearingKnee : freeKnee, 0, 0];
-      }
-      if (animated.rightFoot) {
-        animated.rightFoot = [!isLeftBearing ? 0.02 : 0.08, 0.22, 0];
-      }
-
-      // 6. Bras droit : Micro tenu délicatement juste devant les lèvres
-      const micBob = Math.sin(tempo) * 0.008;
+      // 5. Bras droit : Micro tenu délicatement juste devant les lèvres (micro-bob calé sur le beat)
+      const micBob = (beatImpact - 0.5) * 0.016;
       if (animated.rightShoulder) {
         animated.rightShoulder = [0.04, 0.02, -0.04];
       }
@@ -2374,44 +2394,26 @@ export function createVrmPet(hostEl, opts = {}) {
       animated.rightLittleProximal = [1.40, 0, 0];
       animated.rightLittleIntermediate = [1.25, 0, 0];
 
-      // 7. Bras gauche : gestuelle expressive de chanteuse (alternance subtile entre plexus et geste d'accueil)
-      const gestureCycle = Math.sin(t * 0.35); // cycle lent de ~18s
-      const isChestHand = gestureCycle > 0;
-      if (isChestHand) {
-        const handBreath = breathe * 0.03;
-        if (animated.leftShoulder) animated.leftShoulder = [0.02, 0.01, 0.02];
-        if (animated.leftUpperArm) {
-          animated.leftUpperArm = [0.26 + handBreath, 0.18, -0.85];
-        }
-        if (animated.leftLowerArm) {
-          animated.leftLowerArm = [0.22, 0.16, -1.35];
-        }
-        if (animated.leftHand) {
-          animated.leftHand = [0.15, 0.12, 0.10];
-        }
-        animated.leftThumbProximal = [0.20, 0.08, 0];
-        animated.leftIndexProximal = [0.22, 0, 0];
-        animated.leftMiddleProximal = [0.25, 0, 0];
-        animated.leftRingProximal = [0.26, 0, 0];
-        animated.leftLittleProximal = [0.22, 0, 0];
-      } else {
-        const openReach = Math.sin(tempoHalf) * 0.04;
-        if (animated.leftShoulder) animated.leftShoulder = [0.03, 0.01, 0.02];
-        if (animated.leftUpperArm) {
-          animated.leftUpperArm = [0.32 + openReach, 0.12, -0.90];
-        }
-        if (animated.leftLowerArm) {
-          animated.leftLowerArm = [0.18, 0.14, -0.95];
-        }
-        if (animated.leftHand) {
-          animated.leftHand = [0.20, 0.08, 0.10];
-        }
-        animated.leftThumbProximal = [0.15, 0, 0];
-        animated.leftIndexProximal = [0.18, 0, 0];
-        animated.leftMiddleProximal = [0.20, 0, 0];
-        animated.leftRingProximal = [0.20, 0, 0];
-        animated.leftLittleProximal = [0.18, 0, 0];
+      // 6. Bras gauche : relâché naturellement le long du flanc gauche (légèrement vers l'avant +Z, JAMAIS dans le dos)
+      const armGroove = s * 0.08;
+      const elbowGroove = (beatImpact - 0.5) * 0.14;
+      if (animated.leftShoulder) animated.leftShoulder = [0.0, 0.0, -0.02];
+      if (animated.leftUpperArm) {
+        // Rz = -1.22 descend le bras le long du flanc avec un léger dégagement ; Ry < 0 oriente légèrement vers l'avant (+Z)
+        animated.leftUpperArm = [0.04, -0.10 - armGroove * 0.5, -1.22 + armGroove * 0.4];
       }
+      if (animated.leftLowerArm) {
+        // Ry < 0 plie naturellement le coude vers l'avant (+Z), jamais vers le dos ; Rz légèrement ouvert
+        animated.leftLowerArm = [0.05, -0.38 - elbowGroove, 0.08];
+      }
+      if (animated.leftHand) {
+        animated.leftHand = [0.04, -0.08, 0.06];
+      }
+      animated.leftThumbProximal = [0.18, 0.08, 0];
+      animated.leftIndexProximal = [0.22, 0, 0];
+      animated.leftMiddleProximal = [0.26, 0, 0];
+      animated.leftRingProximal = [0.28, 0, 0];
+      animated.leftLittleProximal = [0.24, 0, 0];
     }
 
     // Important three-vrm 3.x :
@@ -2446,6 +2448,179 @@ export function createVrmPet(hostEl, opts = {}) {
         node.quaternion.set(r[0], r[1], r[2], r[3]);
       }
     }
+  }
+
+  // ============================================================================
+  // IK 2-bones analytique en espace monde : verrouille les deux pieds à plat au sol
+  // (zéro glissement, zéro flottement, vrai transfert de poids gauche ↔ droite)
+  // ============================================================================
+  const _ikRest = {
+    captured: false,
+    leftAnkleY: 0.075,
+    rightAnkleY: 0.075,
+    leftFootQ: new THREE.Quaternion(),
+    rightFootQ: new THREE.Quaternion(),
+  };
+  const _ikA = new THREE.Vector3();
+  const _ikB = new THREE.Vector3();
+  const _ikC = new THREE.Vector3();
+  const _ikAT = new THREE.Vector3();
+  const _ikU = new THREE.Vector3();
+  const _ikP = new THREE.Vector3();
+  const _ikK = new THREE.Vector3();
+  const _ikV1 = new THREE.Vector3();
+  const _ikV2 = new THREE.Vector3();
+  const _ikQ1 = new THREE.Quaternion();
+  const _ikQ2 = new THREE.Quaternion();
+  const _ikQParent = new THREE.Quaternion();
+  const _ikQCur = new THREE.Quaternion();
+  const _ikQOut = new THREE.Quaternion();
+  const _ikAxisY = new THREE.Vector3(0, 1, 0);
+  const _ikAxisX = new THREE.Vector3(1, 0, 0);
+  const _ikQPitch = new THREE.Quaternion();
+
+  function captureLegIKRest(v) {
+    try {
+      const h = v?.humanoid;
+      if (!h) return;
+      const lf = h.getRawBoneNode?.("leftFoot") || h.getNormalizedBoneNode?.("leftFoot");
+      const rf = h.getRawBoneNode?.("rightFoot") || h.getNormalizedBoneNode?.("rightFoot");
+      if (!lf || !rf) return;
+      v.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(v.scene);
+      const minY = Number.isFinite(box.min.y) ? box.min.y : 0.0;
+      lf.getWorldPosition(_ikA);
+      rf.getWorldPosition(_ikB);
+      // Hauteur réelle de la cheville au-dessus de la plante du pied (garantit semelle à Y = 0.000)
+      _ikRest.leftAnkleY = Math.max(0.03, _ikA.y - minY);
+      _ikRest.rightAnkleY = Math.max(0.03, _ikB.y - minY);
+      lf.getWorldQuaternion(_ikRest.leftFootQ);
+      rf.getWorldQuaternion(_ikRest.rightFootQ);
+      _ikRest.captured = true;
+    } catch (_) { }
+  }
+
+  function solveTwoBoneLegIK(upper, lower, foot, toes, targetWorld, poleDirWorld, flatFootQ, yawOutRad, heelPitchRad) {
+    if (!upper || !lower || !foot || !upper.parent || !lower.parent || !foot.parent) return;
+
+    upper.getWorldPosition(_ikA);
+    lower.getWorldPosition(_ikB);
+    foot.getWorldPosition(_ikC);
+
+    const l1 = _ikA.distanceTo(_ikB);
+    const l2 = _ikB.distanceTo(_ikC);
+    if (l1 < 0.05 || l2 < 0.05) return;
+
+    _ikAT.subVectors(targetWorld, _ikA);
+    const rawDist = _ikAT.length();
+    if (rawDist < 1e-5) return;
+    // Borner d < l1 + l2 - 0.014 : garde TOUJOURS une micro-flexion naturelle (jamais jambe bloquée/tendue raide)
+    const minDist = Math.abs(l1 - l2) + 0.03;
+    const maxDist = (l1 + l2) - 0.014;
+    const d = Math.max(minDist, Math.min(maxDist, rawDist));
+
+    _ikU.copy(_ikAT).divideScalar(rawDist);
+    // Projeter le pôle (vers l'avant +Z et légèrement vers l'extérieur) perpendiculairement à AT
+    const dotPole = poleDirWorld.dot(_ikU);
+    _ikP.copy(poleDirWorld).addScaledVector(_ikU, -dotPole);
+    if (_ikP.lengthSq() < 1e-6) _ikP.set(0, 0, 1);
+    else _ikP.normalize();
+
+    const cosAlpha = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    const alpha = Math.acos(cosAlpha);
+
+    // Position cible exacte du genou en espace monde
+    _ikK.copy(_ikA)
+      .addScaledVector(_ikU, l1 * Math.cos(alpha))
+      .addScaledVector(_ikP, l1 * Math.sin(alpha));
+
+    // 1. Orienter la cuisse (upper) de (B - A) vers (K - A)
+    _ikV1.subVectors(_ikB, _ikA).normalize();
+    _ikV2.subVectors(_ikK, _ikA).normalize();
+    _ikQ1.setFromUnitVectors(_ikV1, _ikV2);
+    upper.parent.getWorldQuaternion(_ikQParent);
+    upper.getWorldQuaternion(_ikQCur);
+    _ikQOut.copy(_ikQ1).multiply(_ikQCur);
+    upper.quaternion.copy(_ikQParent).invert().multiply(_ikQOut);
+    upper.updateMatrixWorld(true);
+
+    // 2. Orienter le tibia (lower) pour poser la cheville (C) exactement sur targetWorld
+    lower.getWorldPosition(_ikB);
+    foot.getWorldPosition(_ikC);
+    _ikV1.subVectors(_ikC, _ikB).normalize();
+    _ikV2.subVectors(targetWorld, _ikB).normalize();
+    _ikQ2.setFromUnitVectors(_ikV1, _ikV2);
+    lower.parent.getWorldQuaternion(_ikQParent);
+    lower.getWorldQuaternion(_ikQCur);
+    _ikQOut.copy(_ikQ2).multiply(_ikQCur);
+    lower.quaternion.copy(_ikQParent).invert().multiply(_ikQOut);
+    lower.updateMatrixWorld(true);
+
+    // 3. Pivot sur l'avant-pied : orientation yawOutRad + bascule plantarflexion (+X = talon levé, orteils au sol)
+    foot.parent.getWorldQuaternion(_ikQParent);
+    _ikQ1.setFromAxisAngle(_ikAxisY, yawOutRad);
+    _ikQPitch.setFromAxisAngle(_ikAxisX, heelPitchRad || 0);
+    _ikQOut.copy(_ikQ1).multiply(_ikQPitch).multiply(flatFootQ);
+    foot.quaternion.copy(_ikQParent).invert().multiply(_ikQOut);
+    foot.updateMatrixWorld(true);
+
+    // 4. Garder les orteils bien à plat sur le sol lorsque le talon se soulève (dorsiflexion des orteils)
+    if (toes && heelPitchRad > 0.01) {
+      toes.parent.getWorldQuaternion(_ikQParent);
+      _ikQOut.copy(_ikQ1).multiply(flatFootQ);
+      toes.quaternion.copy(_ikQParent).invert().multiply(_ikQOut);
+      toes.updateMatrixWorld(true);
+    }
+  }
+
+  const _ikTargetL = new THREE.Vector3();
+  const _ikTargetR = new THREE.Vector3();
+  const _ikPoleL = new THREE.Vector3();
+  const _ikPoleR = new THREE.Vector3();
+
+  function applyGroundedLegIK(v, t) {
+    try {
+      const h = v?.humanoid;
+      if (!h) return;
+      if (!_ikRest.captured) captureLegIKRest(v);
+
+      const lUp = h.getRawBoneNode?.("leftUpperLeg");
+      const lLo = h.getRawBoneNode?.("leftLowerLeg");
+      const lFt = h.getRawBoneNode?.("leftFoot");
+      const lTo = h.getRawBoneNode?.("leftToes");
+      const rUp = h.getRawBoneNode?.("rightUpperLeg");
+      const rLo = h.getRawBoneNode?.("rightLowerLeg");
+      const rFt = h.getRawBoneNode?.("rightFoot");
+      const rTo = h.getRawBoneNode?.("rightToes");
+      if (!lUp || !lLo || !lFt || !rUp || !rLo || !rFt) return;
+
+      v.scene.updateMatrixWorld(true);
+
+      // Même phase musicale exacte (95.0 BPM, t0 = 0.316s) que le déplacement des hanches :
+      // s = +1 (appui GAUCHE) → pied gauche 100% À PLAT (heelPitchL = 0), talon droit LEVÉ au max (31°) !
+      // s = -1 (appui DROITE) → pied droit 100% À PLAT (heelPitchR = 0), talon gauche LEVÉ au max (31°) !
+      // s =  0 (passage milieu) → les deux talons effleurent le sol pendant le transfert de poids !
+      const { s } = getAeysaGroove(t);
+      const footLen = 0.135; // distance cheville → boule de l'avant-pied
+      const heelPitchL = Math.pow(Math.max(0.0, -s), 1.30) * 0.54;
+      const heelPitchR = Math.pow(Math.max(0.0,  s), 1.30) * 0.54;
+
+      // Cinématique exacte de pivot autour de la pointe plantée : quand le talon monte, la cheville monte et avance légèrement
+      const liftYL = footLen * Math.sin(heelPitchL);
+      const fwdZL = footLen * (1.0 - Math.cos(heelPitchL));
+      const liftYR = footLen * Math.sin(heelPitchR);
+      const fwdZR = footLen * (1.0 - Math.cos(heelPitchR));
+
+      _ikTargetL.set(0.185 + fwdZL * 0.20, _ikRest.leftAnkleY + liftYL, 0.015 + fwdZL * 0.97);
+      _ikTargetR.set(-0.185 - fwdZR * 0.20, _ikRest.rightAnkleY + liftYR, -0.015 + fwdZR * 0.97);
+
+      // Pôles des genoux : le genou dont le talon se soulève pointe franchement vers l'avant (comme @aeysamusic)
+      _ikPoleL.set(0.32 - Math.max(0, -s) * 0.16, 0.0, 1.0).normalize();
+      _ikPoleR.set(-0.32 + Math.max(0, s) * 0.16, 0.0, 1.0).normalize();
+
+      solveTwoBoneLegIK(lUp, lLo, lFt, lTo, _ikTargetL, _ikPoleL, _ikRest.leftFootQ, 0.20, heelPitchL);
+      solveTwoBoneLegIK(rUp, rLo, rFt, rTo, _ikTargetR, _ikPoleR, _ikRest.rightFootQ, -0.20, heelPitchR);
+    } catch (_) { }
   }
 
   function updatePoseSystem(t, dt) {
@@ -3041,6 +3216,10 @@ export function createVrmPet(hostEl, opts = {}) {
         if (shouldApplyAndroid) {
           applyAndroidTheme(vrm);
         }
+        // Capturer la hauteur au sol et l'orientation à plat des chevilles en T-pose pour l'IK d'ancrage au sol
+        vrm.scene.updateMatrixWorld(true);
+        captureLegIKRest(vrm);
+
         // Pose idle dès le chargement (sortir du T-pose)
         poseFrom = "idle";
         poseTo = "idle";
@@ -3068,7 +3247,7 @@ export function createVrmPet(hostEl, opts = {}) {
     if (disposed) return;
     animId = requestAnimationFrame(animate);
     const dt = Math.min(0.05, clock.getDelta());
-    const t = clock.elapsedTime;
+    const t = externalMusicTime !== null ? externalMusicTime : clock.elapsedTime;
     if (vrm) {
       if (mixer) {
         mixer.update(dt);
@@ -3112,7 +3291,7 @@ export function createVrmPet(hostEl, opts = {}) {
 
       // 2. Micro-gestes autonomes vivants pendant les pauses sur la barre des tâches
       // Postures calmes et contenues qui restent dans le cadre (bras croisés, réflexion, observation, repos, étirement)
-      if (poseTo === "idle" && poseHoldUntil === 0 && !activeVrmaAction && !isShowing()) {
+      if (poseTo === "idle" && poseHoldUntil === 0 && !activeVrmaAction && !isShowing() && !visioGazeActive && !visioListening) {
         if (t > nextHeartPoseTime) {
           // Petite danse spontanée "Finger Heart" K-Pop 1 à 2 fois par heure (toutes les 25 à 35 minutes)
           nextHeartPoseTime = t + 1500.0 + Math.random() * 600.0;
@@ -3265,13 +3444,10 @@ export function createVrmPet(hostEl, opts = {}) {
         const kickDrop = Math.pow(Math.max(0, Math.sin(tempo)), 1.8) * 0.032;
         vrm.scene.position.y = walkYOffset - (0.075 * dropFactor) - kickDrop;
       } else if (poseTo === "aeysaSinging") {
-        const tempo = t * 13.404;
-        const tempoHalf = tempo * 0.5;
-        // Déport latéral physique (3.2 cm) accompagnant harmonieusement le transfert de poids des hanches
-        vrm.scene.position.x = Math.sin(tempoHalf) * 0.032;
-        // Hauteur Y stable avec micro-amorti dynamique
-        const kickSoft = Math.pow(Math.max(0, Math.sin(tempo)), 2.0) * 0.006;
-        vrm.scene.position.y = walkYOffset - kickSoft;
+        // Phase musicale exacte 95 BPM (t0 = 0.316s) : transfert de poids franc sur le pied à plat + descente sur le beat
+        const { s, beatImpact } = getAeysaGroove(t);
+        vrm.scene.position.x = s * 0.092;
+        vrm.scene.position.y = walkYOffset - (0.042 + beatImpact * 0.062);
       } else if (poseTo === "dance") {
         const danceBounce = Math.abs(Math.sin(t * 6.5)) * 0.012;
         vrm.scene.position.y = walkYOffset + danceBounce;
@@ -3303,13 +3479,51 @@ export function createVrmPet(hostEl, opts = {}) {
         vrm.scene.position.y = walkYOffset;
         vrm.scene.position.x = 0;
       }
-      // Mouse tracking interactif : regard qui suit doucement le curseur de la souris
+      // Suivi du regard : priorité Visio webcam (contact visuel + tête) sinon curseur souris
       mouseNdc.lerp(mouseActive ? targetMouseNdc : new THREE.Vector2(0, 0), Math.min(1.0, dt * 6.0));
+      visioGaze.lerp(visioGazeActive ? targetVisioGaze : new THREE.Vector2(0, 0), Math.min(1.0, dt * 5.0));
       const lookTarget = camera.position.clone();
-      lookTarget.x += mouseNdc.x * 0.40;
-      lookTarget.y += mouseNdc.y * 0.30;
+      if (visioGazeActive) {
+        lookTarget.x += visioGaze.x * 0.55;
+        lookTarget.y += visioGaze.y * 0.38;
+      } else {
+        lookTarget.x += mouseNdc.x * 0.40;
+        lookTarget.y += mouseNdc.y * 0.30;
+      }
       if (vrm.lookAt && typeof vrm.lookAt.lookAt === "function") {
         vrm.lookAt.lookAt(lookTarget);
+      }
+
+      // Micro-présence Visio (suivi tête/cou + inclinaison écoute + hochements conversationnels)
+      const visioNowMs = performance.now();
+      if (visioListening && visioAudioLevel > 0.08 && visioNowMs >= nextAutoNodMs) {
+        triggerVisioNod(0.55 + Math.min(0.45, visioAudioLevel * 0.8), 440);
+        nextAutoNodMs = visioNowMs + 2200 + Math.random() * 1800;
+      }
+      const nodElapsed = visioNowMs - visioNodStartMs;
+      const nodActive = visioNodStartMs > 0 && nodElapsed >= 0 && nodElapsed < visioNodDurationMs;
+      const nodPitch = nodActive
+        ? Math.sin((nodElapsed / visioNodDurationMs) * Math.PI) * 0.13 * visioNodStrength
+        : 0;
+      if ((visioGazeActive || visioListening || nodActive) && !activeVrmaAction && vrm.humanoid) {
+        try {
+          const headNode = vrm.humanoid.getNormalizedBoneNode?.("head");
+          const neckNode = vrm.humanoid.getNormalizedBoneNode?.("neck");
+          const gazeYaw = visioGazeActive ? visioGaze.x * 0.22 : 0;
+          const gazePitch = visioGazeActive ? -visioGaze.y * 0.14 : 0;
+          const listenRoll = visioListening
+            ? visioTiltSign * (0.045 + Math.sin(t * 1.1) * 0.015 + visioAudioLevel * 0.03)
+            : 0;
+          if (neckNode) {
+            neckNode.rotation.y += gazeYaw * 0.42;
+            neckNode.rotation.x += gazePitch * 0.35 + nodPitch * 0.4;
+          }
+          if (headNode) {
+            headNode.rotation.y += gazeYaw * 0.58;
+            headNode.rotation.x += gazePitch * 0.65 + nodPitch * 0.75;
+            headNode.rotation.z += listenRoll;
+          }
+        } catch (_) { }
       }
       const nowMs = performance.now();
       const hasVisemes = activeVisemes && activeVisemes.length > 0;
@@ -3382,6 +3596,10 @@ export function createVrmPet(hostEl, opts = {}) {
       }
       if (typeof vrm.update === "function") {
         vrm.update(dt);
+      }
+      // Verrouillage IK 2-bones des pieds au sol (zéro glissement, zéro flottement, vrai poids sur les appuis)
+      if (!activeVrmaAction && poseTo === "aeysaSinging") {
+        applyGroundedLegIK(vrm, t);
       }
     }
 
@@ -3572,12 +3790,17 @@ export function createVrmPet(hostEl, opts = {}) {
     playVisemes,
     say,
     pulse,
+    setVisioGaze,
+    setVisioListening,
+    triggerVisioNod,
+    triggerVisioBargeIn,
     flip,
     setFraming,
     setCamera,
     setLiveSinging,
     setFacialExpression,
     setMicVisible,
+    setMusicTime,
     setSpeed,
     setPose,
     setHeading,
