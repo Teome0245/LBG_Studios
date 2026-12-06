@@ -162,6 +162,13 @@ var _cli_forced_play: bool = false
 var _snapshot_frames_waited: int = 0
 var _snapshot_taken: bool = false
 
+const StudioRemoteServerScript := preload("res://scripts/studio_remote_server.gd")
+
+# Pont HTTP Gladys (temps réel sans vol de souris)
+var _control_port: int = 8790
+var _control_enabled: bool = true
+var _remote_server: Node = null
+
 func _ready() -> void:
 	_parse_cli_args()
 	_build_ui()
@@ -180,6 +187,13 @@ func _ready() -> void:
 		_cur_time = _cli_forced_time
 	if _cli_forced_play:
 		_set_playing(true)
+
+	if _control_enabled:
+		_remote_server = StudioRemoteServerScript.new()
+		_remote_server.state_provider = Callable(self, "get_remote_state")
+		_remote_server.command_handler = Callable(self, "apply_remote_command")
+		add_child(_remote_server)
+		_remote_server.start_server(_control_port)
 
 func _parse_cli_args() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -209,6 +223,12 @@ func _parse_cli_args() -> void:
 				if i + 1 < args.size():
 					_cli_snapshot_path = args[i + 1]
 					i += 1
+			"--control-port":
+				if i + 1 < args.size():
+					_control_port = clampi(int(args[i + 1]), 1024, 65535)
+					i += 1
+			"--no-control-server":
+				_control_enabled = false
 		i += 1
 
 func _setup_api() -> void:
@@ -1579,6 +1599,28 @@ func _capture_png_interactive() -> void:
 	else:
 		_show_toast("Erreur capture PNG (%d)" % err)
 
+func _capture_png_to_path(out_path: String) -> void:
+	var resolved := out_path
+	if resolved.begins_with("user://"):
+		DirAccess.make_dir_recursive_absolute(resolved.get_base_dir())
+	else:
+		var abs_dir := resolved.get_base_dir()
+		if abs_dir != "":
+			DirAccess.make_dir_recursive_absolute(abs_dir)
+	var prev_markers := _cam_markers_root.visible if _cam_markers_root != null else false
+	if _cam_markers_root != null:
+		_cam_markers_root.visible = false
+	await RenderingServer.frame_post_draw
+	var vp := get_viewport()
+	if vp != null:
+		var tex := vp.get_texture()
+		if tex != null:
+			var img := tex.get_image()
+			if img != null:
+				img.save_png(resolved)
+	if _cam_markers_root != null:
+		_cam_markers_root.visible = prev_markers
+
 func _show_toast(msg: String) -> void:
 	if _toast_label == null:
 		return
@@ -1590,3 +1632,290 @@ func _show_toast(msg: String) -> void:
 		if is_instance_valid(_toast_label):
 			_toast_label.visible = false
 	)
+
+# =========================================================================
+# 5. API PILOTAGE DISTANT GLADYS (HTTP/JSON :8790)
+# =========================================================================
+func get_remote_state() -> Dictionary:
+	var cams_out: Array = []
+	for i in range(_placed_cameras.size()):
+		var pc: Dictionary = _placed_cameras[i]
+		var p: Vector3 = pc["pos"]
+		var tg: Vector3 = pc["target"]
+		cams_out.append({
+			"index": i,
+			"name": String(pc.get("name", "CAM")),
+			"pos": [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)],
+			"target": [snappedf(tg.x, 0.001), snappedf(tg.y, 0.001), snappedf(tg.z, 0.001)],
+			"fov": float(pc.get("fov", 28.0)),
+		})
+	var stage_ids: Array = []
+	for st in STAGE_LIST:
+		stage_ids.append(st["id"])
+	var pose_ids: Array = []
+	for p in POSE_LIST:
+		pose_ids.append(p["id"])
+	var exp_ids: Array = []
+	for e in EXP_LIST:
+		exp_ids.append(e["id"])
+
+	return {
+		"ok": true,
+		"mode": _mode,
+		"stage": _current_stage,
+		"avatar": _current_avatar_file,
+		"avatar_loaded": _avatar != null,
+		"pose": _animator.active_pose,
+		"expression": _exp_preset,
+		"transform": {
+			"x": snappedf(_avatar_pos_x, 0.001),
+			"z": snappedf(_avatar_pos_z, 0.001),
+			"yaw_deg": snappedf(_avatar_yaw_deg, 0.1),
+		},
+		"tints": {
+			"hair_color": _picker_hair.color.to_html(true) if _picker_hair != null else "#ffffffff",
+			"outfit_color": _picker_outfit.color.to_html(true) if _picker_outfit != null else "#ffffffff",
+			"hair_brightness": float(_slider_hair_bright.value) if _slider_hair_bright != null else 1.0,
+			"outfit_brightness": float(_slider_outfit_bright.value) if _slider_outfit_bright != null else 1.0,
+			"height": float(_slider_height.value) if _slider_height != null else 1.0,
+			"head": float(_slider_head.value) if _slider_head != null else 1.0,
+		},
+		"camera": {
+			"preset": _cam_preset,
+			"yaw": snappedf(_cam_yaw, 0.001),
+			"pitch": snappedf(_cam_pitch, 0.001),
+			"dist": snappedf(_cam_dist, 0.001),
+			"look_y": snappedf(_cam_look_y, 0.001),
+			"fov": snappedf(_cam_fov, 0.1),
+			"follow_avatar": _cam_follow_avatar,
+			"active_placed_cam_idx": _active_placed_cam_idx,
+			"placed_cameras": cams_out,
+		},
+		"playing": _is_playing,
+		"time": snappedf(_cur_time, 0.01),
+		"duration": snappedf(_duration, 0.01),
+		"hud_visible": _hud_visible,
+		"available_stages": stage_ids,
+		"available_poses": pose_ids,
+		"available_expressions": exp_ids,
+		"available_cam_presets": CAM_PRESETS.keys(),
+		"scene_profiles": SCENE_PROFILES.size(),
+	}
+
+func apply_remote_command(cmd: Dictionary) -> Dictionary:
+	var action := String(cmd.get("action", "")).strip_edges().to_lower()
+	if action == "":
+		return {"ok": false, "error": "Champ 'action' requis"}
+
+	if action == "batch":
+		var raw_steps = cmd.get("steps", [])
+		if not (raw_steps is Array):
+			return {"ok": false, "error": "'steps' doit être un tableau"}
+		var results: Array = []
+		for step in raw_steps:
+			if step is Dictionary:
+				results.append(apply_remote_command(step))
+			else:
+				results.append({"ok": false, "error": "Étape non objet"})
+		return {"ok": true, "action": "batch", "results": results, "state": get_remote_state()}
+
+	match action:
+		"get_state":
+			return get_remote_state()
+
+		"set_mode":
+			var m := String(cmd.get("mode", "cas")).strip_edges().to_lower()
+			if m != "cas" and m != "choreo":
+				return {"ok": false, "error": "mode invalide (attendu: cas|choreo)"}
+			_set_studio_mode(m)
+			return {"ok": true, "action": action, "mode": _mode}
+
+		"set_stage":
+			var st_id := String(cmd.get("stage", "")).strip_edges()
+			var valid_stage := false
+			for st in STAGE_LIST:
+				if String(st["id"]) == st_id:
+					valid_stage = true
+					break
+			if not valid_stage:
+				return {"ok": false, "error": "stage inconnu: " + st_id}
+			_select_stage_by_id(st_id)
+			return {"ok": true, "action": action, "stage": _current_stage}
+
+		"load_avatar":
+			var av := String(cmd.get("avatar", "")).strip_edges()
+			if av == "":
+				return {"ok": false, "error": "Champ 'avatar' requis"}
+			_select_avatar_by_name(av)
+			return {"ok": true, "action": action, "avatar": _current_avatar_file}
+
+		"set_transform":
+			var nx := float(cmd.get("x", _avatar_pos_x))
+			var nz := float(cmd.get("z", _avatar_pos_z))
+			var nyaw := float(cmd.get("yaw_deg", _avatar_yaw_deg))
+			_set_avatar_stage_transform(nx, nz, nyaw)
+			return {"ok": true, "action": action, "x": _avatar_pos_x, "z": _avatar_pos_z, "yaw_deg": _avatar_yaw_deg}
+
+		"set_pose":
+			var pose_id := String(cmd.get("pose", "")).strip_edges()
+			var valid_pose := false
+			for p in POSE_LIST:
+				if String(p["id"]) == pose_id:
+					valid_pose = true
+					break
+			if not valid_pose:
+				return {"ok": false, "error": "pose inconnue: " + pose_id}
+			_follow_timeline_cam = false
+			_animator.active_pose = pose_id
+			if _avatar != null:
+				_animator.apply(_avatar, _cur_time, 0.0, _exp_preset)
+			return {"ok": true, "action": action, "pose": _animator.active_pose}
+
+		"set_expression":
+			var exp_id := String(cmd.get("expression", "")).strip_edges()
+			var valid_exp := false
+			for e in EXP_LIST:
+				if String(e["id"]) == exp_id:
+					valid_exp = true
+					break
+			if not valid_exp:
+				return {"ok": false, "error": "expression inconnue: " + exp_id}
+			_exp_preset = exp_id
+			if _avatar != null:
+				_animator.apply(_avatar, _cur_time, 0.0, _exp_preset)
+			return {"ok": true, "action": action, "expression": _exp_preset}
+
+		"set_tints":
+			if cmd.has("hair_color") and _picker_hair != null:
+				_picker_hair.color = Color.html(String(cmd["hair_color"]))
+			if cmd.has("outfit_color") and _picker_outfit != null:
+				_picker_outfit.color = Color.html(String(cmd["outfit_color"]))
+			if cmd.has("hair_brightness") and _slider_hair_bright != null:
+				_slider_hair_bright.value = clampf(float(cmd["hair_brightness"]), 0.2, 2.5)
+			if cmd.has("outfit_brightness") and _slider_outfit_bright != null:
+				_slider_outfit_bright.value = clampf(float(cmd["outfit_brightness"]), 0.2, 2.5)
+			if cmd.has("height") and _slider_height != null:
+				_slider_height.value = clampf(float(cmd["height"]), 0.75, 1.25)
+			if cmd.has("head") and _slider_head != null:
+				_slider_head.value = clampf(float(cmd["head"]), 0.70, 1.30)
+			_apply_avatar_tints()
+			return {"ok": true, "action": action}
+
+		"set_camera_preset":
+			var preset_id := String(cmd.get("preset", "")).strip_edges()
+			if not CAM_PRESETS.has(preset_id):
+				return {"ok": false, "error": "preset caméra inconnu: " + preset_id}
+			_active_placed_cam_idx = -1
+			_follow_timeline_cam = false
+			_update_placed_camera_markers_visibility()
+			_rebuild_placed_cameras_ui()
+			_apply_camera_preset(preset_id, true)
+			return {"ok": true, "action": action, "preset": _cam_preset}
+
+		"set_camera_orbit":
+			_active_placed_cam_idx = -1
+			_follow_timeline_cam = false
+			if cmd.has("yaw"): _cam_yaw = float(cmd["yaw"])
+			if cmd.has("pitch"): _cam_pitch = clampf(float(cmd["pitch"]), -1.2, 1.2)
+			if cmd.has("dist"): _cam_dist = clampf(float(cmd["dist"]), 0.6, 12.0)
+			if cmd.has("look_y"): _cam_look_y = clampf(float(cmd["look_y"]), 0.2, 2.2)
+			if cmd.has("fov"): _cam_fov = clampf(float(cmd["fov"]), 15.0, 90.0)
+			if cmd.has("follow_avatar"):
+				_cam_follow_avatar = bool(cmd["follow_avatar"])
+				if _chk_cam_follow_avatar != null:
+					_chk_cam_follow_avatar.button_pressed = _cam_follow_avatar
+			_update_placed_camera_markers_visibility()
+			_rebuild_placed_cameras_ui()
+			_update_camera_transform(0.0)
+			return {"ok": true, "action": action}
+
+		"place_camera":
+			_cam_counter += 1
+			var cam_name := String(cmd.get("name", "CAM %d" % _cam_counter)).strip_edges()
+			if cam_name == "":
+				cam_name = "CAM %d" % _cam_counter
+			var pos := _cam.global_position if _cam != null else Vector3(0.0, 1.2, 3.0)
+			var target := Vector3(_avatar_pos_x, _cam_look_y, _avatar_pos_z)
+			if cmd.get("pos") is Array and (cmd["pos"] as Array).size() == 3:
+				var pa: Array = cmd["pos"]
+				pos = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+			if cmd.get("target") is Array and (cmd["target"] as Array).size() == 3:
+				var ta: Array = cmd["target"]
+				target = Vector3(float(ta[0]), float(ta[1]), float(ta[2]))
+			var fov := clampf(float(cmd.get("fov", _cam_fov)), 15.0, 90.0)
+			_add_placed_camera_entry(cam_name, pos, target, fov, _cam_yaw, _cam_pitch, _cam_dist, _cam_look_y)
+			var new_idx := _placed_cameras.size() - 1
+			if bool(cmd.get("activate", false)):
+				_active_placed_cam_idx = new_idx
+				_follow_timeline_cam = false
+				if not (cmd.get("target") is Array):
+					pass
+				else:
+					_cam_follow_avatar = false
+				_update_placed_camera_markers_visibility()
+				_rebuild_placed_cameras_ui()
+				_update_camera_transform(0.0)
+			return {"ok": true, "action": action, "index": new_idx, "name": cam_name}
+
+		"select_camera":
+			var idx := int(cmd.get("index", -1))
+			if idx < -1 or idx >= _placed_cameras.size():
+				return {"ok": false, "error": "index caméra hors bornes: %d" % idx}
+			_active_placed_cam_idx = idx
+			_follow_timeline_cam = false
+			if cmd.has("follow_avatar"):
+				_cam_follow_avatar = bool(cmd["follow_avatar"])
+			_update_placed_camera_markers_visibility()
+			_rebuild_placed_cameras_ui()
+			_update_camera_transform(0.0)
+			return {"ok": true, "action": action, "active_placed_cam_idx": _active_placed_cam_idx}
+
+		"clear_cameras":
+			_clear_placed_cameras()
+			return {"ok": true, "action": action}
+
+		"apply_profile":
+			var p_idx := int(cmd.get("index", 0))
+			if p_idx < 0 or p_idx >= SCENE_PROFILES.size():
+				return {"ok": false, "error": "index profil hors bornes"}
+			_apply_scene_profile(p_idx)
+			return {"ok": true, "action": action, "profile": SCENE_PROFILES[p_idx]["label"]}
+
+		"set_hud":
+			_set_hud_visible(bool(cmd.get("visible", true)))
+			return {"ok": true, "action": action, "hud_visible": _hud_visible}
+
+		"set_playing":
+			if cmd.has("time"):
+				_cur_time = maxf(0.0, float(cmd["time"]))
+				_evaluate_timeline_at(_cur_time)
+			_set_playing(bool(cmd.get("playing", false)))
+			return {"ok": true, "action": action, "playing": _is_playing, "time": _cur_time}
+
+		"save_preset":
+			_save_studio_preset()
+			return {"ok": true, "action": action, "path": ProjectSettings.globalize_path(PRESET_SAVE_PATH)}
+
+		"load_preset":
+			_load_studio_preset()
+			return {"ok": true, "action": action}
+
+		"reset":
+			_reset_studio_preset()
+			return {"ok": true, "action": action}
+
+		"capture_snapshot":
+			var dt := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
+			var raw_path := String(cmd.get("path", "")).strip_edges()
+			if raw_path == "":
+				raw_path = "user://captures/lbg_studio_%s.png" % dt
+			_capture_png_to_path(raw_path)
+			return {
+				"ok": true,
+				"action": action,
+				"path": ProjectSettings.globalize_path(raw_path),
+				"scheduled": true,
+			}
+
+		_:
+			return {"ok": false, "error": "Action inconnue: " + action}

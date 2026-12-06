@@ -243,6 +243,72 @@
           "label": "Aeysa 3D Mocap",
           "file": "aeysa_mocap_3d.vrma",
           "ms": 20000
+        },
+        {
+          "id": "roll_n_rock",
+          "label": "Roll 'n' Rock (MMD)",
+          "file": "roll_n_rock.vrma",
+          "ms": 33333
+        },
+        {
+          "id": "cmu_modern_pirouette",
+          "label": "Moderne · Pirouette (CMU)",
+          "file": "cmu_modern_pirouette.vrma",
+          "ms": 9333
+        },
+        {
+          "id": "cmu_arabesque_turn",
+          "label": "Moderne · Arabesque (CMU)",
+          "file": "cmu_arabesque_turn.vrma",
+          "ms": 4000
+        },
+        {
+          "id": "cmu_modern_steps",
+          "label": "Moderne · Pas & Tour (CMU)",
+          "file": "cmu_modern_steps.vrma",
+          "ms": 4900
+        },
+        {
+          "id": "cmu_whirl_dance",
+          "label": "Danse · Tourbillon (CMU)",
+          "file": "cmu_whirl_dance.vrma",
+          "ms": 15033
+        },
+        {
+          "id": "cmu_lambada",
+          "label": "Lambada (CMU)",
+          "file": "cmu_lambada.vrma",
+          "ms": 18133
+        },
+        {
+          "id": "cmu_salsa_lead",
+          "label": "Salsa · Solo 1 (CMU)",
+          "file": "cmu_salsa_lead.vrma",
+          "ms": 18667
+        },
+        {
+          "id": "cmu_salsa_follow",
+          "label": "Salsa · Solo 2 (CMU)",
+          "file": "cmu_salsa_follow.vrma",
+          "ms": 18667
+        },
+        {
+          "id": "cmu_breakdance",
+          "label": "Breakdance (CMU)",
+          "file": "cmu_breakdance.vrma",
+          "ms": 6400
+        },
+        {
+          "id": "cmu_charleston_female",
+          "label": "Charleston (CMU)",
+          "file": "cmu_charleston_female.vrma",
+          "ms": 4200
+        },
+        {
+          "id": "cmu_charleston_fancy",
+          "label": "Charleston Fancy (CMU)",
+          "file": "cmu_charleston_fancy.vrma",
+          "ms": 4633
         }
       ]
     }

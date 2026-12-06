@@ -175,7 +175,7 @@ def resolve_visio_candidates(requested_model: str | None = None) -> list[tuple[s
         "no",
         "off",
     )
-    turbo_url = (os.getenv("LBG_OLLAMA_TURBO_URL") or "http://192.168.0.10:11434").strip().rstrip("/")
+    turbo_url = (os.getenv("LBG_OLLAMA_TURBO_URL") or "http://192.168.0.10:8085/v1").strip().rstrip("/")
     turbo_model = (
         req
         or os.getenv("LBG_VISIO_MODEL", "").strip()
@@ -221,6 +221,88 @@ def _trip_turbo_cooldown() -> None:
     except ValueError:
         cd = 90.0
     _TURBO_COOLDOWN_UNTIL = time.time() + cd
+
+
+def _is_openai_base(host: str) -> bool:
+    u = (host or "").strip().rstrip("/")
+    return u.endswith("/v1") or ":8085" in u
+
+
+def _openai_v1_base(host: str) -> str:
+    u = (host or "").strip().rstrip("/")
+    return u if u.endswith("/v1") else f"{u}/v1"
+
+
+def _messages_to_openai(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convertit les messages (dont le champ Ollama `images`) vers le format OpenAI Vision."""
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        role = str(m.get("role") or "user")
+        content = m.get("content") or ""
+        imgs = m.get("images")
+        if isinstance(imgs, list) and imgs:
+            parts: list[dict[str, Any]] = [{"type": "text", "text": str(content)}]
+            for b64 in imgs:
+                if isinstance(b64, str) and b64.strip():
+                    parts.append(
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:image/jpeg;base64,{b64.strip()}"},
+                        }
+                    )
+            out.append({"role": role, "content": parts})
+        else:
+            out.append({"role": role, "content": str(content)})
+    return out
+
+
+async def _stream_single_openai(
+    client: httpx.AsyncClient,
+    *,
+    host: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    num_predict: int,
+    temperature: float,
+) -> AsyncIterator[str]:
+    """Yield chaque fragment texte d'un appel OpenAI-compatible `/v1/chat/completions` streamé."""
+    payload = {
+        "model": model,
+        "messages": _messages_to_openai(messages),
+        "stream": True,
+        "max_tokens": num_predict,
+        "temperature": temperature,
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+    async with client.stream("POST", f"{_openai_v1_base(host)}/chat/completions", json=payload) as resp:
+        if resp.status_code != 200:
+            body_bytes = await resp.aread()
+            detail = body_bytes.decode("utf-8", errors="replace")[:200]
+            raise RuntimeError(f"openai_http_{resp.status_code}:{detail}")
+
+        async for raw_line in resp.aiter_lines():
+            line = raw_line.strip()
+            if not line or line.startswith(":"):
+                continue
+            if line.startswith("data:"):
+                line = line[5:].strip()
+            if not line or line == "[DONE]":
+                if line == "[DONE]":
+                    break
+                continue
+            try:
+                chunk = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(chunk, dict) and chunk.get("error"):
+                raise RuntimeError(f"openai_error:{chunk.get('error')}")
+            choices = chunk.get("choices") if isinstance(chunk, dict) else None
+            if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+                delta = choices[0].get("delta")
+                if isinstance(delta, dict):
+                    tok = delta.get("content")
+                    if isinstance(tok, str) and tok:
+                        yield tok
 
 
 async def _stream_single_ollama(
@@ -311,10 +393,13 @@ async def warmup_visio_model(
                 else httpx.AsyncClient(timeout=timeout)
             )
             async with cm as client:
-                r = await client.post(
-                    f"{host}/api/chat",
-                    json={"model": mdl, "messages": [], "keep_alive": keep_alive},
-                )
+                if _is_openai_base(host):
+                    r = await client.get(f"{_openai_v1_base(host)}/models")
+                else:
+                    r = await client.post(
+                        f"{host}/api/chat",
+                        json={"model": mdl, "messages": [], "keep_alive": keep_alive},
+                    )
             if r.status_code == 200:
                 return {
                     "ok": True,
@@ -385,15 +470,26 @@ async def stream_visio_turn(
                     else httpx.AsyncClient(timeout=timeout)
                 )
                 async with cm as client:
-                    async for tok in _stream_single_ollama(
-                        client,
-                        host=host,
-                        model=mdl,
-                        messages=attempt_msgs,
-                        num_predict=max(48, min(int(num_predict), 512)),
-                        temperature=float(temperature),
-                        keep_alive=keep_alive,
-                    ):
+                    if _is_openai_base(host):
+                        token_iter = _stream_single_openai(
+                            client,
+                            host=host,
+                            model=mdl,
+                            messages=attempt_msgs,
+                            num_predict=max(48, min(int(num_predict), 512)),
+                            temperature=float(temperature),
+                        )
+                    else:
+                        token_iter = _stream_single_ollama(
+                            client,
+                            host=host,
+                            model=mdl,
+                            messages=attempt_msgs,
+                            num_predict=max(48, min(int(num_predict), 512)),
+                            temperature=float(temperature),
+                            keep_alive=keep_alive,
+                        )
+                    async for tok in token_iter:
                         if not started:
                             started = True
                             first_token_ms = int((time.monotonic() - t0) * 1000)

@@ -671,6 +671,8 @@ def main() -> None:
     parser.add_argument("--voice", type=str, default=None, help="Voix TTS optionnelle")
     parser.add_argument("--youtube", action="store_true", help="Publie sur la chaîne YouTube @LBG-p8k")
     parser.add_argument("--privacy", type=str, default="public", choices=["public", "unlisted", "private"])
+    parser.add_argument("--no-fact-check", action="store_true", help="Désactive le fact-checking SearXNG")
+    parser.add_argument("--max-wan-shots", type=int, default=5, help="Nombre max de plans héros Wan 2.2 (défaut: 5)")
     parser.add_argument("--outdir", type=str, default=str(DEFAULT_OUTPUT_DIR))
     args = parser.parse_args()
 
@@ -693,7 +695,12 @@ def main() -> None:
     proj_dir = Path(args.outdir) / run_id
     proj_dir.mkdir(parents=True, exist_ok=True)
 
-    episode = generate_longform_episode(topic=args.topic, target_minutes=args.minutes)
+    episode = generate_longform_episode(
+        topic=args.topic,
+        target_minutes=args.minutes,
+        enable_fact_check=not args.no_fact_check,
+        max_wan_hero_shots=args.max_wan_shots,
+    )
     json_path = proj_dir / "script_long.json"
     md_path = proj_dir / "BROUILLON_A_VALIDER.md"
 

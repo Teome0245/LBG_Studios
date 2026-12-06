@@ -20,21 +20,31 @@ except ImportError:
     httpx_timeout = None  # type: ignore
     Settings = None  # type: ignore
 
-# Rôles dont le modèle doit être sur le nœud light (111).
-_LIGHT_ROLES = frozenset({"reason_router", "reason_json", "reason_fast", "companion"})
+# Rôles dont le modèle doit être sur le nœud light (111) H24.
+_LIGHT_ROLES = frozenset(
+    {
+        "reason_router",
+        "reason_json",
+        "reason_fast",
+        "companion",
+        "reason_default",
+        "reason_forge",
+        "reason_mid",
+        "jobs_planner",
+    }
+)
 
-# Matrice Cortex 2026-09 — `docs/local_llm_route_matrix.md` + `reason_llm.py`.
-# Pas de gemma4:26b / 27B routés ; heavy = gemma-4-abliterated QAT ≤12B.
+# Matrice Cortex 2026 — .110:8085 llama-server (Qwen3-Coder 30B) + .111:11434 Ollama H24.
 _ROLE_DEFAULTS: dict[str, dict[str, str]] = {
     "reason_default": {
         "model_env": "LBG_REASON_LOCAL_MODEL",
         "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
-        "host": "heavy",
+        "host": "light",
     },
     "reason_forge": {
         "model_env": "LBG_REASON_MODEL_FORGE",
         "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
-        "host": "heavy",
+        "host": "light",
     },
     "reason_code": {
         "model_env": "LBG_REASON_MODEL_CODE",
@@ -43,23 +53,23 @@ _ROLE_DEFAULTS: dict[str, dict[str, str]] = {
     },
     "reason_pm": {
         "model_env": "LBG_REASON_MODEL_PM",
-        "default": "huihui_ai/gemma-4-abliterated:12b-qat",
-        "host": "heavy",
+        "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
+        "host": "light",
     },
     "reason_dialogue": {
         "model_env": "LBG_REASON_MODEL_DIALOGUE",
-        "default": "huihui_ai/gemma-4-abliterated:12b-qat",
-        "host": "heavy",
+        "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
+        "host": "light",
     },
     "dialogue_local": {
         "model_env": "LBG_DIALOGUE_LLM_MODEL",
-        "default": "huihui_ai/gemma-4-abliterated:12b-qat",
-        "host": "heavy",
+        "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
+        "host": "light",
     },
     "reason_mid": {
         "model_env": "LBG_REASON_MODEL_MID",
         "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
-        "host": "heavy",
+        "host": "light",
     },
     "reason_router": {
         "model_env": "LBG_REASON_MODEL_ROUTER",
@@ -79,7 +89,7 @@ _ROLE_DEFAULTS: dict[str, dict[str, str]] = {
     "jobs_planner": {
         "model_env": "LBG_JOBS_PLANNER_LLM_MODEL",
         "default": "huihui_ai/gemma-4-abliterated:E4b-qat",
-        "host": "heavy",
+        "host": "light",
     },
     "companion": {
         "model_env": "LBG_COMPANION_LLM_MODEL",
@@ -153,52 +163,90 @@ def _is_local_ollama_base(url: str) -> bool:
     return any(h in u for h in ("192.168.0.110", "192.168.0.111", "127.0.0.1", "localhost"))
 
 
+def _parse_models_payload(data: Any) -> tuple[list[dict[str, Any]], set[str]]:
+    installed: list[dict[str, Any]] = []
+    names: set[str] = set()
+    if not isinstance(data, dict):
+        return installed, names
+    raw_items = data.get("models") or data.get("data") or []
+    for m in raw_items:
+        if not isinstance(m, dict):
+            continue
+        name = str(m.get("name") or m.get("id") or m.get("model") or "").strip()
+        if not name:
+            continue
+        names.add(name)
+        details = m.get("details") if isinstance(m.get("details"), dict) else {}
+        size_raw = m.get("size")
+        try:
+            size_gb = round(int(size_raw or 0) / 1e9, 2)
+        except (TypeError, ValueError):
+            size_gb = 0.0
+        installed.append(
+            {
+                "name": name,
+                "size_gb": size_gb,
+                "params": details.get("parameter_size"),
+                "quant": details.get("quantization_level"),
+                "family": details.get("family"),
+            }
+        )
+    return installed, names
+
+
 async def fetch_ollama_host(
     base_url: str,
     *,
     tier: str,
     read_timeout_s: float,
 ) -> dict[str, Any]:
-    url = f"{str(base_url).rstrip('/')}/api/tags"
+    clean_base = str(base_url).rstrip("/")
+    is_openai_style = ":8085" in clean_base or clean_base.endswith("/v1")
+    if is_openai_style:
+        url = f"{clean_base}/models" if clean_base.endswith("/v1") else f"{clean_base}/v1/models"
+    else:
+        url = f"{clean_base}/api/tags"
+
+    timeout = httpx_timeout(read=read_timeout_s) if httpx_timeout else read_timeout_s
     try:
-        timeout = httpx_timeout(read=read_timeout_s)
         async with httpx.AsyncClient(timeout=timeout) as client:
             r = await client.get(url)
         r.raise_for_status()
-        data = r.json()
-        installed: list[dict[str, Any]] = []
-        names: set[str] = set()
-        for m in data.get("models") or []:
-            if not isinstance(m, dict):
-                continue
-            name = str(m.get("name") or "")
-            if not name:
-                continue
-            names.add(name)
-            details = m.get("details") if isinstance(m.get("details"), dict) else {}
-            installed.append(
-                {
-                    "name": name,
-                    "size_gb": round(int(m.get("size") or 0) / 1e9, 2),
-                    "params": details.get("parameter_size"),
-                    "quant": details.get("quantization_level"),
-                    "family": details.get("family"),
-                }
-            )
+        installed, names = _parse_models_payload(r.json())
         return {
             "ok": True,
             "tier": tier,
-            "base_url": str(base_url).rstrip("/"),
+            "base_url": clean_base,
             "model_count": len(installed),
             "installed": installed,
             "names": sorted(names),
             "error": None,
         }
     except Exception as e:
+        # Fallback auto .110:11434 (Ollama OFF) -> .110:8085 (llama-server natif actif)
+        if tier == "heavy" and "192.168.0.110:11434" in clean_base:
+            alt_base = (os.environ.get("LBG_LLAMA_SERVER_URL") or "http://192.168.0.110:8085/v1").rstrip("/")
+            alt_url = f"{alt_base}/models" if alt_base.endswith("/v1") else f"{alt_base}/v1/models"
+            try:
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    r2 = await client.get(alt_url)
+                r2.raise_for_status()
+                installed, names = _parse_models_payload(r2.json())
+                return {
+                    "ok": True,
+                    "tier": tier,
+                    "base_url": alt_base.removesuffix("/v1"),
+                    "model_count": len(installed),
+                    "installed": installed,
+                    "names": sorted(names),
+                    "error": None,
+                }
+            except Exception:
+                pass
         return {
             "ok": False,
             "tier": tier,
-            "base_url": str(base_url).rstrip("/"),
+            "base_url": clean_base,
             "model_count": 0,
             "installed": [],
             "names": [],
@@ -293,8 +341,9 @@ def _recommendations(
 
 
 def _resolve_heavy_url(settings: Settings) -> str:
-    """Heavy = `.110` — ne jamais confondre avec OLLAMA_BASE_URL light (`.111`)."""
+    """Heavy = `.110:8085` (llama-server Qwen3-Coder 30B) — ne jamais confondre avec `.111`."""
     candidates = [
+        os.environ.get("LBG_LLAMA_SERVER_URL", "").strip(),
         str(getattr(settings, "probe_ollama_heavy_url", "") or "").strip(),
         os.environ.get("PROBE_OLLAMA_HEAVY_URL", "").strip(),
         os.environ.get("LBG_REASON_HEAVY_BASE_URL", "").strip(),
@@ -302,11 +351,8 @@ def _resolve_heavy_url(settings: Settings) -> str:
     ]
     for c in candidates:
         if c:
-            return c.rstrip("/")
-    base = str(getattr(settings, "ollama_base_url", "") or "").strip().rstrip("/")
-    if base and "192.168.0.111" not in base.lower():
-        return base
-    return "http://192.168.0.110:11434"
+            return c.rstrip("/").removesuffix("/v1")
+    return "http://192.168.0.110:8085"
 
 
 def _resolve_light_url(settings: Settings) -> str:

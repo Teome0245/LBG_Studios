@@ -1,19 +1,22 @@
 {
-  "total": 222,
+  "total": 234,
   "categories": {
     "Danses Star Wars Galaxies 🌌": [
       "swg_moonwalk.vrma",
       "swg_poplock_loop.vrma"
     ],
     "Danses & Grooves": [
+      "Aeysa Viking Live (IK 95 BPM).pose",
       "Arms Hip Hop Dance.vrma",
       "Bellydancing.vrma",
       "Breakdance Ready.vrma",
       "Can Can.vrma",
       "Chicken Dance.vrma",
+      "dance.vrma",
       "Dancing Maraschino Step.vrma",
       "Dancing Twerk.vrma",
       "Dancing.vrma",
+      "disco.vrma",
       "Female Dance Pose.vrma",
       "Female Dance Pose1.vrma",
       "Flair.vrma",
@@ -23,17 +26,16 @@
       "Hip Hop Dancing1.vrma",
       "Hip Hop Dancing2.vrma",
       "Hip Hop Dancing3.vrma",
+      "hiphop.vrma",
       "Hokey Pokey.vrma",
       "Jazz Dancing.vrma",
       "Jazz Dancing2.vrma",
       "Jazz Dancing3.vrma",
       "Macarena Dance.vrma",
+      "roll_n_rock.vrma",
+      "salsa.vrma",
       "Samba Dancing.vrma",
       "Samba Dancing1.vrma",
-      "dance.vrma",
-      "disco.vrma",
-      "hiphop.vrma",
-      "salsa.vrma",
       "samba.vrma"
     ],
     "Capoeira & Arts Martiaux": [
@@ -240,6 +242,18 @@
       "relax.vrma",
       "robot.vrma",
       "spin.vrma"
+    ],
+    "Danses Libres CMU 💃": [
+      "cmu_arabesque_turn.vrma",
+      "cmu_breakdance.vrma",
+      "cmu_charleston_fancy.vrma",
+      "cmu_charleston_female.vrma",
+      "cmu_lambada.vrma",
+      "cmu_modern_pirouette.vrma",
+      "cmu_modern_steps.vrma",
+      "cmu_salsa_follow.vrma",
+      "cmu_salsa_lead.vrma",
+      "cmu_whirl_dance.vrma"
     ]
   },
   "all": [

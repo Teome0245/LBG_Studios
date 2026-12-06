@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -373,6 +374,132 @@ async def grep_search(query: str, path: str = ".", max_matches: int = 40) -> dic
         return {"ok": False, "error": f"Erreur de recherche grep : {type(exc).__name__}: {exc}"}
 
 
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_CODE_MODE_BLOCKED_RE = re.compile(
+    r"(?i)(?:\brm\s+-rf\b|\bshutil\.rmtree\b|\bos\.system\b|\bsubprocess\b|\bsudo\b)"
+)
+
+TOOL_CATEGORIES: dict[str, str] = {
+    "read_file": "core_dev",
+    "write_file": "core_dev",
+    "edit_file": "core_dev",
+    "list_dir": "core_dev",
+    "grep_search": "core_dev",
+    "run_command": "core_dev",
+    "lock_file": "core_dev",
+    "unlock_file": "core_dev",
+    "list_locked_files": "core_dev",
+    "search_tools": "core_dev",
+    "run_code_mode": "core_dev",
+    "local_coder_run": "core_dev",
+    "web_search": "research",
+    "pc_list_dir": "windows_pc",
+    "pc_read_document": "windows_pc",
+    "pc_write_document": "windows_pc",
+    "antigravity_list_sessions": "antigravity",
+    "antigravity_read_transcript": "antigravity",
+    "antigravity_run_task": "antigravity",
+    "antigravity_write_relay_handoff": "antigravity",
+    "scrapaltai_world_status": "mmo_world",
+    "create_vrm_avatar_blender": "studio_3d",
+    "convert_3d_to_vrm_blender": "studio_3d",
+    "remix_vrm_avatar_blender": "studio_3d",
+    "build_avatar_shop_pack": "studio_3d",
+    "render_vrm_turntable_360": "studio_3d",
+    "video_to_vrma": "studio_3d",
+    "cinematic_video_pipeline": "studio_3d",
+    "generate_3d_prop_comfyui": "studio_3d",
+    "control_avatar_studio_3d": "studio_3d",
+    "cli_anything_bridge": "desktop_apps",
+    "generate_showcase_10s": "studio_3d",
+    "youtube_outliers_packaging": "studio_3d",
+    "generate_micro_sketch_25s": "studio_3d",
+}
+
+
+def _dedup_consecutive_lines(text: str) -> str:
+    if not text:
+        return ""
+    lines = text.splitlines()
+    out: list[str] = []
+    prev: str | None = None
+    repeat = 1
+    for line in lines:
+        if line == prev:
+            repeat += 1
+        else:
+            if prev is not None:
+                out.append(f"{prev} [×{repeat}]" if repeat > 1 else prev)
+            prev = line
+            repeat = 1
+    if prev is not None:
+        out.append(f"{prev} [×{repeat}]" if repeat > 1 else prev)
+    return "\n".join(out)
+
+
+def _compact_text_block(text: str, *, max_chars: int, head_chars: int, tail_chars: int) -> str:
+    if len(text) <= max_chars:
+        return text
+    omitted = len(text) - head_chars - tail_chars
+    if omitted <= 0:
+        return text[-max_chars:]
+    return f"{text[:head_chars]}\n[... {omitted} caractères omis ...]\n{text[-tail_chars:]}"
+
+
+def _filter_pytest_output(text: str, max_chars: int) -> str:
+    lines = text.splitlines()
+    keep: list[str] = []
+    tail = lines[-25:] if len(lines) > 25 else lines
+    tail_start = max(0, len(lines) - len(tail))
+    for idx, line in enumerate(lines[:tail_start]):
+        low = line.lower()
+        if (
+            idx < 5
+            or "platform " in low
+            or "collected " in low
+            or line.startswith(("FAILED", "ERROR", "E   ", "=== "))
+            or "assertionerror" in low
+            or "short test summary" in low
+        ):
+            keep.append(line)
+    if keep and tail_start > len(keep):
+        keep.append(f"[... {tail_start - len(keep)} lignes intermédiaires omises ...]")
+    joined = "\n".join([*keep, *tail])
+    if len(joined) > max_chars:
+        return _compact_text_block(joined, max_chars=max_chars, head_chars=900, tail_chars=max(500, max_chars - 1000))
+    return joined
+
+
+def compress_cli_output(
+    command: str,
+    stdout: str,
+    stderr: str,
+    *,
+    max_stdout_chars: int = 3500,
+    max_stderr_chars: int = 1800,
+) -> tuple[str, str, dict[str, Any]]:
+    """Nettoie les codes ANSI, déduplique et condense intelligemment les sorties CLI pour économiser le contexte."""
+    raw_len = len(stdout or "") + len(stderr or "")
+    out_clean = _dedup_consecutive_lines(_ANSI_ESCAPE_RE.sub("", stdout or ""))
+    err_clean = _dedup_consecutive_lines(_ANSI_ESCAPE_RE.sub("", stderr or ""))
+
+    cmd_low = (command or "").lower()
+    if len(out_clean) > max_stdout_chars:
+        if "pytest" in cmd_low:
+            out_clean = _filter_pytest_output(out_clean, max_stdout_chars)
+        elif "git diff" in cmd_low:
+            out_clean = _compact_text_block(out_clean, max_chars=max_stdout_chars, head_chars=1800, tail_chars=1500)
+        else:
+            out_clean = _compact_text_block(out_clean, max_chars=max_stdout_chars, head_chars=1200, tail_chars=2100)
+
+    if len(err_clean) > max_stderr_chars:
+        err_clean = _compact_text_block(err_clean, max_chars=max_stderr_chars, head_chars=600, tail_chars=1100)
+
+    compact_len = len(out_clean) + len(err_clean)
+    saved_pct = round(((raw_len - compact_len) / raw_len) * 100.0, 1) if raw_len > 0 else 0.0
+    return out_clean, err_clean, {"raw_chars": raw_len, "compact_chars": compact_len, "saved_pct": max(0.0, saved_pct)}
+
+
 async def run_command(command: str, timeout_s: int = 60, cwd: str | None = None) -> dict[str, Any]:
     """Exécute une commande shell sécurisée dans le workspace."""
     try:
@@ -395,15 +522,141 @@ async def run_command(command: str, timeout_s: int = 60, cwd: str | None = None)
                 pass
             return {"ok": False, "returncode": 124, "error": f"Timeout dépassé ({timeout_s}s)"}
 
+        stdout_c, stderr_c, comp_meta = compress_cli_output(command, stdout, stderr)
         return {
             "ok": (returncode == 0),
             "command": command,
             "returncode": returncode,
-            "stdout": stdout[-4000:],  # Tronquer si sortie massive
-            "stderr": stderr[-2000:],
+            "stdout": stdout_c,
+            "stderr": stderr_c,
+            "compression": comp_meta,
         }
     except Exception as exc:
         return {"ok": False, "returncode": 1, "error": f"Erreur d'exécution commande : {type(exc).__name__}: {exc}"}
+
+
+async def search_tools(query: str = "", category: str | None = None, limit: int = 10) -> dict[str, Any]:
+    """Recherche dynamique d'outils dans le catalogue Gladys par mot-clé ou catégorie."""
+    q_low = (query or "").strip().lower()
+    q_tokens = [tok for tok in re.split(r"[\s,;_/-]+", q_low) if tok]
+    cat_filter = (category or "").strip().lower() or None
+    cap = max(1, min(int(limit), 30))
+
+    scored: list[tuple[int, dict[str, Any]]] = []
+    for entry in OPENAI_TOOLS_SCHEMA:
+        fn = entry.get("function") or {}
+        name = str(fn.get("name") or "").strip()
+        if not name:
+            continue
+        cat = TOOL_CATEGORIES.get(name, "core_dev")
+        if cat_filter and cat.lower() != cat_filter:
+            continue
+        desc = str(fn.get("description") or "")
+        params_obj = fn.get("parameters") or {}
+        props = list((params_obj.get("properties") or {}).keys())
+        required = list(params_obj.get("required") or [])
+
+        score = 0
+        if not q_tokens:
+            score = 1
+        else:
+            name_low = name.lower()
+            desc_low = desc.lower()
+            props_low = " ".join(props).lower()
+            cat_low = cat.lower()
+            for tok in q_tokens:
+                if tok in name_low:
+                    score += 5
+                if tok == cat_low or tok in cat_low:
+                    score += 4
+                if tok in desc_low:
+                    score += 2
+                if tok in props_low:
+                    score += 1
+        if score > 0:
+            scored.append((
+                score,
+                {
+                    "name": name,
+                    "category": cat,
+                    "description": desc,
+                    "required": required,
+                    "params": props,
+                },
+            ))
+
+    scored.sort(key=lambda item: (-item[0], item[1]["name"]))
+    matches = [item[1] for item in scored[:cap]]
+    return {
+        "ok": True,
+        "query": query,
+        "category": category,
+        "count": len(matches),
+        "tools": matches,
+    }
+
+
+async def run_code_mode(code: str, timeout_s: int = 30) -> dict[str, Any]:
+    """Exécute un script Python compact dans la sandbox Code Mode (tools/gladys_code_mode.py)."""
+    src = (code or "").strip()
+    if not src:
+        return {"ok": False, "error": "Le paramètre 'code' est vide."}
+    blocked = _CODE_MODE_BLOCKED_RE.search(src)
+    if blocked:
+        return {
+            "ok": False,
+            "error": f"Code Mode refuse la primitive '{blocked.group(0)}' (usage lecture/sondes/agrégation uniquement).",
+        }
+
+    ws = get_workspace()
+    script_path = (ws / "tools" / "gladys_code_mode.py").resolve()
+    if not script_path.is_file():
+        return {"ok": False, "error": f"Script Code Mode introuvable : {script_path}"}
+
+    bounded_timeout = max(5, min(int(timeout_s), 60))
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable,
+            str(script_path),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        try:
+            stdout_b, stderr_b = await asyncio.wait_for(
+                proc.communicate(input=src.encode("utf-8")),
+                timeout=float(bounded_timeout),
+            )
+        except asyncio.TimeoutError:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            return {"ok": False, "error": f"Timeout Code Mode dépassé ({bounded_timeout}s)"}
+
+        raw_out = stdout_b.decode("utf-8", errors="replace").strip()
+        raw_err = stderr_b.decode("utf-8", errors="replace").strip()
+        try:
+            parsed = json.loads(raw_out) if raw_out else {}
+        except Exception:
+            return {
+                "ok": False,
+                "result": None,
+                "stdout": raw_out[:3500],
+                "stderr": raw_err[:1500],
+                "error": "Sortie JSON Code Mode invalide",
+            }
+
+        return {
+            "ok": bool(parsed.get("success")),
+            "result": parsed.get("result"),
+            "stdout": str(parsed.get("stdout") or "")[:3500],
+            "stderr": str(parsed.get("stderr") or raw_err or "")[:1500],
+            "error": parsed.get("error"),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur Code Mode : {type(exc).__name__}: {exc}"}
 
 
 async def web_search(query: str, limit: int = 5) -> dict[str, Any]:
@@ -658,9 +911,23 @@ async def cinematic_video_pipeline(
     prompt: str = "",
     ref_image: str = "",
     ref_video: str = "",
+    input_video: str = "",
+    style_video: str = "",
+    style_image: str = "",
+    start_sec: float = 0.0,
+    duration_sec: float = 5.0,
+    control_mode: str = "canny",
+    strength: float = 0.85,
+    crop_hud: bool = False,
+    steps: int = 20,
+    seed: int = 42,
+    output_path: str = "",
+    width: int = 512,
+    height: int = 896,
+    frames: int = 81,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Pilote le pipeline vidéo IA local V2 (Wan VACE multi-réf / LTX-2 / SVD-XT sur RTX 3060 .10:8188)."""
+    """Pilote le pipeline vidéo IA local V3 (Wan 2.2 TI2V 5B / Wan VACE / v2v / LTX-2 / SVD-XT sur RTX 3060 .10:8188)."""
     ws = get_workspace()
     script = ws / "tools" / "gladys_cinematic_pipeline.py"
     if not script.is_file():
@@ -674,15 +941,82 @@ async def cinematic_video_pipeline(
     elif act == "generate":
         if not prompt.strip():
             return {"ok": False, "error": "prompt requis pour action='generate'"}
-        cmd = [python_exe, str(script), "generate", "--backend", backend or "auto", "--prompt", prompt]
+        cmd = [
+            python_exe,
+            str(script),
+            "generate",
+            "--backend",
+            backend or "auto",
+            "--prompt",
+            prompt,
+            "--width",
+            str(width),
+            "--height",
+            str(height),
+            "--frames",
+            str(frames),
+            "--steps",
+            str(steps),
+            "--seed",
+            str(seed),
+        ]
         if ref_image:
             cmd.extend(["--ref-image", ref_image])
         if ref_video:
             cmd.extend(["--ref-video", ref_video])
         if dry_run:
             cmd.append("--dry-run")
+    elif act == "v2v":
+        in_vid = (input_video or ref_video).strip()
+        if not in_vid:
+            return {"ok": False, "error": "input_video requis pour action='v2v'"}
+        cmd = [
+            python_exe,
+            str(script),
+            "v2v",
+            "--input-video",
+            in_vid,
+            "--start-sec",
+            str(start_sec),
+            "--duration-sec",
+            str(duration_sec),
+            "--width",
+            str(width if width != 512 else 480),
+            "--height",
+            str(height if height != 896 else 832),
+            "--frames",
+            str(frames),
+            "--steps",
+            str(steps),
+            "--strength",
+            str(strength),
+            "--control-mode",
+            control_mode or "canny",
+            "--seed",
+            str(seed),
+        ]
+        if prompt.strip():
+            cmd.extend(["--prompt", prompt])
+        if style_video.strip():
+            cmd.extend(["--style-video", style_video.strip()])
+        s_img = (style_image or ref_image).strip()
+        if s_img:
+            cmd.extend(["--style-image", s_img])
+        if crop_hud:
+            cmd.append("--crop-hud")
+        if output_path.strip():
+            cmd.extend(["--output", output_path.strip()])
+        if dry_run:
+            cmd.append("--dry-run")
     else:
         cmd = [python_exe, str(script), "capabilities", "--json"]
+
+    proc_timeout = 60.0
+    if not dry_run:
+        if act == "v2v":
+            proc_timeout = 1560.0
+        elif act == "generate":
+            proc_timeout = 600.0
 
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -691,7 +1025,7 @@ async def cinematic_video_pipeline(
             stderr=asyncio.subprocess.PIPE,
             cwd=str(ws),
         )
-        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=60.0)
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=proc_timeout)
         stdout = stdout_b.decode("utf-8", errors="replace").strip()
         stderr = stderr_b.decode("utf-8", errors="replace").strip()
         if proc.returncode != 0:
@@ -699,6 +1033,246 @@ async def cinematic_video_pipeline(
         return json.loads(stdout)
     except Exception as exc:
         return {"ok": False, "error": f"Erreur cinematic_video_pipeline : {type(exc).__name__}: {exc}"}
+
+
+async def generate_3d_prop_comfyui(
+    action: str = "capabilities",
+    image_path: str = "",
+    name: str = "prop_3d",
+    backend: str = "auto",
+    target: str = "mmo",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Pilote l'usine de props 3D (.glb) sur ComfyUI (.10:8188) via Hunyuan3D 2.1 natif ou Direct3D-V3."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_3d_prop_pipeline.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    act = (action or "capabilities").strip().lower()
+    if act == "export-workflows":
+        cmd = [python_exe, str(script), "export-workflows"]
+        timeout_s = 30.0
+    elif act == "generate":
+        if not image_path.strip():
+            return {"ok": False, "error": "image_path requis pour action='generate'"}
+        cmd = [
+            python_exe,
+            str(script),
+            "generate",
+            "--image",
+            image_path,
+            "--name",
+            name or "prop_3d",
+            "--backend",
+            backend or "auto",
+            "--target",
+            target or "mmo",
+        ]
+        if dry_run:
+            cmd.append("--dry-run")
+        timeout_s = 60.0 if dry_run else 390.0
+    else:
+        cmd = [python_exe, str(script), "capabilities"]
+        timeout_s = 30.0
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {
+                "ok": False,
+                "error": f"gladys_3d_prop_pipeline rc={proc.returncode}: {stderr[-300:]}",
+            }
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur generate_3d_prop_comfyui : {type(exc).__name__}: {exc}"}
+
+
+async def cli_anything_bridge(
+    action: str = "status",
+    software: str = "",
+    query: str = "",
+    args: list[str] | None = None,
+    timeout_s: int = 60,
+) -> dict[str, Any]:
+    """Pilote `cli-hub` & `cli-anything-<software>` (.143) pour automatiser LibreOffice, GIMP, FreeCAD, etc."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_cli_anything.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    act = (action or "status").strip().lower()
+    req_timeout = 35.0
+    if act == "list":
+        cmd = [python_exe, str(script), "list"]
+        if query.strip():
+            cmd.extend(["--category", query.strip()])
+    elif act == "search":
+        q = (query or software).strip()
+        if not q:
+            return {"ok": False, "error": "query requis pour action='search'"}
+        cmd = [python_exe, str(script), "search", q]
+    elif act == "install":
+        target_sw = software.strip().lower()
+        if not target_sw:
+            return {"ok": False, "error": "software requis pour action='install'"}
+        cmd = [python_exe, str(script), "install", target_sw]
+        req_timeout = 190.0
+    elif act == "run":
+        target_sw = software.strip().lower()
+        if not target_sw:
+            return {"ok": False, "error": "software requis pour action='run'"}
+        bounded = max(5, min(int(timeout_s), 180))
+        cmd = [python_exe, str(script), "run", target_sw, "--timeout", str(bounded), "--"]
+        if args:
+            cmd.extend([str(a) for a in args])
+        req_timeout = float(bounded + 15)
+    else:
+        cmd = [python_exe, str(script), "status"]
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=req_timeout)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {"ok": False, "error": f"gladys_cli_anything rc={proc.returncode}: {stderr[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur cli_anything_bridge : {type(exc).__name__}: {exc}"}
+
+
+async def control_avatar_studio_3d(
+    action: str = "status",
+    params: dict[str, Any] | None = None,
+    url: str = "",
+) -> dict[str, Any]:
+    """Pilote le Studio 3D Godot natif (`packages/avatar-studio-godot/` :8790) : décor, avatar, pos/angle, poses, caméras, capture PNG."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_avatar_studio_control.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    act = (action or "status").strip().lower()
+    cmd = [python_exe, str(script)]
+    if url.strip():
+        cmd.extend(["--url", url.strip()])
+
+    if act in ("status", "state"):
+        cmd.append("status")
+        req_timeout = 20.0
+    else:
+        cmd.extend(["command", act, "--params-json", json.dumps(params or {}, ensure_ascii=False)])
+        req_timeout = 60.0
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=req_timeout)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {
+                "ok": False,
+                "error": f"gladys_avatar_studio_control rc={proc.returncode}: {stderr[-300:]}",
+            }
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur control_avatar_studio_3d : {type(exc).__name__}: {exc}"}
+
+
+async def generate_showcase_10s(
+    avatar_stem: str = "",
+    image_path: str = "",
+    subject: str = "",
+    preset: str = "avatar_boutique",
+    prompt_shot1: str = "",
+    prompt_shot2: str = "",
+    width: int = 512,
+    height: int = 896,
+    frames_per_shot: int = 121,
+    wait_and_stitch: bool = True,
+    queue_promo: bool = False,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Produit une vidéo Vitrine 10s 9:16 (2x5s enchaînés Wan 2.2 TI2V 5B sur .10:8188) pour un avatar 3D ou une photo produit."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_cinematic_pipeline.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else "python3"
+
+    cmd = [
+        python_exe,
+        str(script),
+        "showcase-10s",
+        "--preset",
+        preset if preset in ("avatar_boutique", "product_fashion", "cyber_hero") else "avatar_boutique",
+        "--width",
+        str(width),
+        "--height",
+        str(height),
+        "--frames-per-shot",
+        str(frames_per_shot),
+    ]
+    if avatar_stem.strip():
+        cmd.extend(["--avatar", avatar_stem.strip()])
+    if image_path.strip():
+        resolved = _resolve_safe_path(image_path.strip())
+        cmd.extend(["--image", str(resolved)])
+    if subject.strip():
+        cmd.extend(["--subject", subject.strip()])
+    if prompt_shot1.strip():
+        cmd.extend(["--prompt-shot1", prompt_shot1.strip()])
+    if prompt_shot2.strip():
+        cmd.extend(["--prompt-shot2", prompt_shot2.strip()])
+    if not wait_and_stitch:
+        cmd.append("--no-wait")
+    if queue_promo:
+        cmd.append("--queue-promo")
+    if dry_run:
+        cmd.append("--dry-run")
+
+    timeout_s = 90.0 if (dry_run or not wait_and_stitch) else 1500.0
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            return {"ok": False, "error": f"showcase_10s rc={proc.returncode}: {stderr[-300:] or stdout[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur generate_showcase_10s : {type(exc).__name__}: {exc}"}
 
 
 async def youtube_outliers_packaging(
@@ -931,6 +1505,580 @@ async def pc_write_document(
     )
 
 
+# ---------------------------------------------------------------------------
+# Pont Antigravity (sessions, transcripts, orchestration CLI, RELAY_HANDOFF.md)
+# ---------------------------------------------------------------------------
+
+_AGY_QUOTA_RE = re.compile(
+    r"(?i)(\bquota\b|rate[\s_-]*limit|\b429\b|resource_exhausted|weekly\s+limit|"
+    r"5h\s+limit|limit\s+remaining|out\s+of\s+credits|ai\s+credit|usage\s+limit|"
+    r"MAX_TOKEN_BUDGET_EXCEEDED)"
+)
+
+
+def _antigravity_brain_dir() -> Path:
+    env_dir = (os.getenv("LBG_ANTIGRAVITY_BRAIN_DIR") or "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    return (Path.home() / ".gemini" / "antigravity" / "brain").resolve()
+
+
+def _extract_last_user_from_transcript(transcript_file: Path, max_chars: int = 180) -> str:
+    if not transcript_file.is_file():
+        return ""
+    try:
+        lines = transcript_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        for raw in reversed(lines[-40:]):
+            raw = raw.strip()
+            if not raw:
+                continue
+            item = json.loads(raw)
+            if isinstance(item, dict) and item.get("type") == "USER_INPUT":
+                txt = str(item.get("content") or "").strip()
+                txt = re.sub(r"</?USER_REQUEST>", "", txt).strip()
+                txt = re.sub(r"\s+", " ", txt)
+                return txt[:max_chars]
+    except Exception:
+        pass
+    return ""
+
+
+async def antigravity_list_sessions(limit: int = 10) -> dict[str, Any]:
+    """Liste les sessions Antigravity récentes depuis ~/.gemini/antigravity/brain (lecture seule)."""
+    brain_dir = _antigravity_brain_dir()
+    if not brain_dir.is_dir():
+        return {"ok": False, "error": f"Dossier Antigravity introuvable : {brain_dir}", "sessions": []}
+
+    cap = max(1, min(int(limit or 10), 30))
+    candidates: list[tuple[float, Path]] = []
+    for entry in brain_dir.iterdir():
+        if not entry.is_dir() or entry.name.startswith("."):
+            continue
+        tr = entry / ".system_generated" / "logs" / "transcript.jsonl"
+        try:
+            mtime = tr.stat().st_mtime if tr.is_file() else entry.stat().st_mtime
+            candidates.append((mtime, entry))
+        except OSError:
+            continue
+
+    candidates.sort(key=lambda t: t[0], reverse=True)
+    sessions: list[dict[str, Any]] = []
+    for mtime, folder in candidates[:cap]:
+        tr = folder / ".system_generated" / "logs" / "transcript.jsonl"
+        sessions.append(
+            {
+                "conversation_id": folder.name,
+                "updated_epoch": int(mtime),
+                "has_transcript": tr.is_file(),
+                "last_user_input": _extract_last_user_from_transcript(tr),
+            }
+        )
+    return {"ok": True, "brain_dir": str(brain_dir), "count": len(sessions), "sessions": sessions}
+
+
+async def antigravity_read_transcript(
+    conversation_id: str = "latest",
+    max_entries: int = 12,
+) -> dict[str, Any]:
+    """Lit un extrait compact du transcript.jsonl d'une conversation Antigravity."""
+    brain_dir = _antigravity_brain_dir()
+    if not brain_dir.is_dir():
+        return {"ok": False, "error": f"Dossier Antigravity introuvable : {brain_dir}"}
+
+    cid = (conversation_id or "latest").strip()
+    if cid == "latest":
+        listed = await antigravity_list_sessions(limit=5)
+        sessions = listed.get("sessions") or []
+        with_tr = [s for s in sessions if s.get("has_transcript")]
+        pick = with_tr[0] if with_tr else (sessions[0] if sessions else None)
+        if not pick:
+            return {"ok": False, "error": "Aucune session Antigravity trouvée."}
+        cid = str(pick["conversation_id"])
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", cid):
+        return {"ok": False, "error": f"conversation_id invalide : {cid}"}
+
+    target_dir = (brain_dir / cid).resolve()
+    if not target_dir.is_relative_to(brain_dir) or target_dir == brain_dir:
+        return {"ok": False, "error": f"Chemin hors périmètre Antigravity : {cid}"}
+
+    tr_file = target_dir / ".system_generated" / "logs" / "transcript.jsonl"
+    if not tr_file.is_file():
+        return {"ok": False, "conversation_id": cid, "error": f"Transcript absent : {tr_file}"}
+
+    cap = max(1, min(int(max_entries or 12), 40))
+    lines = tr_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    entries: list[dict[str, Any]] = []
+    for raw in lines[-cap:]:
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        content = str(obj.get("content") or obj.get("thinking") or "").strip()
+        content = re.sub(r"</?USER_REQUEST>", "", content).strip()
+        content = re.sub(r"\s+", " ", content)
+        entries.append(
+            {
+                "step_index": obj.get("step_index"),
+                "source": obj.get("source") or "",
+                "type": obj.get("type") or "",
+                "status": obj.get("status") or "",
+                "model": obj.get("model") or "",
+                "excerpt": content[:400],
+            }
+        )
+
+    return {
+        "ok": True,
+        "conversation_id": cid,
+        "total_lines": len(lines),
+        "returned": len(entries),
+        "entries": entries,
+    }
+
+
+def _load_claude_sub_env() -> dict[str, str]:
+    """Construit l'environnement de sous-processus Claude Code (.110:8085, ~/.claude/settings.json)."""
+    sub_env = os.environ.copy()
+    settings_path = Path.home() / ".claude" / "settings.json"
+    if settings_path.is_file():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8", errors="replace"))
+            env_block = data.get("env") if isinstance(data, dict) else None
+            if isinstance(env_block, dict):
+                for key, val in env_block.items():
+                    if isinstance(key, str) and isinstance(val, str):
+                        sub_env.setdefault(key, val)
+        except Exception:
+            pass
+    sub_env.setdefault("ANTHROPIC_BASE_URL", os.getenv("LBG_LLAMA_SERVER_URL", "http://192.168.0.110:8085").rstrip("/"))
+    sub_env.setdefault("ANTHROPIC_AUTH_TOKEN", "ollama")
+    if not (sub_env.get("ANTHROPIC_API_KEY") or "").strip():
+        sub_env["ANTHROPIC_API_KEY"] = (sub_env.get("ANTHROPIC_AUTH_TOKEN") or "").strip() or "ollama"
+    return sub_env
+
+
+def _check_llama_110_slot_busy(base_url: str) -> bool:
+    """Sonde `/slots` de llama-server (.110:8085) pour éviter d'empiler une requête sur un slot actif."""
+    if (os.getenv("LBG_LOCAL_CODER_SKIP_SLOT_CHECK") or "").strip() == "1":
+        return False
+    clean_base = (base_url or "").strip().rstrip("/")
+    if clean_base.endswith("/v1"):
+        clean_base = clean_base[:-3].rstrip("/")
+    if not clean_base:
+        return False
+    import urllib.request
+
+    slots_url = f"{clean_base}/slots"
+    try:
+        req = urllib.request.Request(slots_url, method="GET")
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        payload = json.loads(raw)
+        if isinstance(payload, list):
+            return any(isinstance(s, dict) and s.get("is_processing") is True for s in payload)
+    except Exception:
+        return False
+    return False
+
+
+async def local_coder_run(
+    prompt: str,
+    engine: str = "claude",
+    mode: str = "accept-edits",
+    target_files: list[str] | None = None,
+    timeout_s: int = 240,
+) -> dict[str, Any]:
+    """Délègue une tâche de code locale 0 € sur .110:8085 à Claude Code (priorité) ou Cline (secours)."""
+    import shutil
+    import tempfile
+
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None  # type: ignore[assignment]
+
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        return {"ok": False, "error": "Champ 'prompt' requis."}
+
+    safe_engine = (engine or "claude").strip().lower()
+    if safe_engine not in {"claude", "cline"}:
+        return {
+            "ok": False,
+            "error": f"Engine invalide '{engine}' (attendu: claude | cline).",
+        }
+
+    safe_mode = (mode or "accept-edits").strip().lower()
+    if safe_mode not in {"accept-edits", "plan", "auto"}:
+        safe_mode = "accept-edits"
+
+    clean_targets: list[str] = []
+    if isinstance(target_files, list):
+        for item in target_files:
+            if not isinstance(item, str):
+                continue
+            cand = item.strip()
+            if not cand or ".." in Path(cand).parts:
+                continue
+            clean_targets.append(cand)
+
+    full_prompt = (
+        f"Fichiers cibles prioritaires : {', '.join(clean_targets)}\n\n{clean_prompt}"
+        if clean_targets
+        else clean_prompt
+    )
+    bounded_timeout = max(30, min(int(timeout_s or 240), 600))
+    ws = get_workspace()
+    sub_env = _load_claude_sub_env()
+
+    if safe_engine == "claude":
+        bin_path = (os.getenv("LBG_CLAUDE_BIN") or "").strip() or str(Path.home() / ".local" / "bin" / "claude")
+        if not Path(bin_path).is_file():
+            found = shutil.which("claude")
+            if not found:
+                return {"ok": False, "engine": safe_engine, "error": f"Binaire claude introuvable ({bin_path})."}
+            bin_path = found
+        perm_mode = {"accept-edits": "acceptEdits", "plan": "plan", "auto": "auto"}[safe_mode]
+        allowed_tools = {
+            "plan": "Read,Glob,Grep",
+            "accept-edits": "Read,Edit,Write,Glob,Grep",
+            "auto": "Read,Edit,Write,Glob,Grep,Bash",
+        }[safe_mode]
+        cmd = [
+            bin_path,
+            "--bare",
+            "--strict-mcp-config",
+        ]
+        settings_path = Path.home() / ".claude" / "settings.json"
+        if settings_path.is_file():
+            cmd.extend(["--settings", str(settings_path)])
+        cmd.extend([
+            "--permission-mode",
+            perm_mode,
+            "--permission-prompts",
+            "none",
+            "--allowedTools",
+            allowed_tools,
+            "--output-format",
+            "json",
+            "--no-session-persistence",
+            "-p",
+            full_prompt,
+        ])
+    else:
+        bin_path = (os.getenv("LBG_CLINE_BIN") or "").strip() or str(Path.home() / ".local" / "bin" / "cline")
+        if not Path(bin_path).is_file():
+            found = shutil.which("cline")
+            if not found:
+                return {"ok": False, "engine": safe_engine, "error": f"Binaire cline introuvable ({bin_path})."}
+            bin_path = found
+        cmd = [bin_path, "--json", "-c", str(ws)]
+        if safe_mode == "plan":
+            cmd.append("-p")
+        else:
+            cmd.extend(["--auto-approve", "true"])
+        cmd.append(full_prompt)
+
+    slot_base_url = sub_env.get("ANTHROPIC_BASE_URL") or os.getenv("LBG_LLAMA_SERVER_URL", "http://192.168.0.110:8085")
+    if await asyncio.to_thread(_check_llama_110_slot_busy, slot_base_url):
+        return {
+            "ok": False,
+            "busy": True,
+            "slot_busy": True,
+            "engine": safe_engine,
+            "mode": safe_mode,
+            "error": "Le slot .110:8085 est déjà occupé par une autre tâche (ex. Claude/Cline IDE). Réessaie dès qu'il est libre.",
+        }
+
+    lock_env = (os.getenv("LBG_LOCAL_CODER_LOCK_FILE") or "").strip()
+    lock_path = Path(lock_env) if lock_env else (Path(tempfile.gettempdir()) / "lbg_local_coder_110.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_fd = lock_path.open("a+", encoding="utf-8")
+    locked = False
+    if fcntl is not None:
+        try:
+            fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            locked = True
+        except BlockingIOError:
+            lock_fd.close()
+            return {
+                "ok": False,
+                "busy": True,
+                "engine": safe_engine,
+                "mode": safe_mode,
+                "error": "Un agent de code local (Claude/Cline) utilise déjà .110:8085. Réessaie après sa fin.",
+            }
+
+    proc = None
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=str(ws),
+            env=sub_env,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=bounded_timeout)
+        stdout_s = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr_s = stderr_b.decode("utf-8", errors="replace").strip()
+
+        parsed_json: dict[str, Any] | None = None
+        if stdout_s.startswith("{"):
+            try:
+                cand = json.loads(stdout_s)
+                if isinstance(cand, dict):
+                    parsed_json = cand
+            except Exception:
+                parsed_json = None
+
+        result_text = ""
+        is_err = False
+        if parsed_json is not None:
+            is_err = bool(parsed_json.get("is_error"))
+            if "result" in parsed_json and parsed_json.get("result") is not None:
+                result_text = str(parsed_json.get("result") or "")[:4000]
+        else:
+            result_text = stdout_s[:4000]
+
+        ok = proc.returncode == 0 and not is_err
+        err_msg = ""
+        if not ok:
+            if parsed_json and parsed_json.get("error"):
+                err_msg = str(parsed_json.get("error"))[:600]
+            elif is_err and result_text:
+                err_msg = result_text[:600]
+            else:
+                err_msg = stderr_s[:600] or stdout_s[:600] or f"Exit code {proc.returncode}"
+
+        return {
+            "ok": ok,
+            "engine": safe_engine,
+            "mode": safe_mode,
+            "returncode": proc.returncode,
+            "output": parsed_json if parsed_json is not None else stdout_s[:4000],
+            "result_text": result_text,
+            "stderr": stderr_s[:1000],
+            "error": err_msg,
+        }
+    except asyncio.TimeoutError:
+        if proc is not None and proc.returncode is None:
+            try:
+                proc.kill()
+                await proc.wait()
+            except Exception:
+                pass
+        return {
+            "ok": False,
+            "engine": safe_engine,
+            "mode": safe_mode,
+            "error": f"Timeout {safe_engine} CLI après {bounded_timeout} s",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "engine": safe_engine,
+            "mode": safe_mode,
+            "error": f"Erreur exécution {safe_engine} : {type(exc).__name__}: {exc}",
+        }
+    finally:
+        if fcntl is not None and locked:
+            try:
+                fcntl.flock(lock_fd.fileno(), fcntl.LOCK_UN)
+            except Exception:
+                pass
+        try:
+            lock_fd.close()
+        except Exception:
+            pass
+
+
+async def antigravity_run_task(
+    prompt: str,
+    conversation_id: str = "",
+    mode: str = "accept-edits",
+    model: str = "",
+    timeout_s: int = 180,
+) -> dict[str, Any]:
+    """Lance une tâche non interactive via le CLI officiel Antigravity (`agy -p`)."""
+    import shutil
+
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        return {"ok": False, "quota_exhausted": False, "error": "Champ 'prompt' requis."}
+
+    agy_bin = (os.getenv("LBG_AGY_BIN") or "").strip() or str(Path.home() / ".gemini" / "bin" / "agy")
+    if not Path(agy_bin).is_file():
+        found = shutil.which("agy")
+        if not found:
+            return {
+                "ok": False,
+                "quota_exhausted": False,
+                "error": f"Binaire agy introuvable ({agy_bin}).",
+            }
+        agy_bin = found
+
+    allowed_modes = {"accept-edits", "auto", "plan"}
+    safe_mode = mode if mode in allowed_modes else "accept-edits"
+    cmd = [agy_bin, "-p", clean_prompt, "--output-format", "json", "--mode", safe_mode]
+    if conversation_id and conversation_id.strip():
+        cmd.extend(["--resume", conversation_id.strip()])
+    if model and model.strip():
+        cmd.extend(["--model", model.strip()])
+
+    bounded_timeout = max(15, min(int(timeout_s or 180), 600))
+    ws = get_workspace()
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=str(ws),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=bounded_timeout)
+        stdout_s = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr_s = stderr_b.decode("utf-8", errors="replace").strip()
+        combined = f"{stdout_s}\n{stderr_s}".strip()
+        quota_hit = bool(_AGY_QUOTA_RE.search(combined))
+
+        parsed_json: dict[str, Any] | None = None
+        if stdout_s.startswith("{"):
+            try:
+                cand = json.loads(stdout_s)
+                if isinstance(cand, dict):
+                    parsed_json = cand
+            except Exception:
+                parsed_json = None
+
+        resolved_cid = (
+            str(parsed_json.get("conversationId") or parsed_json.get("conversation_id") or "")
+            if parsed_json
+            else ""
+        ) or conversation_id.strip()
+
+        ok = proc.returncode == 0 and not quota_hit
+        err_msg = ""
+        if not ok:
+            err_msg = stderr_s[:600] or stdout_s[:600] or f"Exit code {proc.returncode}"
+
+        return {
+            "ok": ok,
+            "quota_exhausted": quota_hit,
+            "returncode": proc.returncode,
+            "conversation_id": resolved_cid,
+            "output": parsed_json if parsed_json is not None else stdout_s[:4000],
+            "stderr": stderr_s[:1000],
+            "error": err_msg,
+        }
+    except asyncio.TimeoutError:
+        return {
+            "ok": False,
+            "quota_exhausted": False,
+            "conversation_id": conversation_id.strip(),
+            "error": f"Timeout Antigravity CLI après {bounded_timeout} s",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "quota_exhausted": False,
+            "conversation_id": conversation_id.strip(),
+            "error": f"Erreur exécution agy : {type(exc).__name__}: {exc}",
+        }
+
+
+async def antigravity_write_relay_handoff(
+    summary: str,
+    objective: str,
+    actions: str = "",
+    diff_stat: str = "",
+    tests_summary: str = "",
+    conversation_id: str = "",
+    trigger: str = "quota_exhausted",
+    model_used: str = "",
+    status: str = "PENDING_REVIEW",
+) -> dict[str, Any]:
+    """Écrit le fichier de passation normalisé `docs/RELAY_HANDOFF.md` pour reprise dans Antigravity."""
+    from datetime import datetime, timezone
+
+    ws = get_workspace()
+    target = (ws / "docs" / "RELAY_HANDOFF.md").resolve()
+    lock_err = _check_file_lock(target)
+    if lock_err is not None:
+        return lock_err
+
+    safe_status = status.strip().upper() if status and status.strip() else "PENDING_REVIEW"
+    now_str = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    md = "\n".join(
+        [
+            "# Relay Handoff — Gladys → Antigravity",
+            "",
+            f"- **Status:** {safe_status}",
+            f"- **Horodatage:** {now_str}",
+            f"- **Conversation ID:** {conversation_id or 'N/A'}",
+            f"- **Déclencheur:** {trigger or 'quota_exhausted'}",
+            f"- **Modèle local utilisé:** {model_used or 'local'}",
+            "",
+            "## Objectif repris",
+            objective.strip() or "(non spécifié)",
+            "",
+            "## Synthèse du relais",
+            summary.strip() or "(aucune synthèse)",
+            "",
+            "## Actions exécutées",
+            actions.strip() or "- Aucune action outil enregistrée",
+            "",
+            "## État Git / Diff",
+            "```text",
+            (diff_stat or "(aucune modification)").strip(),
+            "```",
+            "",
+            "## Tests & vérifications",
+            tests_summary.strip() or "(non exécuté)",
+            "",
+            "## Instructions de reprise dans Antigravity",
+            "1. Vérifier `git status` et `git diff` sur les fichiers listés ci-dessus.",
+            "2. Valider ou ajuster les changements effectués par le relais local Gladys.",
+            "3. Marquer ce handoff comme relu via `python3 tools/gladys_relay_cli.py ack-handoff`.",
+            "",
+        ]
+    )
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(md, encoding="utf-8")
+    return {
+        "ok": True,
+        "path": str(target),
+        "status": safe_status,
+        "bytes_written": len(md),
+    }
+
+
+async def scrapaltai_world_status(limit: int = 8) -> dict[str, Any]:
+    """Récupère l'état live de Scrapaltaï (prime-hub .246:8787 : horloge, PNJ, événements)."""
+    try:
+        from src.services import world_stream as ws  # type: ignore
+
+        if not callable(getattr(ws, "fetch_world_stream", None)):
+            raise ImportError("stub src.services.world_stream")
+    except ImportError:
+        import world_stream as ws  # type: ignore
+
+    safe_limit = max(1, min(int(limit or 8), 20))
+    data = ws.fetch_world_stream(since=0, limit=safe_limit, use_cache=False)
+    report = ws.format_world_stream_report(data if isinstance(data, dict) else {})
+    events = data.get("events") if isinstance(data, dict) and isinstance(data.get("events"), list) else []
+    return {
+        "ok": bool(isinstance(data, dict) and data.get("ok")),
+        "report": report,
+        "events_count": len(events),
+    }
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
@@ -942,16 +2090,28 @@ TOOL_DISPATCH: dict[str, Any] = {
     "list_dir": list_dir,
     "grep_search": grep_search,
     "run_command": run_command,
+    "search_tools": search_tools,
+    "run_code_mode": run_code_mode,
     "web_search": web_search,
     "pc_list_dir": pc_list_dir,
     "pc_read_document": pc_read_document,
     "pc_write_document": pc_write_document,
+    "antigravity_list_sessions": antigravity_list_sessions,
+    "antigravity_read_transcript": antigravity_read_transcript,
+    "local_coder_run": local_coder_run,
+    "antigravity_run_task": antigravity_run_task,
+    "antigravity_write_relay_handoff": antigravity_write_relay_handoff,
+    "scrapaltai_world_status": scrapaltai_world_status,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
     "remix_vrm_avatar_blender": remix_vrm_avatar_blender,
     "build_avatar_shop_pack": build_avatar_shop_pack,
     "render_vrm_turntable_360": render_vrm_turntable_360,
     "cinematic_video_pipeline": cinematic_video_pipeline,
+    "generate_3d_prop_comfyui": generate_3d_prop_comfyui,
+    "control_avatar_studio_3d": control_avatar_studio_3d,
+    "cli_anything_bridge": cli_anything_bridge,
+    "generate_showcase_10s": generate_showcase_10s,
     "youtube_outliers_packaging": youtube_outliers_packaging,
     "generate_micro_sketch_25s": generate_micro_sketch_25s,
     "video_to_vrma": video_to_vrma,
@@ -1049,6 +2209,36 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "timeout_s": {"type": "integer"},
                 },
                 "required": ["command"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_tools",
+            "description": "Découvre les outils Gladys disponibles (studio_3d, antigravity, windows_pc, core_dev, research) pour les charger à la demande.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "category": {"type": "string"},
+                    "limit": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_code_mode",
+            "description": "Exécute un script Python dans le namespace `gladys` (probe_topology, glob_files, grep_lines, read_text, blast_radius, search, challenge) en une passe.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string"},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["code"],
             },
         },
     },
@@ -1247,15 +2437,103 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "cinematic_video_pipeline",
-            "description": "Pilote ComfyUI RTX 3060 (.10:8188) : capabilities/status/generate en Wan VACE multi-réf, LTX-2 vidéo+audio ou SVD-XT.",
+            "description": "Pilote ComfyUI RTX 3060 (.10:8188) : capabilities/status/generate/v2v (Video-to-Video Wan 2.1 VACE, Wan 2.2 TI2V 5B, LTX-2).",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["status", "capabilities", "generate"]},
-                    "backend": {"type": "string", "enum": ["auto", "wan_vace", "ltx2", "svd_xt"]},
+                    "action": {"type": "string", "enum": ["status", "capabilities", "generate", "v2v"]},
+                    "backend": {"type": "string", "enum": ["auto", "wan22_ti2v", "wan_vace", "ltx2", "svd_xt"]},
                     "prompt": {"type": "string"},
                     "ref_image": {"type": "string"},
                     "ref_video": {"type": "string"},
+                    "input_video": {"type": "string"},
+                    "style_video": {"type": "string"},
+                    "style_image": {"type": "string"},
+                    "start_sec": {"type": "number"},
+                    "duration_sec": {"type": "number"},
+                    "control_mode": {"type": "string", "enum": ["canny", "raw"]},
+                    "strength": {"type": "number"},
+                    "crop_hud": {"type": "boolean"},
+                    "steps": {"type": "integer"},
+                    "seed": {"type": "integer"},
+                    "output_path": {"type": "string"},
+                    "width": {"type": "integer"},
+                    "height": {"type": "integer"},
+                    "frames": {"type": "integer"},
+                    "dry_run": {"type": "boolean"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "generate_3d_prop_comfyui",
+            "description": "Génère un prop ou accessoire 3D (.glb) localement sur ComfyUI (.10:8188) via Hunyuan3D 2.1 natif ou Direct3D-V3 (MMO/kitbash).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["capabilities", "export-workflows", "generate"]},
+                    "image_path": {"type": "string"},
+                    "name": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["auto", "hunyuan3d_v2", "direct3d_v3"]},
+                    "target": {"type": "string", "enum": ["mmo", "shop_cc0", "rd"]},
+                    "dry_run": {"type": "boolean"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "control_avatar_studio_3d",
+            "description": "Pilote la scène 3D temps réel dans Avatar Studio Godot (:8790 sur .143/.10) : status, set_stage, load_avatar, set_transform (x,z,yaw_deg), set_pose, set_expression, set_tints, set_camera_preset, place_camera, select_camera, batch, capture_snapshot.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "description": "status | batch | set_stage | load_avatar | set_transform | set_pose | set_expression | set_tints | set_camera_preset | set_camera_orbit | place_camera | select_camera | set_hud | set_playing | capture_snapshot",
+                    },
+                    "params": {"type": "object"},
+                    "url": {"type": "string"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cli_anything_bridge",
+            "description": "Découvre, installe et pilote en `--json` les logiciels desktop open-source sur .143 via CLI-Anything (LibreOffice, GIMP, Inkscape, FreeCAD, Audacity...).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "list", "search", "install", "run"]},
+                    "software": {"type": "string", "description": "Nom du logiciel (ex: libreoffice, gimp, freecad)"},
+                    "query": {"type": "string"},
+                    "args": {"type": "array", "items": {"type": "string"}},
+                    "timeout_s": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "generate_showcase_10s",
+            "description": "Génère une vidéo Vitrine TikTok/Shorts 10s verticale 9:16 (2x5s enchaînés Wan 2.2 TI2V 5B sur RTX 3060 .10:8188) pour un avatar 3D boutique (ex: LBG_Nova_Valkyrie, Lia_NeonEcho) ou une photo produit.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "avatar_stem": {"type": "string", "description": "Nom dossier avatar vrm_factory (ex: LBG_Nova_Valkyrie, Lia_NeonEcho)"},
+                    "image_path": {"type": "string", "description": "Chemin relatif d'une photo produit ou portrait"},
+                    "subject": {"type": "string"},
+                    "preset": {"type": "string", "enum": ["avatar_boutique", "product_fashion", "cyber_hero"]},
+                    "prompt_shot1": {"type": "string"},
+                    "prompt_shot2": {"type": "string"},
+                    "wait_and_stitch": {"type": "boolean"},
+                    "queue_promo": {"type": "boolean"},
                     "dry_run": {"type": "boolean"},
                 },
             },
@@ -1351,6 +2629,108 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "antigravity_list_sessions",
+            "description": "Liste les sessions Antigravity récentes (lecture seule dans ~/.gemini/antigravity/brain).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "antigravity_read_transcript",
+            "description": "Lit les dernières étapes d'une session Antigravity (conversation_id ou 'latest').",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "conversation_id": {"type": "string"},
+                    "max_entries": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "local_coder_run",
+            "description": (
+                "Délègue une tâche de code locale 0 € sur .110:8085 à Claude Code "
+                "(engine='claude', prioritaire) ou Cline (engine='cline', secours). "
+                "À utiliser AVANT antigravity_run_task pour économiser les tokens cloud."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "prompt": {"type": "string"},
+                    "engine": {"type": "string", "enum": ["claude", "cline"]},
+                    "mode": {"type": "string", "enum": ["accept-edits", "plan", "auto"]},
+                    "target_files": {"type": "array", "items": {"type": "string"}},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["prompt"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "antigravity_run_task",
+            "description": "Exécute une tâche dans Antigravity via `agy -p` et détecte une éventuelle saturation de quota.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "prompt": {"type": "string"},
+                    "conversation_id": {"type": "string"},
+                    "mode": {"type": "string", "enum": ["accept-edits", "auto", "plan"]},
+                    "model": {"type": "string"},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["prompt"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "antigravity_write_relay_handoff",
+            "description": "Écrit le rapport de passation structuré `docs/RELAY_HANDOFF.md` pour reprise dans Antigravity.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string"},
+                    "objective": {"type": "string"},
+                    "actions": {"type": "string"},
+                    "diff_stat": {"type": "string"},
+                    "tests_summary": {"type": "string"},
+                    "conversation_id": {"type": "string"},
+                    "trigger": {"type": "string"},
+                    "model_used": {"type": "string"},
+                    "status": {"type": "string"},
+                },
+                "required": ["summary", "objective"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "scrapaltai_world_status",
+            "description": "Consulte l'état live du monde Scrapaltaï sur prime-hub (.246:8787) : horloge, PNJ, faits marquants.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {"type": "integer", "description": "Nombre max d'événements (défaut 8)."},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -1405,7 +2785,8 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
     """
     # Les outils PC Windows (pc_*) appellent directement l'agent Windows (.10:5005)
     # depuis le serveur Compagnon (.100) qui dispose déjà de LBG_DESKTOP_APPROVAL_TOKEN.
-    if tool_name in ("pc_list_dir", "pc_read_document", "pc_write_document"):
+    # search_tools et scrapaltai_world_status s'exécutent également côté serveur .100.
+    if tool_name in ("pc_list_dir", "pc_read_document", "pc_write_document", "search_tools", "scrapaltai_world_status"):
         return await execute_tool_call_local(tool_name, arguments)
 
     worker_url = (os.getenv("LBG_GLADYS_DEV_WORKER_URL") or "").strip().rstrip("/")
@@ -1425,7 +2806,16 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         headers["X-Gladys-Token"] = token
 
     req_timeout = 90.0
-    if tool_name in (
+    if tool_name == "generate_showcase_10s":
+        req_timeout = 120.0 if (isinstance(parsed_args, dict) and parsed_args.get("dry_run")) else 1550.0
+    elif tool_name == "cinematic_video_pipeline":
+        act = str(parsed_args.get("action") or "").lower() if isinstance(parsed_args, dict) else ""
+        is_dry = bool(parsed_args.get("dry_run")) if isinstance(parsed_args, dict) else False
+        if act == "v2v" and not is_dry:
+            req_timeout = 1600.0
+        elif act == "generate" and not is_dry:
+            req_timeout = 620.0
+    elif tool_name in (
         "build_avatar_shop_pack",
         "remix_vrm_avatar_blender",
         "create_vrm_avatar_blender",
@@ -1436,6 +2826,37 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 500.0
     elif tool_name in ("youtube_outliers_packaging", "generate_micro_sketch_25s"):
         req_timeout = 150.0
+    elif tool_name == "generate_3d_prop_comfyui":
+        req_timeout = 420.0
+    elif tool_name == "control_avatar_studio_3d":
+        req_timeout = 75.0
+    elif tool_name == "cli_anything_bridge":
+        act = parsed_args.get("action") if isinstance(parsed_args, dict) else "status"
+        if act == "install":
+            req_timeout = 210.0
+        else:
+            try:
+                t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 60
+                req_timeout = max(90.0, float(t_arg or 60) + 30.0)
+            except Exception:
+                req_timeout = 90.0
+    elif tool_name == "local_coder_run":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 240
+            req_timeout = max(120.0, float(t_arg or 240) + 30.0)
+        except Exception:
+            req_timeout = 270.0
+    elif tool_name == "antigravity_run_task":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 180
+            req_timeout = max(120.0, float(t_arg or 180) + 30.0)
+        except Exception:
+            req_timeout = 210.0
+    elif isinstance(parsed_args, dict) and tool_name == "run_code_mode":
+        try:
+            req_timeout = max(45.0, float(parsed_args.get("timeout_s") or 30) + 15.0)
+        except Exception:
+            req_timeout = 45.0
     elif isinstance(parsed_args, dict) and tool_name == "run_command":
         try:
             req_timeout = max(90.0, float(parsed_args.get("timeout_s") or 60) + 15.0)

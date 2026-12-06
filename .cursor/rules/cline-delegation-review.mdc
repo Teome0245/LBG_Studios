@@ -1,15 +1,14 @@
 ---
-description: Protocole de délégation de code à Cline (génération) et contrôle par Antigravity/Cursor (supervision/revue)
+description: Protocole automatique de délégation locale (Claude Code priorité, Cline backup, Gladys .10 GPU, Superviseur frugal)
 globs: *
 alwaysApply: true
 ---
 
-# Protocole de Cocréation : Cline (Codeur) ↔ Superviseur (Revue & CI)
+# Protocole de Cocréation & Économie de Tokens (Automatique)
 
-- **Cline (`huihui_ai/qwen3-coder-abliterated:30b` sur `.110`)** : Produit le code pour les mandats ciblés.
-- **Superviseur (Antigravity / Cursor)** :
-  1. Inspecte le `git diff`.
-  2. Effectue la revue critique (null/undefined, robustesse, fuites mémoires, règles LBG).
-  3. Lance la CI et les suites de tests locales.
-  4. Valide et rapporte le résultat à l'utilisateur.
+1. **Claude Code (`ANTHROPIC_API_KEY=ollama claude --bare --strict-mcp-config --settings ~/.claude/settings.json --permission-mode acceptEdits --permission-prompts none --allowedTools "Read,Edit,Write,Glob,Grep" --output-format json --no-session-persistence -p "<mandat>"`)** : Priorité n°1 pour toute tâche de code non triviale (0 €, `.110:8085`, `qwen3-coder:30b`). Vérifier d'abord `GET http://192.168.0.110:8085/slots` (`is_processing: false`).
+2. **Cline (`cline --json -c . --auto-approve true`)** : Second recours (0 €, même `.110:8085`). **Ne jamais lancer `claude` et `cline` simultanément** (mono-slot `.110:8085`).
+3. **Gladys (`.100:5174` / `.10:8085` GPU / `.111`)** : Parallélisable avec `.110:8085` (ops LAN, PC `.10`, Studio 3D, veille). Délègue le code à `local_coder_run` avant d'escalader sur `antigravity_run_task`.
+4. **Superviseur (Antigravity / Cursor)** : Cadre le mandat, inspecte le `git diff`, vérifie robustesse/types/règles LBG, lance la CI (`ruff`, `pytest`, Godot headless) et rapporte brièvement.
+
 

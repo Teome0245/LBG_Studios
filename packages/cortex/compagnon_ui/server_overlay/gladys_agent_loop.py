@@ -40,10 +40,16 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(trouve|cherche|grep)\s+(?:dans\s+le\s+projet|dans\s+les\s+fichiers|le\s+fichier|la\s+fonction|le\s+pattern)\b|"
     r"\b(impl[ée]mente|d[ée]veloppe|fais\s+le\s+code|peux[- ]tu\s+coder|code[- ]moi)\b|"
     r"\b(analyse\s+(?:le\s+d[ée]p[ôo]t|le\s+repo|ce\s+projet|cette\s+erreur|ce\s+bug|ce\s+code))\b|"
-    r"\b(cr[ée]e|g[ée]n[èe]re|fabrique|convertis|remixe|kitbash|ajoute|publie|pr[ée]pare)\s+(?:(?:un|une|le|la|ce|des)\s+)?(?:(?:nouveau|nouvelle|prochain)\s+)?(?:avatar|mod[èe]le|perso|personnage|pnj|vrm|vrma|glb|fbx|pack|boutique|ailes|cornes|katana|cape|visière|jetpack)\b|"
-    r"\b(blender|tripo3d|mpfb2?|kitbash|remix|itch\.io|gumroad|booth)\b.*\b(vrm|vrma|avatar|pnj|glb|personnage|pack|boutique)\b|"
+    r"\b(cr[ée]e|g[ée]n[èe]re|fabrique|convertis|remixe|kitbash|ajoute|publie|pr[ée]pare)\s+(?:(?:un|une|le|la|ce|des)\s+)?(?:(?:nouveau|nouvelle|prochain)\s+)?(?:avatar|mod[èe]le|perso|personnage|pnj|vrm|vrma|glb|fbx|pack|boutique|ailes|cornes|katana|cape|visière|jetpack|prop\s*3d|mesh\s*3d)\b|"
+    r"\b(blender|tripo3d|mpfb2?|kitbash|remix|itch\.io|gumroad|booth|direct3d|vecshape|hunyuan3d|studio\s*3d|avatar\s*studio)\b.*\b(vrm|vrma|avatar|pnj|glb|personnage|pack|boutique|prop|mesh|3d|sc[èe]ne|cam[ée]ra|villa|lounge)\b|"
+    r"\b(villa_terrace|lounge_suite|terrasse\s+villa|sc[èe]ne\s*3d|cam[ée]ra\s*3d)\b|"
     r"(?:^|[\s(\"'«])[A-Za-z]:\\[^\s\"')\]>]+|"
-    r"\b(cursor|antigravity)\s+local\b"
+    r"\b(cursor|antigravity)\s+local\b|"
+    r"\b(relais\s+antigravity|prends?\s+le\s+relais|suis\s+antigravity|orchestre\s+antigravity|"
+    r"relay_handoff|sessions?\s+antigravity|quota\s+antigravity|"
+    r"antigravity_(?:list_sessions|read_transcript|run_task|write_relay_handoff))\b|"
+    r"\b(?:claude\s+code|local_coder_run|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline))|codeur\s+local)\b|"
+    r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b"
     r")"
 )
 
@@ -69,6 +75,8 @@ def is_gladys_dev_agent_request(prompt: str, agent: str | None = None) -> bool:
 # URL par défaut du serveur llama-server H24 sur .110
 DEFAULT_LLAMA_SERVER_URL = os.getenv("LBG_LLAMA_SERVER_URL", "http://192.168.0.110:8085/v1")
 DEFAULT_MODEL_NAME = os.getenv("LBG_LLAMA_MODEL_NAME", "huihui_ai/qwen3-coder-abliterated:30b")
+DEFAULT_FALLBACK_URL = os.getenv("LBG_GLADYS_FALLBACK_URL", "http://192.168.0.111:11434/v1")
+DEFAULT_FALLBACK_MODEL = os.getenv("LBG_GLADYS_FALLBACK_MODEL", "huihui_ai/gemma-4-abliterated:E4b-qat")
 DEFAULT_TURN_TIMEOUT_S = float(os.getenv("LBG_GLADYS_TURN_TIMEOUT_S", "300"))
 
 # État circuit-breaker Mode Turbo GPU (.10)
@@ -162,14 +170,184 @@ async def _resolve_gladys_turbo() -> tuple[str, str] | None:
             return turbo_url, m
     return None
 
-# Prompt système développeur compact (économie de tokens prefill sur 30B local)
-GLADYS_DEV_SYSTEM_PROMPT = """Tu es Gladys, exécutant dev & studio 3D local LBG Studios. Réponds en français, concis, sans morale.
+# Groupes d'outils ciblés (évite d'envoyer les 27 schémas JSON sur chaque appel → 3x moins de prefill)
+TOOL_GROUPS: dict[str, tuple[str, ...]] = {
+    "core_dev": (
+        "read_file",
+        "edit_file",
+        "write_file",
+        "list_dir",
+        "grep_search",
+        "run_command",
+        "lock_file",
+        "unlock_file",
+        "list_locked_files",
+        "run_code_mode",
+        "search_tools",
+    ),
+    "windows_pc": (
+        "pc_list_dir",
+        "pc_read_document",
+        "pc_write_document",
+        "web_search",
+    ),
+    "studio_3d": (
+        "create_vrm_avatar_blender",
+        "control_avatar_studio_3d",
+        "convert_3d_to_vrm_blender",
+        "remix_vrm_avatar_blender",
+        "build_avatar_shop_pack",
+        "render_vrm_turntable_360",
+        "cinematic_video_pipeline",
+        "generate_showcase_10s",
+        "generate_3d_prop_comfyui",
+        "video_to_vrma",
+    ),
+    "youtube_studio": (
+        "youtube_outliers_packaging",
+        "generate_micro_sketch_25s",
+        "generate_showcase_10s",
+        "cinematic_video_pipeline",
+    ),
+    "antigravity": (
+        "local_coder_run",
+        "antigravity_list_sessions",
+        "antigravity_read_transcript",
+        "antigravity_run_task",
+        "antigravity_write_relay_handoff",
+        "read_file",
+        "run_command",
+    ),
+    "local_coder": (
+        "local_coder_run",
+        "read_file",
+        "list_dir",
+        "run_command",
+        "antigravity_run_task",
+        "search_tools",
+    ),
+    "research": (
+        "web_search",
+        "read_file",
+        "list_dir",
+        "grep_search",
+        "run_command",
+        "run_code_mode",
+        "search_tools",
+    ),
+    "desktop_apps": (
+        "cli_anything_bridge",
+        "read_file",
+        "list_dir",
+        "run_code_mode",
+        "search_tools",
+    ),
+    "mmo_world": (
+        "scrapaltai_world_status",
+        "search_tools",
+    ),
+    "video_pipeline": (
+        "cinematic_video_pipeline",
+        "generate_showcase_10s",
+        "video_to_vrma",
+        "search_tools",
+    ),
+}
+
+_WIN_PC_RE = re.compile(r"(?i)(?:[A-Za-z]:\\|\bpc_(?:list_dir|read_document|write_document)\b|\b(?:cv|docx|odt|pdf)\b.*\b(?:windows|documents|pc)\b)")
+_ANTIGRAVITY_TOOLS_RE = re.compile(r"(?i)\b(antigravity|relay_handoff|relais\s+antigravity|handoff|transcript|sessions?\s+antigravity)\b")
+_VIDEO_PIPELINE_TOOLS_RE = re.compile(
+    r"(?i)\b(comfyui|wan\s*2|vace|ltx-?2|showcase|video_to_vrma|"
+    r"vid[ée]o\s+(?:vers|to|en)\s+vid[ée]o|video[- ]to[- ]video)\b"
+)
+_STUDIO_3D_TOOLS_RE = re.compile(
+    r"(?i)\b(vrm|vrma|glb|fbx|blender|mpfb2?|kitbash|remix|turntable|pack\s+boutique|itch\.io|gumroad|booth|"
+    r"prop\s*3d|direct3d|vecshape|hunyuan3d|mesh\s*3d|"
+    r"studio\s*3d|avatar\s*studio|sc[èe]ne\s*3d|cam[ée]ra\s*3d|villa_terrace|lounge_suite|terrasse\s+villa)\b"
+)
+_YOUTUBE_TOOLS_RE = re.compile(r"(?i)\b(youtube|outliers|hooks?|r[eé]tention|micro[- ]?sketch|tiktok|showcase)\b")
+_DESKTOP_APPS_RE = re.compile(
+    r"(?i)\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity|drawio|obsidian|kdenlive|krita)\b"
+)
+_RESEARCH_TOOLS_RE = re.compile(r"(?i)\b(web_search|cherche\s+sur\s+le\s+web|recherche\s+web|actualit[eé]s?|internet)\b")
+_MMO_WORLD_TOOLS_RE = re.compile(r"(?i)\b(scrapalta[ïi]|lost\s+heaven|pnj|prime[- ]hub|:8787)\b")
+_LOCAL_CODER_TOOLS_RE = re.compile(
+    r"(?i)\b(claude(?:\s+code)?|cline|local_coder_run|codeur\s+local|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline)))\b"
+)
+
+
+def select_tools_for_prompt(
+    prompt: str,
+    *,
+    max_tools: int = 10,
+    recent_turns: list[dict[str, Any]] | None = None,
+) -> tuple[str, ...]:
+    """Sélectionne dynamiquement un sous-ensemble compact (4..10 outils) adapté au prompt."""
+    text = (prompt or "").strip()
+    matched_groups: list[str] = []
+
+    def _collect(probe_text: str) -> None:
+        if _WIN_PC_RE.search(probe_text) and "windows_pc" not in matched_groups:
+            matched_groups.append("windows_pc")
+        if _ANTIGRAVITY_TOOLS_RE.search(probe_text) and "antigravity" not in matched_groups:
+            matched_groups.append("antigravity")
+        if _LOCAL_CODER_TOOLS_RE.search(probe_text) and "local_coder" not in matched_groups:
+            matched_groups.append("local_coder")
+        if _VIDEO_PIPELINE_TOOLS_RE.search(probe_text) and "video_pipeline" not in matched_groups:
+            matched_groups.append("video_pipeline")
+        if _STUDIO_3D_TOOLS_RE.search(probe_text) and "studio_3d" not in matched_groups:
+            matched_groups.append("studio_3d")
+        if _YOUTUBE_TOOLS_RE.search(probe_text) and "youtube_studio" not in matched_groups:
+            matched_groups.append("youtube_studio")
+        if _DESKTOP_APPS_RE.search(probe_text) and "desktop_apps" not in matched_groups:
+            matched_groups.append("desktop_apps")
+        if _RESEARCH_TOOLS_RE.search(probe_text) and "research" not in matched_groups:
+            matched_groups.append("research")
+        if _MMO_WORLD_TOOLS_RE.search(probe_text) and "mmo_world" not in matched_groups:
+            matched_groups.append("mmo_world")
+
+    _collect(text)
+    if recent_turns and (len(text) <= 80 or not matched_groups):
+        ctx_parts = [
+            str(t.get("content") or t.get("response") or t.get("text") or "")[:600]
+            for t in recent_turns[-2:]
+            if isinstance(t, dict)
+        ]
+        if ctx_parts:
+            _collect("\n".join(ctx_parts))
+
+    selected: list[str] = []
+    for gname in matched_groups:
+        for name in TOOL_GROUPS.get(gname, ()):
+            if name not in selected:
+                selected.append(name)
+
+    if not selected:
+        for name in TOOL_GROUPS.get("core_dev", ()):
+            if name not in selected:
+                selected.append(name)
+        if "web_search" not in selected:
+            selected.append("web_search")
+
+    result = selected[:max_tools]
+    if "search_tools" not in result and max_tools > 0:
+        if len(result) < max_tools:
+            result.append("search_tools")
+        else:
+            result[-1] = "search_tools"
+    return tuple(result)
+
+
+# Prompt système développeur compact unifié (Lia / Gladys)
+GLADYS_DEV_SYSTEM_PROMPT = """Tu es Lia / Gladys, cerveau technique et exécutant local de LBG Studios (pour Stève / Teome). Réponds en français, concis, direct, sans morale ni blabla.
 Règles :
-1. Lis la portion ciblée (read_file) avant d'éditer.
-2. Après edit_file/write_file, lance toujours le test ou diff (run_command : pytest/ruff/git diff).
-3. Studio 3D/Vidéo/YouTube : create_vrm_avatar_blender (CC0), remix_vrm_avatar_blender (kitbash), build_avatar_shop_pack (pack boutique complet), render_vrm_turntable_360 (turntable 360° split-screen + sheet 4 vues), convert_3d_to_vrm_blender, cinematic_video_pipeline (Wan VACE / LTX-2 sur .10:8188), youtube_outliers_packaging (outliers/bending/audit/21 hooks/retention/plan), generate_micro_sketch_25s (micro-sketch 25s 0 dialogue + 8 plans ComfyUI).
-4. Respecte les File Locks (lock_file/unlock_file/list_locked_files) : ne contourne jamais un fichier verrouillé. Ne conclus qu'après un test vert ou un échec explicite. Pas de blabla.
-5. Documents PC Windows (chemins C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document et pc_write_document (qui gèrent .txt, .md, .docx, .odt, .rtf, .pdf via l'agent Windows .10:5005), jamais read_file/list_dir Linux ni pytest/git diff."""
+1. Lis la portion ciblée (read_file) avant toute édition et respecte les File Locks.
+2. Après edit_file/write_file, valide toujours via run_command (ruff / pytest / git diff).
+3. Documents PC Windows (C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document.
+4. Ne simule jamais un résultat : exécute les outils fournis et ne conclus qu'avec des faits observés.
+5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
+6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
+7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), délègue d'abord à local_coder_run (Claude Code 0 € en priorité, Cline en secours sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale."""
 
 
 def _timeline_step(
@@ -189,6 +367,107 @@ def _timeline_step(
     }
 
 
+async def _is_heavy_slot_busy(api_base_url: str) -> bool:
+    """Vérifie rapidement (1,2 s) si le slot unique de llama-server (.110:8085) est déjà occupé."""
+    root = api_base_url.rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(1.2, connect=0.8)) as client:
+            resp = await client.get(f"{root}/slots")
+        if resp.status_code != 200:
+            return False
+        slots = resp.json()
+        if isinstance(slots, list):
+            return any(isinstance(s, dict) and bool(s.get("is_processing")) for s in slots)
+    except Exception:
+        return False
+    return False
+
+
+async def _pick_fast_relay_gpu() -> tuple[str, str] | None:
+    """Choisit un modèle rapide sur .10:8085/v1 (llama-server CUDA) si disponible pour le relais."""
+    raw_base = (
+        _gladys_turbo_url()
+        or os.getenv("LBG_OLLAMA_TURBO_URL", "").strip()
+        or "http://192.168.0.10:8085/v1"
+    ).rstrip("/")
+    base = raw_base if raw_base.endswith("/v1") else f"{raw_base}/v1"
+    if time.time() < _TURBO_COOLDOWN_UNTIL:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(1.5, connect=1.0)) as client:
+            resp = await client.get(f"{base}/models")
+        if resp.status_code != 200:
+            return None
+        payload = resp.json()
+    except Exception:
+        return None
+
+    raw_items = payload.get("data") or payload.get("models") or []
+    available: list[str] = []
+    for item in raw_items:
+        if isinstance(item, dict):
+            mid = item.get("id") or item.get("name") or item.get("model")
+            if isinstance(mid, str) and mid.strip():
+                available.append(mid.strip())
+    if not available:
+        return None
+
+    for preferred in ("gemma4-e4b-96k:latest", "huihui_ai/gemma-4-abliterated:E4b-qat"):
+        if preferred in available:
+            return base, preferred
+    return base, available[0]
+
+
+async def _wait_for_heavy_slot_free(
+    api_base_url: str,
+    max_wait_s: float,
+    poll_s: float = 3.0,
+) -> bool:
+    """Attend jusqu'à `max_wait_s` secondes que le slot .110:8085 se libère."""
+    deadline = time.time() + max(0.0, max_wait_s)
+    while time.time() < deadline:
+        await asyncio.sleep(min(poll_s, max(0.2, deadline - time.time())))
+        if not await _is_heavy_slot_busy(api_base_url):
+            return True
+    return False
+
+
+_LIGHT_FALLBACK_CORE_TOOLS: tuple[str, ...] = (
+    "read_file",
+    "list_dir",
+    "grep_search",
+    "run_command",
+    "search_tools",
+)
+
+
+def _trim_tools_for_light_fallback(
+    active_tools: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Réduit le nombre de schémas d'outils sur le fallback CPU .111 pour éviter les ReadTimeout."""
+    if len(active_tools) <= 5:
+        names = {
+            str(t.get("function", {}).get("name"))
+            for t in active_tools
+            if t.get("function", {}).get("name")
+        }
+        return active_tools, names
+    priority = [
+        t
+        for t in active_tools
+        if t.get("function", {}).get("name") in _LIGHT_FALLBACK_CORE_TOOLS
+    ]
+    trimmed = priority[:5] if priority else active_tools[:5]
+    names = {
+        str(t.get("function", {}).get("name"))
+        for t in trimmed
+        if t.get("function", {}).get("name")
+    }
+    return trimmed, names
+
+
 async def run_gladys_dev_agent(
     prompt: str,
     *,
@@ -198,29 +477,55 @@ async def run_gladys_dev_agent(
     timeout_per_turn_s: float = DEFAULT_TURN_TIMEOUT_S,
     api_base_url: str = DEFAULT_LLAMA_SERVER_URL,
     model: str = DEFAULT_MODEL_NAME,
+    tools_subset: tuple[str, ...] | list[str] | None = None,
+    system_prompt_override: str | None = None,
+    prefer_fast_relay: bool = True,
+    wait_for_heavy_slot_s: float = 0.0,
 ) -> dict[str, Any]:
-    """Exécute la boucle agentique complète Gladys avec tool-calling."""
+    """Exécute la boucle agentique complète Gladys avec tool-calling ciblé."""
     t_start = time.time()
     workspace_path = await get_active_workspace_label()
+    chosen_names = (
+        tuple(tools_subset)
+        if tools_subset is not None
+        else select_tools_for_prompt(prompt, recent_turns=recent_turns)
+    )
+    schema_by_name = {
+        str(t.get("function", {}).get("name")): t
+        for t in OPENAI_TOOLS_SCHEMA
+        if t.get("function", {}).get("name")
+    }
+    allowed_set = set(chosen_names)
+    active_tools = [
+        t
+        for t in OPENAI_TOOLS_SCHEMA
+        if t.get("function", {}).get("name") in allowed_set
+    ]
+    active_tool_names = {
+        str(t.get("function", {}).get("name"))
+        for t in active_tools
+        if t.get("function", {}).get("name")
+    }
     timeline: list[dict[str, Any]] = [
         _timeline_step(
             kind="plan",
-            label="Démarrage Gladys Dev Agent",
-            detail=f"Workspace actif : {workspace_path}",
+            label="Démarrage Cerveau Outillé Lia/Gladys",
+            detail=f"Workspace : {workspace_path} · {len(active_tools)} outils ciblés",
         )
     ]
 
+    sys_prompt = (system_prompt_override or "").strip() or GLADYS_DEV_SYSTEM_PROMPT
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": GLADYS_DEV_SYSTEM_PROMPT}
+        {"role": "system", "content": sys_prompt}
     ]
 
-    # Injection du contexte récent (2 derniers tours pour la continuité)
+    # Injection du contexte récent (6 derniers tours pour la continuité)
     if recent_turns:
-        for turn in recent_turns[-2:]:
+        for turn in recent_turns[-6:]:
             r = turn.get("role")
             c = turn.get("content") or turn.get("response") or turn.get("text")
             if r in ("user", "assistant") and c:
-                messages.append({"role": r, "content": str(c)[:1500]})
+                messages.append({"role": r, "content": str(c)[:1200]})
 
     messages.append({"role": "user", "content": prompt})
 
@@ -234,6 +539,7 @@ async def run_gladys_dev_agent(
     active_model = model
     active_timeout_s = timeout_per_turn_s
     using_turbo = False
+    used_light_fallback = False
 
     if api_base_url == DEFAULT_LLAMA_SERVER_URL:
         turbo_pick = await _resolve_gladys_turbo()
@@ -248,6 +554,50 @@ async def run_gladys_dev_agent(
                     detail=f"{active_model} @ {active_url}",
                 )
             )
+        elif prefer_fast_relay and await _is_heavy_slot_busy(api_base_url):
+            slot_freed = False
+            if wait_for_heavy_slot_s > 0:
+                slot_freed = await _wait_for_heavy_slot_free(api_base_url, wait_for_heavy_slot_s)
+                if slot_freed:
+                    timeline.append(
+                        _timeline_step(
+                            kind="plan",
+                            label="Slot .110:8085 libéré",
+                            detail=f"Reprise Qwen3-Coder 30B ({active_model})",
+                        )
+                    )
+            if not slot_freed:
+                fast_pick = await _pick_fast_relay_gpu()
+                if fast_pick is not None:
+                    active_url, active_model = fast_pick
+                    try:
+                        active_timeout_s = max(
+                            45.0, float(os.getenv("LBG_GLADYS_RELAY_GPU_TIMEOUT_S", "75.0"))
+                        )
+                    except ValueError:
+                        active_timeout_s = 75.0
+                    using_turbo = True
+                    timeline.append(
+                        _timeline_step(
+                            kind="plan",
+                            label="Relais rapide GPU (.10) actif (.110 occupé)",
+                            detail=f"{active_model} @ {active_url}",
+                        )
+                    )
+                elif DEFAULT_FALLBACK_URL and api_base_url.rstrip("/") != DEFAULT_FALLBACK_URL.rstrip("/"):
+                    active_url = DEFAULT_FALLBACK_URL
+                    active_model = DEFAULT_FALLBACK_MODEL
+                    active_timeout_s = min(timeout_per_turn_s, 180.0)
+                    used_light_fallback = True
+                    if tools_subset is None:
+                        active_tools, active_tool_names = _trim_tools_for_light_fallback(active_tools)
+                    timeline.append(
+                        _timeline_step(
+                            kind="plan",
+                            label="Relais H24 (.111) actif (.110 occupé, .10 off)",
+                            detail=f"{active_model} @ {active_url} ({len(active_tools)} outils)",
+                        )
+                    )
 
     async def _post_completion(
         url: str,
@@ -261,19 +611,22 @@ async def run_gladys_dev_agent(
         t_call = time.time()
         res_json: dict[str, Any] | None = None
 
-        for attempt in range(2):
-            payload = {
+        for attempt in range(3):
+            payload: dict[str, Any] = {
                 "model": active_model,
                 "messages": messages,
-                "tools": OPENAI_TOOLS_SCHEMA,
+                "tools": active_tools,
                 "temperature": 0.1,
-                "max_tokens": 1536,
+                "presence_penalty": 0.3,
+                "max_tokens": 768 if used_light_fallback else 1536,
             }
+            if using_turbo:
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
             try:
                 resp = await _post_completion(active_url, payload, active_timeout_s)
                 if resp.status_code != 200:
                     err_msg = f"Erreur HTTP {resp.status_code} de {active_url} : {resp.text[:300]}"
-                    if using_turbo and attempt == 0:
+                    if using_turbo:
                         _trip_gladys_turbo_cooldown(f"HTTP {resp.status_code}")
                         using_turbo = False
                         active_url = api_base_url
@@ -287,6 +640,25 @@ async def run_gladys_dev_agent(
                             )
                         )
                         continue
+                    if (
+                        not used_light_fallback
+                        and DEFAULT_FALLBACK_URL
+                        and active_url.rstrip("/") != DEFAULT_FALLBACK_URL.rstrip("/")
+                    ):
+                        used_light_fallback = True
+                        active_url = DEFAULT_FALLBACK_URL
+                        active_model = DEFAULT_FALLBACK_MODEL
+                        active_timeout_s = min(timeout_per_turn_s, 180.0)
+                        if tools_subset is None:
+                            active_tools, active_tool_names = _trim_tools_for_light_fallback(active_tools)
+                        timeline.append(
+                            _timeline_step(
+                                kind="plan",
+                                label="Fallback secours (.111)",
+                                detail=f"Heavy indisponible ({resp.status_code}) → bascule {active_model}",
+                            )
+                        )
+                        continue
                     timeline.append(_timeline_step(kind="error", label="Échec appel LLM", status="error", detail=err_msg))
                     final_content = f"⚠️ {err_msg}"
                     had_error = True
@@ -296,7 +668,7 @@ async def run_gladys_dev_agent(
                 break
             except Exception as exc:
                 err_msg = f"Exception connexion LLM ({active_url}) : {type(exc).__name__}: {exc}"
-                if using_turbo and attempt == 0:
+                if using_turbo:
                     _trip_gladys_turbo_cooldown(type(exc).__name__)
                     using_turbo = False
                     active_url = api_base_url
@@ -307,6 +679,25 @@ async def run_gladys_dev_agent(
                             kind="plan",
                             label="Fallback H24 (.110:8085)",
                             detail=f"Turbo échoué ({type(exc).__name__}) → bascule {active_model}",
+                        )
+                    )
+                    continue
+                if (
+                    not used_light_fallback
+                    and DEFAULT_FALLBACK_URL
+                    and active_url.rstrip("/") != DEFAULT_FALLBACK_URL.rstrip("/")
+                ):
+                    used_light_fallback = True
+                    active_url = DEFAULT_FALLBACK_URL
+                    active_model = DEFAULT_FALLBACK_MODEL
+                    active_timeout_s = min(timeout_per_turn_s, 180.0)
+                    if tools_subset is None:
+                        active_tools, active_tool_names = _trim_tools_for_light_fallback(active_tools)
+                    timeline.append(
+                        _timeline_step(
+                            kind="plan",
+                            label="Fallback secours (.111)",
+                            detail=f"Heavy échoué ({type(exc).__name__}) → bascule {active_model}",
                         )
                     )
                     continue
@@ -371,6 +762,19 @@ async def run_gladys_dev_agent(
                 if any(t_cue in cmd_str for t_cue in ("pytest", "ruff", "test", "git status", "git diff")):
                     tests_validated = True
 
+            if t_name == "search_tools" and tool_result.get("ok"):
+                discovered = tool_result.get("tools") or []
+                for entry in discovered:
+                    d_name = str(entry.get("name") or "").strip() if isinstance(entry, dict) else ""
+                    if (
+                        d_name
+                        and d_name not in active_tool_names
+                        and d_name in schema_by_name
+                        and len(active_tools) < 14
+                    ):
+                        active_tools.append(schema_by_name[d_name])
+                        active_tool_names.add(d_name)
+
             status = "ok" if tool_result.get("ok") else "error"
             summary_detail = f"{t_name} : {json.dumps(tool_result, ensure_ascii=False)[:140]}"
             timeline.append(_timeline_step(
@@ -398,12 +802,14 @@ async def run_gladys_dev_agent(
             "content": "Présente maintenant ta synthèse finale claire et complète basée sur les résultats des outils ci-dessus.",
         })
         try:
-            synth_payload = {
+            synth_payload: dict[str, Any] = {
                 "model": active_model,
                 "messages": messages,
                 "temperature": 0.2,
                 "max_tokens": 1536,
             }
+            if using_turbo:
+                synth_payload["chat_template_kwargs"] = {"enable_thinking": False}
             resp_synth = await _post_completion(active_url, synth_payload, active_timeout_s)
             if resp_synth.status_code == 200:
                 s_json = resp_synth.json()
@@ -421,6 +827,13 @@ async def run_gladys_dev_agent(
 
     total_latency = round(time.time() - t_start, 2)
 
+    if using_turbo:
+        provider_label = "turbo_gpu_10"
+    elif used_light_fallback:
+        provider_label = "ollama_fallback_111"
+    else:
+        provider_label = "llama_server_local"
+
     return {
         "ok": not had_error,
         "role": "assistant",
@@ -429,7 +842,7 @@ async def run_gladys_dev_agent(
         "source": "gladys_dev_agent",
         "model": active_model,
         "model_used": active_model,
-        "provider": "turbo_gpu_10" if using_turbo else "llama_server_local",
+        "provider": provider_label,
         "turbo": using_turbo,
         "latency": total_latency,
         "score": 0.95,

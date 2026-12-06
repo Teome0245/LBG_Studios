@@ -14,14 +14,19 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import httpx
 
 logger = logging.getLogger("longform_script_builder")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 OLLAMA_HOST_111 = os.environ.get("LBG_OLLAMA_111", "http://192.168.0.111:11434")
 OLLAMA_HOST_110 = os.environ.get("LBG_OLLAMA_110", "http://192.168.0.110:11434")
@@ -721,9 +726,244 @@ def _build_custom_topic_episode(topic: str, target_minutes: float) -> dict[str, 
     }
 
 
+_CLAIM_NUMBER_UNIT_RE = re.compile(
+    r"(?i)\b\d+(?:[.,]\d+)?\s*(?:go|gb|mo|mb|to|tb|vram|ram|€|euros?|dollars?|\$|tok/s|%|w|watts?|ms|s|mhz|ghz|ddr[345]?|b|milliards?|fps)\b"
+)
+_CLAIM_TECH_RE = re.compile(
+    r"(?i)\b(llama\.cpp|qwen\d*|gemma\d*|godot|proxmox|wan\s*2(?:\.\d)?|direct3d|hunyuan3d|ollama|sqlite|r720|rtx\s*\d+|xeon|vram|moe)\b"
+)
+_STOPWORDS_FR = {
+    "avec", "dans", "pour", "sans", "mais", "donc", "entre", "cette", "cet", "cest",
+    "nous", "vous", "elle", "ils", "elles", "plus", "moins", "comme", "tout", "tous",
+    "etre", "avoir", "faire", "fait", "quand", "alors", "aussi", "tres", "bien",
+    "meme", "leur", "leurs", "notre", "votre", "dont", "vers", "chez", "sous", "sur",
+    "parce", "que", "qui", "quoi", "une", "des", "les", "aux", "est", "sont", "peut",
+}
+
+
+def _build_claim_search_query(sentence: str) -> str:
+    tokens = re.findall(r"[A-Za-zÀ-ÿ0-9._+-]{2,}", sentence)
+    picked: list[str] = []
+    for tok in tokens:
+        low = tok.lower().strip(".,;:!?")
+        if len(low) < 2 or low in _STOPWORDS_FR:
+            continue
+        if low not in {p.lower() for p in picked}:
+            picked.append(tok.strip(".,;:!?"))
+        if len(picked) >= 7:
+            break
+    return " ".join(picked) if picked else sentence[:60]
+
+
+def extract_factual_claims(episode: dict[str, Any], max_claims: int = 8) -> list[dict[str, Any]]:
+    """Extrait jusqu'à `max_claims` affirmations techniques chiffrées ou vérifiables depuis l'épisode."""
+    claims: list[dict[str, Any]] = []
+    seen_queries: set[str] = set()
+    for idx, ch in enumerate(episode.get("chapters") or []):
+        ch_title = str(ch.get("title") or f"Chapitre {idx + 1}")
+        for sent in ch.get("sentences") or []:
+            s = str(sent).strip()
+            if len(s) < 25:
+                continue
+            has_num_unit = bool(_CLAIM_NUMBER_UNIT_RE.search(s))
+            has_tech = bool(_CLAIM_TECH_RE.search(s))
+            if not (has_num_unit or has_tech):
+                continue
+            query = _build_claim_search_query(s)
+            q_key = query.lower()
+            if q_key in seen_queries:
+                continue
+            seen_queries.add(q_key)
+            claims.append(
+                {
+                    "chapter_index": idx + 1,
+                    "chapter_title": ch_title,
+                    "claim": s,
+                    "search_query": query,
+                }
+            )
+            if len(claims) >= max_claims:
+                return claims
+    return claims
+
+
+def fact_check_episode_searxng(
+    episode: dict[str, Any],
+    *,
+    max_claims: int = 6,
+    timeout_s: float = 5.0,
+) -> dict[str, Any]:
+    """Vérifie les affirmations techniques clés via SearXNG local (.143:8888 / 0 €)."""
+    claims = extract_factual_claims(episode, max_claims=max_claims)
+    if not claims:
+        return {
+            "status": "skipped",
+            "checked_count": 0,
+            "verified_count": 0,
+            "flagged_count": 0,
+            "items": [],
+            "discovered_sources": [],
+        }
+
+    try:
+        from tools.gladys_web_search import gladys_search
+    except ImportError:
+        from gladys_web_search import gladys_search  # type: ignore
+
+    items: list[dict[str, Any]] = []
+    discovered_sources: list[str] = []
+    seen_urls: set[str] = set()
+    verified_count = 0
+    flagged_count = 0
+
+    for idx, claim in enumerate(claims):
+        try:
+            results = gladys_search(claim["search_query"], limit=2, timeout=timeout_s)
+        except Exception as exc:
+            # Court-circuit au premier échec réseau pour éviter une cascade de timeouts
+            if idx == 0:
+                return {
+                    "status": "searxng_offline",
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "checked_count": 0,
+                    "verified_count": 0,
+                    "flagged_count": 0,
+                    "items": [],
+                    "discovered_sources": [],
+                }
+            items.append({**claim, "status": "needs_human_check", "top_sources": []})
+            flagged_count += 1
+            continue
+
+        valid_sources = [
+            {
+                "title": str(r.get("title") or "").strip(),
+                "url": str(r.get("url") or "").strip(),
+                "snippet": str(r.get("snippet") or "")[:180],
+            }
+            for r in (results or [])
+            if isinstance(r, dict) and str(r.get("url") or "").startswith("http")
+        ]
+        if valid_sources:
+            verified_count += 1
+            items.append({**claim, "status": "verified_source_found", "top_sources": valid_sources})
+            top = valid_sources[0]
+            if top["url"] not in seen_urls:
+                seen_urls.add(top["url"])
+                label = top["title"][:65] or "Source vérifiée SearXNG"
+                discovered_sources.append(f"{label} : {top['url']}")
+        else:
+            flagged_count += 1
+            items.append({**claim, "status": "needs_human_check", "top_sources": []})
+
+    return {
+        "status": "ok",
+        "checked_count": len(items),
+        "verified_count": verified_count,
+        "flagged_count": flagged_count,
+        "items": items,
+        "discovered_sources": discovered_sources,
+    }
+
+
+def build_hybrid_visual_plan(
+    episode: dict[str, Any],
+    *,
+    max_wan_hero_shots: int = 5,
+) -> dict[str, Any]:
+    """Répartit les chapitres entre plans héros Wan 2.2 (<=5), scènes Godot 3D et slides animées."""
+    chapters = list(episode.get("chapters") or [])
+    n_ch = len(chapters)
+    if n_ch == 0:
+        return {
+            "wan_hero_count": 0,
+            "godot_3d_count": 0,
+            "slide_count": 0,
+            "full_wan_estimated_min": 0,
+            "hybrid_wan_estimated_min": 0,
+            "gpu_time_saved_pct": 0.0,
+            "shots": [],
+        }
+
+    cap = max(1, min(int(max_wan_hero_shots), n_ch))
+    hero_indices: list[int] = [0]
+    if n_ch >= 4 and len(hero_indices) < cap:
+        hero_indices.append(n_ch - 1)
+    # Compléter avec les chapitres hero/diagram espacés
+    preferred_mid = [
+        i
+        for i in range(1, max(1, n_ch - 1))
+        if chapters[i].get("slide_type") in ("hero", "diagram") or chapters[i].get("layout") == "hero"
+    ]
+    fallback_mid = [i for i in range(1, max(1, n_ch - 1)) if i not in preferred_mid]
+    for idx in [*preferred_mid, *fallback_mid]:
+        if len(hero_indices) >= cap:
+            break
+        if idx not in hero_indices:
+            hero_indices.append(idx)
+    hero_set = set(hero_indices[:cap])
+
+    shots: list[dict[str, Any]] = []
+    wan_count = 0
+    godot_count = 0
+    slide_count = 0
+    ep_title = str(episode.get("title") or "LBG Studios Tech")[:70]
+
+    for idx, ch in enumerate(chapters):
+        ch_title = str(ch.get("title") or f"Chapitre {idx + 1}")
+        s_type = str(ch.get("slide_type") or "comparison")
+        if idx in hero_set:
+            mode = "wan22_hero"
+            wan_count += 1
+            prompt = (
+                f"16:9 cinematic tech studio b-roll for '{ep_title}', visual metaphor of '{ch_title}', "
+                "cybernetic neon cyan and amber accents, dark server rack and holographic hardware schematic, "
+                "smooth slow camera dolly-in, 24fps, no text"
+            )
+            stage_preset = None
+        elif s_type in ("terminal",):
+            mode = "slide_ken_burns"
+            slide_count += 1
+            prompt = None
+            stage_preset = None
+        else:
+            mode = "godot_3d_stage"
+            godot_count += 1
+            prompt = None
+            stage_preset = "classroom_studio" if s_type in ("comparison", "benchmarks") else "tech_stage"
+
+        shots.append(
+            {
+                "chapter_index": idx + 1,
+                "chapter_title": ch_title,
+                "slide_type": s_type,
+                "visual_mode": mode,
+                "duration_hint_sec": 5 if mode == "wan22_hero" else 0,
+                "godot_stage": stage_preset,
+                "wan_prompt_16x9": prompt,
+            }
+        )
+
+    full_min = n_ch * 7
+    hybrid_min = wan_count * 7
+    saved_pct = round(((full_min - hybrid_min) / full_min) * 100.0, 1) if full_min > 0 else 0.0
+    return {
+        "wan_hero_count": wan_count,
+        "godot_3d_count": godot_count,
+        "slide_count": slide_count,
+        "full_wan_estimated_min": full_min,
+        "hybrid_wan_estimated_min": hybrid_min,
+        "gpu_time_saved_pct": max(0.0, saved_pct),
+        "shots": shots,
+    }
+
+
 def generate_longform_episode(
     topic: str | None = None,
     target_minutes: float = 5.0,
+    *,
+    enable_fact_check: bool = True,
+    max_wan_hero_shots: int = 5,
 ) -> dict[str, Any]:
     """Génère un script vidéo longue complet (calibré entre 4 et 15 minutes)."""
     clamped_min = max(3.0, min(15.0, float(target_minutes)))
@@ -753,10 +993,30 @@ def generate_longform_episode(
     episode["target_minutes"] = round(clamped_min, 1)
     episode["estimated_minutes"] = round(final_words / 138.0, 1)
     episode["word_count"] = final_words
+
+    episode["visual_plan"] = build_hybrid_visual_plan(
+        episode, max_wan_hero_shots=max_wan_hero_shots
+    )
+
+    if enable_fact_check:
+        fc = fact_check_episode_searxng(episode)
+        episode["fact_check"] = fc
+        existing_sources = list(episode.get("sources") or [])
+        for src in (fc.get("discovered_sources") or [])[:3]:
+            if src not in existing_sources:
+                existing_sources.append(src)
+        episode["sources"] = existing_sources
+    else:
+        episode["fact_check"] = {
+            "status": "skipped",
+            "checked_count": 0,
+            "verified_count": 0,
+            "flagged_count": 0,
+            "items": [],
+            "discovered_sources": [],
+        }
+
     return episode
-
-
-import math  # noqa: E402
 
 
 def export_markdown_review(episode: dict[str, Any], json_path: Path, md_path: Path) -> Path:
@@ -787,6 +1047,49 @@ def export_markdown_review(episode: dict[str, Any], json_path: Path, md_path: Pa
         "",
     ])
 
+    fc = episode.get("fact_check") or {}
+    fc_lines = ["## Vérification Factuelle Automatique (SearXNG 0 €)", ""]
+    fc_status = fc.get("status") or "skipped"
+    if fc_status == "ok":
+        fc_lines.append(
+            f"- **Bilan** : {fc.get('checked_count', 0)} affirmations contrôlées — "
+            f"**{fc.get('verified_count', 0)}** avec source trouvée, **{fc.get('flagged_count', 0)}** à vérifier manuellement."
+        )
+        for item in fc.get("items") or []:
+            tag = "SOURCE OK" if item.get("status") == "verified_source_found" else "A VERIFIER"
+            top_url = ((item.get("top_sources") or [{}])[0]).get("url", "")
+            suffix = f" ({top_url})" if top_url else ""
+            fc_lines.append(
+                f"- **[{tag}]** Ch.{item.get('chapter_index')} `{item.get('search_query')}` : {item.get('claim', '')[:120]}{suffix}"
+            )
+    elif fc_status == "searxng_offline":
+        fc_lines.append("- **Statut** : SearXNG hors ligne (`searxng_offline`) — vérification factuelle ignorée.")
+    else:
+        fc_lines.append("- **Statut** : Vérification factuelle ignorée (`--no-fact-check` ou aucune affirmation chiffrée).")
+    fc_lines.append("")
+
+    vp = episode.get("visual_plan") or {}
+    vp_lines = ["## Plan Visuel Hybride GPU (Wan 2.2 Héros + Godot 3D + Slides)", ""]
+    if vp.get("shots"):
+        vp_lines.append(
+            f"- **Budget GPU `.10`** : `{vp.get('wan_hero_count', 0)}` plans héros Wan 2.2 (~{vp.get('hybrid_wan_estimated_min', 0)} min) "
+            f"au lieu de ~{vp.get('full_wan_estimated_min', 0)} min tout-IA → **`{vp.get('gpu_time_saved_pct', 0)}%` de temps GPU économisé** "
+            f"(`{vp.get('godot_3d_count', 0)}` scènes Godot 3D, `{vp.get('slide_count', 0)}` slides)."
+        )
+        vp_lines.append("")
+        vp_lines.append("| Chapitre | Mode visuel | Détail / Prompt Wan 16:9 |")
+        vp_lines.append("|---|---|---|")
+        for shot in vp["shots"]:
+            detail = shot.get("wan_prompt_16x9") or (
+                f"Scène Godot `{shot.get('godot_stage')}`" if shot.get("godot_stage") else "Slide animée Ken Burns"
+            )
+            vp_lines.append(
+                f"| {shot.get('chapter_index')}. {shot.get('chapter_title')} | `{shot.get('visual_mode')}` | {str(detail)[:130]} |"
+            )
+        vp_lines.append("")
+    else:
+        vp_lines.append("- Aucun plan visuel généré.\n")
+
     lines = [
         f"# Brouillon Vidéo Longue 16:9 — {episode['title']}",
         "",
@@ -802,6 +1105,8 @@ def export_markdown_review(episode: dict[str, Any], json_path: Path, md_path: Pa
         "> *(Ajoute `--youtube` pour publier automatiquement avec chapitres horodatés et miniature HD.)*",
         "",
         *audit_lines,
+        *fc_lines,
+        *vp_lines,
         "---",
         "",
     ]

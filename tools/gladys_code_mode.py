@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import re
 import socket
 import sys
 import traceback
@@ -49,8 +51,13 @@ class GladysNamespace:
         targets = {
             "pilot_cortex_140": ("192.168.0.140", 8000),
             "pilot_web_140": ("192.168.0.140", 8080),
-            "ollama_heavy_110": ("192.168.0.110", 11434),
+            "compagnon_100": ("192.168.0.100", 5174),
+            "llama_heavy_110": ("192.168.0.110", 8085),
             "ollama_light_111": ("192.168.0.111", 11434),
+            "ollama_turbo_10": ("192.168.0.10", 11434),
+            "comfyui_10": ("192.168.0.10", 8188),
+            "avatar_studio_143": ("127.0.0.1", 8790),
+            "avatar_studio_10": ("192.168.0.10", 8790),
             "prime_hub_246": ("192.168.0.246", 8787),
             "searxng_local": ("127.0.0.1", 8888),
         }
@@ -58,6 +65,59 @@ class GladysNamespace:
         for name, (host, port) in targets.items():
             status[name] = {"host": host, "port": port, "alive": self.probe(host, port)}
         return status
+
+    def glob_files(self, pattern: str, limit: int = 50) -> list[str]:
+        """Liste les fichiers du dépôt correspondant au motif glob (borné et filtré)."""
+        ignored = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"}
+        cap = max(1, min(int(limit), 200))
+        results: list[str] = []
+        for match in sorted(self.repo_root.glob(pattern)):
+            if not match.is_file():
+                continue
+            try:
+                rel = match.resolve().relative_to(self.repo_root.resolve())
+            except ValueError:
+                continue
+            if any(part in ignored for part in rel.parts):
+                continue
+            results.append(str(rel))
+            if len(results) >= cap:
+                break
+        return results
+
+    def grep_lines(self, query: str, relative_path: str = ".", limit: int = 40) -> list[dict[str, Any]]:
+        """Recherche une regex légère dans les fichiers texte du dépôt."""
+        ignored = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"}
+        exts = (".py", ".js", ".ts", ".vue", ".json", ".md", ".sh", ".gd", ".toml", ".yaml", ".yml", ".txt")
+        root = (self.repo_root / relative_path).resolve()
+        if not str(root).startswith(str(self.repo_root.resolve())):
+            raise PermissionError("Accès interdit hors du monorepo LBG Studios")
+        if not root.exists():
+            return []
+        regex = re.compile(query, re.IGNORECASE)
+        cap = max(1, min(int(limit), 100))
+        matches: list[dict[str, Any]] = []
+        files_to_scan: list[Path] = []
+        if root.is_file():
+            files_to_scan.append(root)
+        else:
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames[:] = [d for d in dirnames if d not in ignored and not d.startswith(".")]
+                for fname in sorted(filenames):
+                    if fname.endswith(exts):
+                        files_to_scan.append(Path(dirpath) / fname)
+        for fpath in files_to_scan:
+            try:
+                rel = str(fpath.resolve().relative_to(self.repo_root.resolve()))
+                with open(fpath, encoding="utf-8", errors="ignore") as f:
+                    for line_no, line in enumerate(f, start=1):
+                        if regex.search(line):
+                            matches.append({"file": rel, "line": line_no, "content": line.strip()[:180]})
+                            if len(matches) >= cap:
+                                return matches
+            except OSError:
+                continue
+        return matches
 
     def blast_radius(self, target: str) -> dict[str, Any]:
         """Calcule le rayon d'impact (Blast Radius) d'un fichier ou symbole."""
@@ -82,6 +142,26 @@ class GladysNamespace:
         with open(target, encoding="utf-8", errors="replace") as f:
             lines = [f.readline() for _ in range(max_lines)]
         return "".join(lines)
+
+    def cli_anything(self, software: str, args: list[str], timeout_s: int = 45) -> dict[str, Any]:
+        """Exécute un harness `cli-anything-<software>` en une passe (retour structuré JSON)."""
+        from tools.gladys_cli_anything import run_harness
+
+        return run_harness(software, list(args), cwd=str(self.repo_root), timeout_s=timeout_s)
+
+    def studio_3d(
+        self,
+        action: str,
+        params: dict[str, Any] | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        """Pilote le studio 3D Godot (avatar-studio-godot :8790) en temps réel."""
+        from tools.gladys_avatar_studio_control import get_studio_status, send_studio_command
+
+        act = (action or "status").strip().lower()
+        if act in ("status", "state"):
+            return get_studio_status(url=url)
+        return send_studio_command(act, params or {}, url=url)
 
 
 def execute_code_mode(code: str, repo_root: Path | None = None) -> dict[str, Any]:

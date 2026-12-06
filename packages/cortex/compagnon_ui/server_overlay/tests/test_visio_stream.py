@@ -205,3 +205,60 @@ async def test_warmup_visio_model_preloads_turbo(monkeypatch):
     assert res["turbo"] is True
     assert res["host"] == "http://192.168.0.10:11434"
 
+
+@pytest.mark.asyncio
+async def test_visio_openai_llama_server_warmup_and_stream(monkeypatch):
+    vs.reset_turbo_cooldown()
+    monkeypatch.setenv("LBG_OLLAMA_TURBO_URL", "http://192.168.0.10:8085/v1")
+    monkeypatch.setenv("LBG_OLLAMA_LIGHT_URL", "http://192.168.0.111:11434")
+
+    class _GetResp:
+        status_code = 200
+
+    class _WarmupGetClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url):
+            assert url == "http://192.168.0.10:8085/v1/models"
+            return _GetResp()
+
+    warm = await vs.warmup_visio_model(client_factory=lambda timeout=None: _WarmupGetClient())
+    assert warm["ok"] is True
+    assert warm["turbo"] is True
+    assert warm["host"] == "http://192.168.0.10:8085/v1"
+
+    calls: list[str] = []
+
+    def handler(_method: str, url: str, payload: dict[str, Any]):
+        calls.append(url)
+        assert payload["stream"] is True
+        lines = [
+            f"data: {json.dumps({'choices': [{'delta': {'content': 'Coucou '}}]})}",
+            f"data: {json.dumps({'choices': [{'delta': {'content': 'Stève ! '}}]})}",
+            f"data: {json.dumps({'choices': [{'delta': {'content': 'Vision prête.'}}]})}",
+            "data: [DONE]",
+        ]
+        return _FakeStreamResp(200, lines)
+
+    chunks = [
+        c
+        async for c in vs.stream_visio_turn(
+            "Tu me vois ?",
+            image_b64="data:image/jpeg;base64," + ("B" * 120),
+            client_factory=lambda timeout=None: _FakeClient(handler),
+        )
+    ]
+    events = _parse_sse(chunks)
+    assert events[0][0] == "start"
+    assert events[0][1]["turbo"] is True
+    assert events[0][1]["has_image"] is True
+    sentences = [e[1]["text"] for e in events if e[0] == "sentence"]
+    assert sentences == ["Coucou Stève !", "Vision prête."]
+    assert calls == ["http://192.168.0.10:8085/v1/chat/completions"]
+    vs.reset_turbo_cooldown()
+
+

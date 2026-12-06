@@ -135,6 +135,40 @@ class LocalLLMTurboRoutingTests(unittest.TestCase):
         called_urls = [c.args[0] for c in mock_post.call_args_list]
         self.assertTrue(all("192.168.0.10" not in u for u in called_urls))
 
+    @patch("httpx.AsyncClient.post")
+    @patch("httpx.AsyncClient.get")
+    @patch.dict(
+        "os.environ",
+        {
+            "LBG_OLLAMA_TURBO_URL": "http://192.168.0.10:8085/v1",
+            "LBG_OLLAMA_TURBO_ENABLED": "1",
+        },
+    )
+    def test_turbo_openai_llama_server_routes_to_10_8085(
+        self, mock_get: MagicMock, mock_post: MagicMock
+    ) -> None:
+        r_models = MagicMock(status_code=200)
+        r_models.json.return_value = {
+            "data": [{"id": "huihui_ai/gemma-4-abliterated:E4b-qat"}]
+        }
+        mock_get.return_value = r_models
+
+        r_chat = MagicMock(status_code=200)
+        r_chat.content = b"ok"
+        r_chat.json.return_value = {
+            "choices": [{"message": {"role": "assistant", "content": "Réponse CUDA llama-server :8085"}}]
+        }
+        mock_post.return_value = r_chat
+
+        prov = self.llp.LocalLLMProvider(base_url="http://192.168.0.111:11434")
+        out = asyncio.run(prov.generate("Salut", model="huihui_ai/gemma-4-abliterated:E4b-qat"))
+
+        self.assertTrue(out.get("turbo"))
+        self.assertEqual(out["ollama_host"], "http://192.168.0.10:8085/v1")
+        self.assertIn("llama-server :8085", out["content"])
+        self.assertEqual(mock_get.call_args.args[0], "http://192.168.0.10:8085/v1/models")
+        self.assertEqual(mock_post.call_args.args[0], "http://192.168.0.10:8085/v1/chat/completions")
+
 
 class GladysDevAgentTurboTests(unittest.TestCase):
     def setUp(self) -> None:

@@ -45,9 +45,91 @@ SCOPES = [
 CONFIG_DIR = Path(__file__).resolve().parent / "config"
 CLIENT_SECRET_FILE = CONFIG_DIR / "client_secret.json"
 TOKEN_FILE = CONFIG_DIR / "youtube_token.json"
+AUTH_ALERT_STATE_FILE = CONFIG_DIR / ".youtube_oauth_alert_ts"
+AUTH_ALERT_COOLDOWN_SEC = 12 * 3600
+GLADYS_SLACK_ENV_FILE = Path.home() / ".config" / "lbg" / "gladys_slack.env"
 WINDOWS_AGENT_URL = os.environ.get(
     "LBG_WIN_AGENT_URL", "http://192.168.0.10:5005/execute"
 )
+
+
+class YouTubeAuthRequiredError(RuntimeError):
+    """Token OAuth YouTube manquant, expiré ou révoqué."""
+
+
+def _load_slack_webhook_url() -> str:
+    """Charge l'URL webhook Slack Ops depuis l'env ou ~/.config/lbg/gladys_slack.env."""
+    url = (
+        os.environ.get("LBG_SLACK_WEBHOOK_OPS", "").strip()
+        or os.environ.get("LBG_SLACK_WEBHOOK_URL", "").strip()
+    )
+    if url:
+        return url
+
+    if not GLADYS_SLACK_ENV_FILE.is_file():
+        return ""
+
+    try:
+        candidates: dict[str, str] = {}
+        for raw_line in GLADYS_SLACK_ENV_FILE.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            if key in ("LBG_SLACK_WEBHOOK_OPS", "LBG_SLACK_WEBHOOK_URL"):
+                cleaned = val.strip().strip("'\"")
+                if cleaned:
+                    candidates[key] = cleaned
+        return candidates.get("LBG_SLACK_WEBHOOK_OPS") or candidates.get(
+            "LBG_SLACK_WEBHOOK_URL", ""
+        )
+    except Exception as exc:
+        logger.warning("Lecture config Slack Gladys impossible : %s", exc)
+        return ""
+
+
+def _notify_gladys_auth_required(reason: str) -> bool:
+    """Envoie une alerte Slack Gladys anti-spam (cooldown 12h) sans ouvrir Firefox."""
+    try:
+        if AUTH_ALERT_STATE_FILE.is_file():
+            last_ts = float(AUTH_ALERT_STATE_FILE.read_text(encoding="utf-8").strip())
+            if time.time() - last_ts < AUTH_ALERT_COOLDOWN_SEC:
+                return False
+    except Exception:
+        pass
+
+    webhook_url = _load_slack_webhook_url()
+    if not webhook_url:
+        return False
+
+    msg = (
+        "⚠️ *OAuth YouTube (`@LBG-p8k`) expiré ou révoqué*\n"
+        f"• Raison : `{reason}`\n"
+        "• Publication YouTube ignorée *sans ouvrir Firefox*.\n"
+        "• Reconnexion manuelle : "
+        "`packages/cortex/.venv/bin/python tools/studio_content_engine/youtube_publisher.py --setup`\n"
+        "• Conseil : passer l'app OAuth *LBG Content Bot* en statut *In production* dans Google Cloud Console pour éviter l'expiration tous les 7 jours."
+    )
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.post(webhook_url, json={"text": msg})
+        if 200 <= resp.status_code < 300:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            AUTH_ALERT_STATE_FILE.write_text(str(int(time.time())), encoding="utf-8")
+            return True
+        logger.warning("Alerte Slack Gladys HTTP %s", resp.status_code)
+    except Exception as exc:
+        logger.warning("Envoi alerte Slack Gladys échoué : %s", exc)
+    return False
+
+
+def _clear_auth_alert_cooldown() -> None:
+    """Réinitialise le cooldown d'alerte OAuth après authentification valide."""
+    try:
+        AUTH_ALERT_STATE_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
 
 
 def _run_oauth_flow(flow: InstalledAppFlow, port: int = 8088) -> Credentials:
@@ -136,16 +218,26 @@ def _run_oauth_flow(flow: InstalledAppFlow, port: int = 8088) -> Credentials:
         local_server.server_close()
 
 
-def get_authenticated_service() -> Any:
+def get_authenticated_service(*, interactive: bool | None = None) -> Any:
     """Authentifie et retourne le client YouTube Data API v3."""
+    if interactive is None:
+        interactive = (
+            os.environ.get("LBG_YOUTUBE_INTERACTIVE_OAUTH", "").strip().lower()
+            in {"1", "true", "yes"}
+        )
+
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     creds = None
+    auth_failure_reason = "token absent ou invalide"
 
     if TOKEN_FILE.exists():
         try:
             creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
         except Exception as e:
+            auth_failure_reason = f"lecture token impossible: {e}"
             logger.warning("Erreur lecture token existant: %s", e)
+    else:
+        auth_failure_reason = "fichier youtube_token.json manquant"
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
@@ -153,12 +245,32 @@ def get_authenticated_service() -> Any:
             try:
                 creds.refresh(Request())
             except Exception as e:
+                auth_failure_reason = str(e)
                 logger.warning(
                     "Échec rafraîchissement token (%s), ré-authentification requise.", e
                 )
                 creds = None
+        elif creds and not creds.refresh_token:
+            auth_failure_reason = "refresh_token manquant dans youtube_token.json"
 
         if not creds or not creds.valid:
+            if not interactive:
+                _notify_gladys_auth_required(auth_failure_reason)
+                setup_cmd = (
+                    "packages/cortex/.venv/bin/python "
+                    "tools/studio_content_engine/youtube_publisher.py --setup"
+                )
+                logger.error(
+                    "Authentification YouTube requise (%s). Flux interactif désactivé en cron ; "
+                    "relancer manuellement : %s",
+                    auth_failure_reason,
+                    setup_cmd,
+                )
+                raise YouTubeAuthRequiredError(
+                    f"Token OAuth YouTube invalide/révoqué ({auth_failure_reason}). "
+                    f"Lancer manuellement : {setup_cmd}"
+                )
+
             if not CLIENT_SECRET_FILE.exists():
                 raise FileNotFoundError(
                     f"Fichier de configuration OAuth manquant : {CLIENT_SECRET_FILE}\n"
@@ -176,6 +288,7 @@ def get_authenticated_service() -> Any:
 
         with open(TOKEN_FILE, "w", encoding="utf-8") as token_out:
             token_out.write(creds.to_json())
+        _clear_auth_alert_cooldown()
         logger.info("Identifiants YouTube enregistrés dans %s", TOKEN_FILE)
 
     return build("youtube", "v3", credentials=creds)
@@ -490,7 +603,7 @@ def main() -> None:
 
     if args.setup:
         try:
-            get_authenticated_service()
+            get_authenticated_service(interactive=True)
             print("Authentification YouTube réussie ! Le token est prêt.")
         except Exception as e:
             print(f"Erreur d'authentification : {e}")

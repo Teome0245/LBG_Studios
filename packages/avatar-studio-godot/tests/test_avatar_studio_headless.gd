@@ -162,6 +162,51 @@ func _run_all() -> void:
 			return
 		print("StudioApiClient WAV OK : rate=%d Hz stereo=%s bytes=%d" % [wav.mix_rate, wav.stereo, wav.data.size()])
 
+	# 6. Test StudioRemoteServer + API pilotage scène 3D (StudioMain)
+	var RemoteSrv := preload("res://scripts/studio_remote_server.gd")
+	var srv = RemoteSrv.new()
+	host.add_child(srv)
+	var started: bool = srv.start_server(18799)
+	if not started or not srv.is_listening():
+		_fail("StudioRemoteServer n'a pas pu écouter sur 18799")
+		return
+	srv.stop_server()
+
+	var studio_scene: PackedScene = load("res://scenes/studio_main.tscn")
+	if studio_scene == null:
+		_fail("Impossible de charger res://scenes/studio_main.tscn")
+		return
+	var studio := studio_scene.instantiate()
+	studio.set("_control_enabled", false)
+	get_root().add_child(studio)
+	var batch_res: Dictionary = studio.apply_remote_command({
+		"action": "batch",
+		"steps": [
+			{"action": "set_stage", "stage": "villa_terrace"},
+			{"action": "set_transform", "x": 1.25, "z": -0.6, "yaw_deg": 42.0},
+			{"action": "set_pose", "pose": "idolPose"},
+			{"action": "set_expression", "expression": "idol"},
+			{"action": "place_camera", "name": "CAM TEST", "pos": [0.0, 1.5, 3.2], "target": [1.25, 1.0, -0.6], "activate": true},
+		]
+	})
+	if not bool(batch_res.get("ok", false)):
+		_fail("Échec batch apply_remote_command: " + str(batch_res))
+		return
+	var st_remote: Dictionary = studio.get_remote_state()
+	if String(st_remote.get("stage", "")) != "villa_terrace":
+		_fail("Stage distant attendu villa_terrace, reçu: " + str(st_remote.get("stage")))
+		return
+	var tr: Dictionary = st_remote.get("transform", {})
+	if absf(float(tr.get("x", 0.0)) - 1.25) > 0.01 or absf(float(tr.get("yaw_deg", 0.0)) - 42.0) > 0.2:
+		_fail("Transform inattendu: " + str(tr))
+		return
+	var cam_st: Dictionary = st_remote.get("camera", {})
+	if int(cam_st.get("active_placed_cam_idx", -1)) != 0:
+		_fail("Caméra posée non activée: " + str(cam_st))
+		return
+	studio.free()
+	print("StudioRemoteServer + apply_remote_command OK (stage=villa_terrace, cam_idx=0)")
+
 	# Nettoyage mémoire propre (zéro RID leak)
 	host.free()
 	print("PASS: LBG Avatar Studio Godot 4.6 headless OK")

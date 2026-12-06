@@ -6,7 +6,7 @@
 **Objectif** : trois piliers — **O1 Compagnon** · **O2 MMO (banc d’essai)** · **O3 Joueurs IA** —  
 [`OBJECTIVES.md`](../OBJECTIVES.md) · restauration : [`RESTAURATION_PRODUIT.md`](RESTAURATION_PRODUIT.md).  
 **Organisme & Architecture globale** : [`ORGANISME_LBG.md`](ORGANISME_LBG.md) (Entité globale **Gladys**, incarnation **Lia**, organes d'action multimodaux `.10`/`.143`/`.140`/`.110`/`.246`).  
-**Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels : Recherche SearXNG local 0€, Code Mode (Programmatic Tool Calling), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
+**Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels + extensions 2026-12 : Recherche SearXNG local 0€, Code Mode dynamique (`search_tools`/`run_code_mode` + compression CLI), Usine Props 3D ComfyUI (`gladys-3d-props`), Pont `CLI-Anything` isolé `.143` (`gladys-cli-anything`), Pilotage 3D temps réel `avatar-studio-godot` (`gladys-avatar-studio-3d` `:8790`), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
 **Avatar Studio CAS, Chorégraphe 3D & Usine Packs 3D CC0** : [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) — Studio unifié WebGL `.143:8090` (CAS + Chorégraphe 3D `226` anims) + application native Godot 4.6 [`packages/avatar-studio-godot/`](../packages/avatar-studio-godot/README.md) (8 décors, caméras posables, IK 95 BPM), Blender 5.2 + 15 pièces kitbash + 6 bases VRoid CC0 + Turntable 360° / Sheet 4 vues AI Consistency, automatisation `pack_launch_builder.py` / `butler` itch.io / cron bi-hebdo / Suite YouTube Gladys 0 € (`gladys-youtube-studio`) & Micro-Sketches 25 s (`micro_sketch_builder.py`).  
 **Priorités actuelles** : [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) (snapshot O1/O2/O3).  
 **Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge) · **Mode Appel Visio Lia (Palier 1, en pause)** : [`VISIO_LIA_PALIER1.md`](VISIO_LIA_PALIER1.md) (`.100:5174/visio`).  
@@ -70,7 +70,7 @@ Nouvelles features client → **Git Studios**. Deploy / sondes VM → `LBG_PRIME
 |---------|------|----------------|
 | **`packages/cortex`** | Studio : orchestrateur, Team, Pilot, agents | Pilot ops `http://192.168.0.140:8080/` · Compagnon présence `.100:5174` |
 | **`packages/compagnon-desktop`** | Tray Electron + overlay VRM/FaceRig + bridge avatar `:8765` (poste `.10`) | `packages/compagnon-desktop` · D8 |
-| **`packages/avatar-studio-godot`** | Studio 3D natif Godot 4.6 : Avatar CAS, Chorégraphe 3D & Studio de Tournage (8 décors PBR, caméras posables, IK 95 BPM) | `packages/avatar-studio-godot/launch_studio.sh` · [README](../packages/avatar-studio-godot/README.md) |
+| **`packages/avatar-studio-godot`** | Studio 3D natif Godot 4.6 : Avatar CAS, Chorégraphe 3D, Studio de Tournage (8 décors PBR, caméras posables, IK 95 BPM) & **pont HTTP Gladys `:8790`** | `packages/avatar-studio-godot/launch_studio.sh` · [README](../packages/avatar-studio-godot/README.md) |
 | **`packages/prime-hub`** | **Autorité monde** Godot headless G5+ (HTTP+WS) | `http://192.168.0.246:8787/healthz` |
 | **`packages/prime-client`** | Jeu : client Godot Prime | Launchpad / Godot → hub `:8787` |
 | **`packages/launchpad`** | Lanceur Electron (sources) ≥ 2.1.4 Prime-only | build Windows → `J:\swgemu\dist\` |
@@ -91,14 +91,14 @@ Serveurs jeu (runtime) :
 
 | IP | Rôle | Notes |
 |----|------|-------|
-| **`.10`** | Poste Teome | Cursor, ComfyUI, RTX 3060 12 Go (**Mode Turbo GPU opportuniste** Ollama `:11434`, `keep_alive=5m`, circuit-breaker 120 s), pilotage humain |
+| **`.10`** | Poste Teome | Cursor, ComfyUI `:8188` (Wan 2.2 / Hunyuan3D props), RTX 3060 12 Go (**Mode Turbo GPU opportuniste** Ollama `:11434`), Avatar Studio `:8790`, pilotage humain |
 | **`.100`** | Cockpit / Compagnon / API | `:8093` Cockpit · `:3000` API · `:5174` Compagnon présence (layout IDE 3 colonnes + Cockpit Bento) · `:3080` Open WebUI lab |
 | **`.110`** | LLM **heavy** (`llama-server`) | **`:8085`** (`llama.cpp` natif, `qwen3-coder-abliterated:30b` 32k ctx, **CPU only**, Ollama OFF pour sanctuariser 29,6 Go RAM) |
 | **`.111`** | Ollama **light** (H24) | `:11434` — `qwen3.5-abliterated:2B` / `0.8B` + `gemma-4-abliterated:E4b-qat` (fallback H24 Compagnon) + `prime-npc:custom` (PNJ Tier 1) · **Piper TTS** `:8098` (`voice_local`) |
 | **`.140`** | Core Studio | Pilot `:8080`, backend `:8000`, orchestrateur `:8010` |
 | **`.141`** | CT `lbg-executor` | poll `/v1/team/wsl/*` — `lbg-lan-executor.service` |
 | **`.142`** | — | **IP libérée** (CT `lbg-hands` détruit 2026-10-02) — rôles absorbés par `.143` ; [`migration_hands_142_to_143.md`](migration_hands_142_to_143.md) |
-| **`.143`** | VM `lbg-omarchy` | **R720 `.201`** (GTX 1050 Ti passthrough) — éditeur + **mains** `linux_agent` `:5005` + **Avatar Studio CAS `:8090`** + **Gladys Dev Worker `:8095`** + Studio Musical `:8099` + SearXNG `:8888` ; [`omarchy_vm_143.md`](../packages/cortex/docs/omarchy_vm_143.md) · [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) |
+| **`.143`** | VM `lbg-omarchy` | **R720 `.201`** (GTX 1050 Ti passthrough) — éditeur + **mains** `linux_agent` `:5005` + **Avatar Studio CAS `:8090`** + **Studio Godot `:8790`** + **Gladys Dev Worker `:8095`** + Studio Musical `:8099` + SearXNG `:8888` ; [`omarchy_vm_143.md`](../packages/cortex/docs/omarchy_vm_143.md) · [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) |
 | **`.200` / `.201`** | Proxmox | `.200` = NUC (hôte CT 111) · `.201` = R720 (CT 100 / 110 / 141 · VM 140 / **143** / 245 / 246) |
 | **`.217`** | — | **Ancien VMware ESXi** (historique avant bascule Proxmox VE .200/.201) — **décommissionné, éteint** ; ne pas inventer de rôle |
 | **`.51`** | NAS Synology | `N:` = raccourci SMB ; **pas** OneDrive ; uptime irrégulier (~6 mois) |

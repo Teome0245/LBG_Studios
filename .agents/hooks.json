@@ -1,0 +1,30 @@
+{
+  "gladys-relay-bridge": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ../tools/antigravity_gladys_hook.py",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../tools/antigravity_gladys_hook.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ../tools/antigravity_gladys_hook.py",
+        "timeout": 8
+      }
+    ]
+  }
+}

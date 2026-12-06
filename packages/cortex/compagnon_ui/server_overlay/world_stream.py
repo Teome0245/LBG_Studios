@@ -55,14 +55,23 @@ def world_stream_enabled(*, lab: bool = False) -> bool:
     return True
 
 
+_WORLD_STREAM_CTX_STRONG_RE = re.compile(
+    r"(?i)(?:\b(?:pnj|scrapalta[ïi]|lost\s+heaven|state\s*change|cycles?\s+de\s+jeu|interrogation\s+du\s+hub)\b|:8787|\b\.246\b)"
+)
+_WORLD_STREAM_HUB_WORD_RE = re.compile(r"(?i)(?<![a-z0-9_-])hub(?![a-z0-9_-])")
+_WORLD_STREAM_HUB_SUPPORT_RE = re.compile(
+    r"(?i)\b(?:pnj|scrapalta[ïi]|lost\s+heaven|logs?|monde|[ée]v[ée]nements?|jeu|simulation|quartier)\b|:8787|\b\.246\b"
+)
+
+
 def wants_world_stream(prompt: str, short_ctx: list | None = None) -> bool:
     text = (prompt or "").strip()
     if not text or len(text) > 400:
         return False
     if bool(_WORLD_STREAM_QUERY_RE.search(text)):
         return True
-    # Si short_ctx fourni et que l'utilisateur donne un accord / go-ahead
-    # alors que le fil récent parle du hub, des pnj, de scrapaltai ou de state change :
+    # Si short_ctx fourni et que l'utilisateur donne un accord / go-ahead :
+    # vérifier UNIQUEMENT le dernier tour assistant (jamais un vieux message de dev/cli-hub/Windows)
     if short_ctx and len(text) <= 80:
         low = text.lower()
         is_go = any(
@@ -87,27 +96,25 @@ def wants_world_stream(prompt: str, short_ctx: list | None = None) -> bool:
             )
         )
         if is_go:
-            for item in reversed(list(short_ctx)[-4:]):
-                content = ""
-                if isinstance(item, dict):
-                    content = str(item.get("content") or item.get("prompt") or "").lower()
-                elif isinstance(item, str):
-                    content = item.lower()
-                if any(
-                    cue in content
-                    for cue in (
-                        "hub",
-                        ":8787",
-                        ".246",
-                        "pnj",
-                        "scrapaltai",
-                        "lost heaven",
-                        "state change",
-                        "cycles de jeu",
-                        "interrogation du hub",
-                    )
-                ):
-                    return True
+            last_item = list(short_ctx)[-1]
+            content = ""
+            if isinstance(last_item, dict):
+                meta = last_item.get("meta")
+                if isinstance(meta, dict) and str(meta.get("source") or "").strip().lower() == "gladys_dev_agent":
+                    return False
+                role = str(last_item.get("role") or "").strip().lower()
+                if role and role != "assistant":
+                    return False
+                content = str(last_item.get("content") or last_item.get("prompt") or "")
+            elif isinstance(last_item, str):
+                content = last_item
+
+            if not content or re.search(r"[A-Za-z]:\\", content):
+                return False
+            if _WORLD_STREAM_CTX_STRONG_RE.search(content):
+                return True
+            if _WORLD_STREAM_HUB_WORD_RE.search(content) and _WORLD_STREAM_HUB_SUPPORT_RE.search(content):
+                return True
     return False
 
 

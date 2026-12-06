@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import importlib
 import inspect
 import logging
@@ -1659,6 +1660,149 @@ class InvokeRequest(BaseModel):
     context: dict = Field(default_factory=dict)
 
 
+def _admin_agent_base_url() -> str:
+    raw = (_get_desktop_cfg("LBG_ADMIN_BASE_URL") or "").strip()
+    return (raw or "http://127.0.0.1:5006").rstrip("/")
+
+
+def _probe_admin_agent(timeout_s: float = 0.6) -> dict:
+    base_url = _admin_agent_base_url()
+    url = f"{base_url}/healthz"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            body = resp.read().decode("utf-8", errors="replace")
+            data = json.loads(body) if body else {}
+            return {
+                "url": base_url,
+                "reachable": True,
+                "status": data.get("status"),
+                "is_admin": data.get("is_admin"),
+                "actions_count": data.get("actions_count"),
+            }
+    except Exception as exc:
+        return {
+            "url": base_url,
+            "reachable": False,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def _read_local_admin_token() -> str:
+    tok = (os.environ.get("LBG_ADMIN_TOKEN") or _get_desktop_cfg("LBG_ADMIN_TOKEN") or "").strip()
+    if tok:
+        return tok
+    candidates = [
+        Path(__file__).resolve().parent / "admin.env",
+        Path(r"C:\Agent_IA\admin.env"),
+    ]
+    for p in candidates:
+        try:
+            if not p.is_file():
+                continue
+            for raw_line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k.strip() == "LBG_ADMIN_TOKEN":
+                    val = v.strip().strip('"').strip("'")
+                    if val:
+                        return val
+        except Exception:
+            continue
+    return ""
+
+
+def _restart_admin_agent_peer(dry_run: bool = False) -> dict:
+    base_url = _admin_agent_base_url()
+    task_name = "LBG-AgentIA-Admin-restart"
+    if dry_run:
+        return {
+            "ok": True,
+            "outcome": "dry_run",
+            "task": task_name,
+            "admin_url": base_url,
+        }
+
+    # Voie 1 : tache planifiee SYSTEM autorisee pour l'utilisateur courant (marche meme si :5006 est fige/arrete)
+    task_rc = None
+    task_err = None
+    try:
+        proc = subprocess.run(
+            ["schtasks", "/Run", "/TN", task_name],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        task_rc = proc.returncode
+        if proc.returncode == 0:
+            time.sleep(1.5)
+            probe: dict = {"reachable": False}
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                probe = _probe_admin_agent(timeout_s=1.5)
+                if probe.get("reachable"):
+                    return {
+                        "ok": True,
+                        "outcome": "ok",
+                        "method": "scheduled_task",
+                        "task": task_name,
+                        "admin_peer": probe,
+                    }
+                time.sleep(1.0)
+            task_err = probe.get("error") or "admin_peer_unreachable_after_task"
+        else:
+            task_err = (proc.stderr or proc.stdout or f"schtasks_rc={proc.returncode}").strip()
+    except Exception as exc:
+        task_err = f"{type(exc).__name__}: {exc}"
+
+    # Voie 2 : repli HTTP direct via action restart_self si :5006 est vivant et token local lisible
+    token = _read_local_admin_token()
+    http_err = None
+    if token:
+        try:
+            payload = json.dumps({"action": "restart_self", "parameters": {"confirm": True}}).encode("utf-8")
+            req = urllib.request.Request(
+                f"{base_url}/admin/action",
+                data=payload,
+                headers={"Content-Type": "application/json", "X-Admin-Token": token},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                resp.read()
+            time.sleep(2.0)
+            probe = {"reachable": False}
+            deadline = time.monotonic() + 15.0
+            while time.monotonic() < deadline:
+                probe = _probe_admin_agent(timeout_s=1.5)
+                if probe.get("reachable"):
+                    return {
+                        "ok": True,
+                        "outcome": "ok",
+                        "method": "http_restart_self",
+                        "admin_peer": probe,
+                    }
+                time.sleep(1.0)
+            http_err = probe.get("error") or "admin_peer_unreachable_after_http"
+        except Exception as exc:
+            http_err = f"{type(exc).__name__}: {exc}"
+
+    detail = task_err or "task_failed"
+    if http_err:
+        detail = f"{detail} | http_fallback: {http_err}"
+    return {
+        "ok": False,
+        "outcome": "error",
+        "error": detail,
+        "task_rc": task_rc,
+        "hint": (
+            "Exécuter une fois INSTALL_ADMIN_AGENT.cmd en Administrateur pour enregistrer "
+            "la tâche LBG-AgentIA-Admin-restart (droits sdesh)."
+        ),
+    }
+
+
 @app.get("/healthz")
 async def healthz():
     allow_urls = _url_allowlist()
@@ -1716,6 +1860,7 @@ async def healthz():
             "pillow_importable": _importable("PIL"),
         },
         "agent_desktop": agent_desktop.get_status(),
+        "admin_peer": _probe_admin_agent(timeout_s=0.5),
         "comfyui": {
             "enabled_env": _get_desktop_cfg("LBG_DESKTOP_COMFYUI_ENABLED").strip() or None,
             "base_url": _desktop_comfyui_base_url(),
@@ -2804,6 +2949,16 @@ async def invoke(payload: InvokeRequest):
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
 
+    if kind == "restart_agent_admin":
+        if not dry_run and _desktop_requires_approval() and not _desktop_approval_ok(ctx):
+            out = {**base, "ok": False, "outcome": "approval_denied", "error": "Approval token requis", "kind": kind}
+            _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+            return out
+        result = await asyncio.to_thread(_restart_admin_agent_peer, dry_run=dry_run)
+        out = {**base, **result, "kind": kind}
+        _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+        return out
+
     if kind == "import_face_parts":
         if not dry_run and _desktop_requires_approval() and not _desktop_approval_ok(ctx):
             out = {**base, "ok": False, "outcome": "approval_denied", "error": "Approval token requis", "kind": kind}
@@ -2876,7 +3031,7 @@ async def execute_action(request: ActionRequest):
 
     try:
         logger.info(f"Exécution de : {action} avec {params}")
-        result = actions[action](**params)
+        result = await asyncio.to_thread(actions[action], **params)
         return {"status": "success", "result": result}
     except Exception as e:
         logger.error(f"Erreur d'exécution : {str(e)}")

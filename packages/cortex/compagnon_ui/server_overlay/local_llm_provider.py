@@ -56,6 +56,16 @@ def _turbo_keep_alive() -> str:
     return os.getenv("LBG_OLLAMA_TURBO_KEEP_ALIVE", "5m").strip() or "5m"
 
 
+def _is_openai_base(url: str) -> bool:
+    u = (url or "").strip().rstrip("/")
+    return u.endswith("/v1") or ":8085" in u
+
+
+def _openai_v1_base(url: str) -> str:
+    u = (url or "").strip().rstrip("/")
+    return u if u.endswith("/v1") else f"{u}/v1"
+
+
 def _flatten_messages(messages: list[Any]) -> str:
     parts: list[str] = []
     for m in messages:
@@ -262,12 +272,25 @@ class LocalLLMProvider:
                 s = get_settings()
                 client_timeout = httpx_timeout(read=s.httpx_agent_capabilities_read_s)
             async with httpx.AsyncClient(timeout=client_timeout) as client:
-                r = await client.get(f"{url}/api/tags")
-                if r.status_code != 200:
-                    return []
-                data = r.json()
-                models = [m.get("name") for m in data.get("models", []) if isinstance(m, dict)]
-                models = [m for m in models if isinstance(m, str) and m]
+                if _is_openai_base(url):
+                    r = await client.get(f"{_openai_v1_base(url)}/models")
+                    if r.status_code != 200:
+                        return []
+                    data = r.json()
+                    raw_items = (data.get("data") or []) + (data.get("models") or [])
+                    models = [
+                        str(m.get("id") or m.get("name") or m.get("model") or "").strip()
+                        for m in raw_items
+                        if isinstance(m, dict)
+                    ]
+                    models = list(dict.fromkeys(m for m in models if m))
+                else:
+                    r = await client.get(f"{url}/api/tags")
+                    if r.status_code != 200:
+                        return []
+                    data = r.json()
+                    models = [m.get("name") for m in data.get("models", []) if isinstance(m, dict)]
+                    models = [m for m in models if isinstance(m, str) and m]
                 self._tags_cache[url] = (now, models)
                 return models
         except Exception:
@@ -309,6 +332,34 @@ class LocalLLMProvider:
         err_msg = ""
 
         try:
+            if _is_openai_base(host):
+                oai_payload = {
+                    "model": selected_model,
+                    "messages": messages,
+                    "stream": False,
+                    "max_tokens": n_predict,
+                    "temperature": 0.3,
+                    "chat_template_kwargs": {"enable_thinking": False},
+                }
+                async with httpx.AsyncClient(timeout=httpx_timeout(read=read_s)) as client:
+                    r = await client.post(
+                        f"{_openai_v1_base(host)}/chat/completions",
+                        json=oai_payload,
+                    )
+                if r.status_code == 200:
+                    data = r.json() if r.content else {}
+                    choices = data.get("choices") if isinstance(data, dict) else None
+                    msg = (
+                        choices[0].get("message")
+                        if isinstance(choices, list) and choices and isinstance(choices[0], dict)
+                        else None
+                    )
+                    content = _extract_assistant_text(msg if isinstance(msg, dict) else None)
+                else:
+                    data = {"http_status": r.status_code, "body": (r.text or "")[:300]}
+                    err_msg = f"HTTP {r.status_code}"
+                return content, data, err_msg
+
             if prefer_generate:
                 content = await _via_generate()
 
@@ -372,25 +423,41 @@ class LocalLLMProvider:
             )
             if not turbo_models:
                 self._trip_turbo_cooldown("injoignable ou aucun modèle")
-            elif selected_model in turbo_models:
-                t_content, t_data, t_err = await self._execute_generate(
-                    messages,
-                    selected_model,
-                    turbo_url,
-                    _turbo_chat_timeout_s(),
-                    n_predict,
-                    prefer_generate,
-                    keep_alive=_turbo_keep_alive(),
-                )
-                if t_content:
-                    return {
-                        "model_used": selected_model,
-                        "content": t_content,
-                        "raw": t_data if isinstance(t_data, dict) else {},
-                        "ollama_host": turbo_url,
-                        "turbo": True,
-                    }
-                self._trip_turbo_cooldown(t_err or "content vide / timeout")
+            else:
+                turbo_model_pick: str | None = None
+                if selected_model in turbo_models:
+                    turbo_model_pick = selected_model
+                elif _is_openai_base(turbo_url):
+                    sel_low = selected_model.lower()
+                    for tm in turbo_models:
+                        if tm.lower() == sel_low:
+                            turbo_model_pick = tm
+                            break
+                    if not turbo_model_pick and ("e4b" in sel_low or "gemma" in sel_low):
+                        turbo_model_pick = next(
+                            (tm for tm in turbo_models if "e4b" in tm.lower() or "gemma" in tm.lower()),
+                            turbo_models[0],
+                        )
+
+                if turbo_model_pick:
+                    t_content, t_data, t_err = await self._execute_generate(
+                        messages,
+                        turbo_model_pick,
+                        turbo_url,
+                        _turbo_chat_timeout_s(),
+                        n_predict,
+                        prefer_generate,
+                        keep_alive=_turbo_keep_alive(),
+                    )
+                    if t_content:
+                        return {
+                            "model_used": turbo_model_pick,
+                            "content": t_content,
+                            "raw": t_data if isinstance(t_data, dict) else {},
+                            "ollama_host": turbo_url,
+                            "turbo": True,
+                        }
+                    self._trip_turbo_cooldown(t_err or "content vide / timeout")
 
         # 2. Routage H24 (.111 light / .110 heavy)
         host = self.base_url_for_model(selected_model)

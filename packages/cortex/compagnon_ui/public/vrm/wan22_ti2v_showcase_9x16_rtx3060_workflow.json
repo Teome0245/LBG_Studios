@@ -1,0 +1,190 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.2_ti2v_5B_fp16.safetensors",
+      "weight_dtype": "fp8_e4m3fn"
+    },
+    "_meta": {
+      "title": "Wan 2.2 TI2V 5B (FP8 RTX 3060)"
+    }
+  },
+  "2": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 8.0
+    },
+    "_meta": {
+      "title": "Wan 2.2 Flow Shift"
+    }
+  },
+  "3": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan",
+      "device": "cpu"
+    },
+    "_meta": {
+      "title": "UMT5-XXL FP8 (CPU offload VRAM)"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan2.2_vae.safetensors"
+    },
+    "_meta": {
+      "title": "Wan 2.2 VAE"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "Vertical 9:16 studio showcase video of Nova Valkyrie 3D avatar, smooth natural breathing and subtle confident pose shift, gentle hair and fabric physics, soft rim neon studio lighting, eye contact with camera, slow graceful shoulder turn highlighting the outfit silhouette and accessories, crisp 3D photoreal studio aesthetic, ultra smooth 24fps motion, no text",
+      "clip": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Prompt Positif"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "blurry, deformed hands, extra fingers, distorted face, flickering, watermark, text, jitter, low quality",
+      "clip": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Prompt Négatif"
+    }
+  },
+  "9": {
+    "class_type": "Wan22ImageToVideoLatent",
+    "inputs": {
+      "vae": [
+        "4",
+        0
+      ],
+      "width": 512,
+      "height": 896,
+      "length": 121,
+      "batch_size": 1,
+      "start_image": [
+        "8",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Wan 2.2 TI2V Latent (9:16 / 24fps)"
+    }
+  },
+  "10": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 42,
+      "steps": 20,
+      "cfg": 5.0,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": [
+        "2",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "6",
+        0
+      ],
+      "latent_image": [
+        "9",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "KSampler Wan 2.2 RTX 3060"
+    }
+  },
+  "11": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "10",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "12": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "11",
+        0
+      ],
+      "fps": 24.0
+    },
+    "_meta": {
+      "title": "Create Video 24 FPS"
+    }
+  },
+  "13": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "12",
+        0
+      ],
+      "filename_prefix": "video/gladys_wan22_showcase",
+      "format": "mp4",
+      "codec": "h264"
+    },
+    "_meta": {
+      "title": "Export MP4 H.264 Natif"
+    }
+  },
+  "7": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "thumbnail.png"
+    },
+    "_meta": {
+      "title": "Image de Départ (Avatar / Produit)"
+    }
+  },
+  "8": {
+    "class_type": "ImageScale",
+    "inputs": {
+      "image": [
+        "7",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "width": 512,
+      "height": 896,
+      "crop": "center"
+    },
+    "_meta": {
+      "title": "Recadrage 9:16 Exact"
+    }
+  }
+}

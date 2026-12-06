@@ -258,6 +258,7 @@ class GladysAgentLoopTests(unittest.TestCase):
             "list_locked_files",
             "render_vrm_turntable_360",
             "cinematic_video_pipeline",
+            "generate_showcase_10s",
             "youtube_outliers_packaging",
             "generate_micro_sketch_25s",
         ):
@@ -337,6 +338,243 @@ class GladysAgentLoopTests(unittest.TestCase):
         self.assertTrue(r2["ok"])
         self.assertTrue(r3["ok"])
         self.assertEqual([c["kind"] for c in captured], ["list_dir", "read_document", "write_document"])
+
+    def test_cinematic_pipeline_v3_wan22_and_showcase_10s(self) -> None:
+        """Vérifie Wan 2.2 TI2V 5B (9:16 natif), TrimVideoLatent Wan VACE et showcase-10s dry_run."""
+        import sys as _sys
+
+        tools_dir = str(Path(__file__).resolve().parents[5] / "tools")
+        if tools_dir not in _sys.path:
+            _sys.path.insert(0, tools_dir)
+        import gladys_cinematic_pipeline as gcp
+
+        wf22 = gcp.build_wan22_ti2v_workflow(
+            prompt="Showcase 9:16 test",
+            start_image_name="thumbnail.png",
+            width=520,
+            height=900,
+            frames=120,
+        )
+        self.assertEqual(wf22["1"]["class_type"], "UNETLoader")
+        self.assertEqual(wf22["1"]["inputs"]["weight_dtype"], "fp8_e4m3fn")
+        self.assertEqual(wf22["3"]["inputs"]["device"], "cpu")
+        self.assertEqual(wf22["9"]["class_type"], "Wan22ImageToVideoLatent")
+        self.assertEqual(wf22["9"]["inputs"]["width"] % 32, 0)
+        self.assertEqual(wf22["9"]["inputs"]["height"] % 32, 0)
+        self.assertEqual((wf22["9"]["inputs"]["length"] - 1) % 4, 0)
+        self.assertEqual(wf22["12"]["class_type"], "CreateVideo")
+        self.assertEqual(wf22["13"]["class_type"], "SaveVideo")
+        self.assertEqual(wf22["13"]["inputs"]["format"], "mp4")
+
+        wf_vace = gcp.build_wan_vace_multiref_workflow(prompt="VACE multi-ref test")
+        self.assertEqual(wf_vace["8b"]["class_type"], "TrimVideoLatent")
+        self.assertEqual(wf_vace["8b"]["inputs"]["trim_amount"], ["7", 3])
+        self.assertEqual(wf_vace["10b"]["class_type"], "SaveVideo")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_img = Path(tmp) / "product.png"
+            fake_img.write_bytes(b"\x89PNG\r\n\x1a\n")
+            with patch.object(gcp, "SHOWCASE_OUT_DIR", Path(tmp) / "showcases"):
+                res = gcp.build_showcase_10s(
+                    image_path=fake_img,
+                    subject="Cyber Jacket",
+                    preset="product_fashion",
+                    dry_run=True,
+                )
+                self.assertTrue(res["ok"])
+                self.assertTrue(res["dry_run"])
+                self.assertEqual(res["backend"], "wan22_ti2v")
+                self.assertEqual(res["resolution_gen"], "512x896")
+                self.assertEqual(len(res["workflows"]), 2)
+                self.assertTrue(Path(res["plan_md"]).is_file())
+                for wf_path in res["workflows"]:
+                    self.assertTrue(Path(wf_path).is_file())
+
+    def test_compress_cli_output(self) -> None:
+        raw_ansi = "\x1b[32mPASS\x1b[0m\n" + ("tick\n" * 6) + "done\n"
+        out_c, err_c, meta = gdt.compress_cli_output("echo ok", raw_ansi, "")
+        self.assertNotIn("\x1b[32m", out_c)
+        self.assertIn("tick [×6]", out_c)
+        self.assertEqual(err_c, "")
+        self.assertGreater(meta["saved_pct"], 0.0)
+
+        long_pytest = "\n".join(
+            [
+                "platform linux -- Python 3.12",
+                "collected 42 items",
+                *[f"test_ok_{i}.py .." for i in range(250)],
+                "FAILED tests/test_demo.py::test_fail - AssertionError: boom",
+                "E   AssertionError: boom",
+                "=== short test summary info ===",
+                "FAILED tests/test_demo.py::test_fail",
+            ]
+        )
+        p_out, _, p_meta = gdt.compress_cli_output("pytest tests/", long_pytest, "", max_stdout_chars=900)
+        self.assertIn("FAILED tests/test_demo.py::test_fail", p_out)
+        self.assertIn("AssertionError", p_out)
+        self.assertLessEqual(len(p_out), 900)
+        self.assertGreater(p_meta["saved_pct"], 50.0)
+
+    def test_search_tools(self) -> None:
+        res_b = asyncio.run(gdt.search_tools(query="blender"))
+        self.assertTrue(res_b["ok"])
+        names_b = [t["name"] for t in res_b["tools"]]
+        self.assertIn("create_vrm_avatar_blender", names_b)
+
+        res_cat = asyncio.run(gdt.search_tools(category="studio_3d", limit=15))
+        self.assertTrue(res_cat["ok"])
+        self.assertGreaterEqual(res_cat["count"], 5)
+        self.assertTrue(all(t["category"] == "studio_3d" for t in res_cat["tools"]))
+
+    def test_run_code_mode(self) -> None:
+        res_ok = asyncio.run(
+            gdt.run_code_mode('result = len(gladys.glob_files("tools/*.py", limit=20))')
+        )
+        self.assertTrue(res_ok["ok"], res_ok)
+        self.assertIsInstance(res_ok["result"], int)
+        self.assertGreater(res_ok["result"], 0)
+
+        res_blocked = asyncio.run(gdt.run_code_mode("import shutil; shutil.rmtree('/tmp/x')"))
+        self.assertFalse(res_blocked["ok"])
+        self.assertIn("refuse", res_blocked["error"])
+
+    @patch("httpx.AsyncClient.post")
+    def test_agent_loop_dynamic_tool_hydration_via_search_tools(self, mock_post: MagicMock) -> None:
+        seen_tools_per_turn: list[list[str]] = []
+
+        def _make_resp(payload: dict) -> MagicMock:
+            m = MagicMock()
+            m.status_code = 200
+            m.json.return_value = payload
+            return m
+
+        async def _fake_post(*args, **kwargs):
+            body = kwargs.get("json") or {}
+            seen_tools_per_turn.append(
+                [t["function"]["name"] for t in (body.get("tools") or []) if "function" in t]
+            )
+            if len(seen_tools_per_turn) == 1:
+                return _make_resp(
+                    {
+                        "choices": [
+                            {
+                                "message": {
+                                    "role": "assistant",
+                                    "content": "",
+                                    "tool_calls": [
+                                        {
+                                            "id": "call_st_1",
+                                            "type": "function",
+                                            "function": {
+                                                "name": "search_tools",
+                                                "arguments": json.dumps({"query": "turntable"}),
+                                            },
+                                        }
+                                    ],
+                                }
+                            }
+                        ]
+                    }
+                )
+            return _make_resp(
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": "Outil render_vrm_turntable_360 découvert et prêt.",
+                                "tool_calls": [],
+                            }
+                        }
+                    ]
+                }
+            )
+
+        mock_post.side_effect = _fake_post
+        out = asyncio.run(gal.run_gladys_dev_agent("Trouve l'outil de rendu circulaire."))
+        self.assertTrue(out["ok"])
+        self.assertEqual(len(seen_tools_per_turn), 2)
+        self.assertIn("search_tools", seen_tools_per_turn[0])
+        self.assertNotIn("render_vrm_turntable_360", seen_tools_per_turn[0])
+        self.assertIn("render_vrm_turntable_360", seen_tools_per_turn[1])
+
+    def test_select_tools_for_followup_uses_recent_turns(self) -> None:
+        tools = gal.select_tools_for_prompt(
+            "ok go",
+            recent_turns=[
+                {"role": "user", "content": r"analyse ce clip O:\OneDrive\clip.mp4 en video vers video"},
+                {"role": "assistant", "content": "Il faut vérifier le dossier Documents."},
+            ],
+        )
+        self.assertIn("pc_list_dir", tools)
+        self.assertIn("pc_read_document", tools)
+        self.assertIn("cinematic_video_pipeline", tools)
+
+    def test_scrapaltai_world_status_tool_registered_and_runs(self) -> None:
+        import world_stream as ws
+
+        names = {t["function"]["name"] for t in gdt.OPENAI_TOOLS_SCHEMA}
+        self.assertIn("scrapaltai_world_status", names)
+        fake_stream = {"ok": True, "events": [{"text": "Nouveau jour à La Perle"}]}
+        with patch.object(ws, "fetch_world_stream", return_value=fake_stream), patch.object(
+            ws, "format_world_stream_report", return_value="Rapport Scrapaltaï OK"
+        ):
+            res = asyncio.run(gdt.execute_tool_call("scrapaltai_world_status", {"limit": 5}))
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["report"], "Rapport Scrapaltaï OK")
+        self.assertEqual(res["events_count"], 1)
+
+    @patch("httpx.AsyncClient.post")
+    def test_wait_for_heavy_slot_stays_on_110_when_freed(self, mock_post: AsyncMock) -> None:
+        def _make_resp(payload: dict) -> MagicMock:
+            r = MagicMock()
+            r.status_code = 200
+            r.json.return_value = payload
+            return r
+
+        mock_post.return_value = _make_resp(
+            {"choices": [{"message": {"role": "assistant", "content": "Fait sur 30B.", "tool_calls": []}}]}
+        )
+
+        with (
+            patch.object(gal, "_resolve_gladys_turbo", new=AsyncMock(return_value=None)),
+            patch.object(gal, "_is_heavy_slot_busy", new=AsyncMock(return_value=True)),
+            patch.object(gal, "_wait_for_heavy_slot_free", new=AsyncMock(return_value=True)) as mock_wait,
+        ):
+            out = asyncio.run(
+                gal.run_gladys_dev_agent(
+                    "Vérifie le fichier",
+                    prefer_fast_relay=True,
+                    wait_for_heavy_slot_s=10.0,
+                )
+            )
+
+        mock_wait.assert_awaited_once()
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["provider"], "llama_server_local")
+        self.assertEqual(out["model_used"], gal.DEFAULT_MODEL_NAME)
+
+    def test_cinematic_v2v_dry_run_builds_wan_vace_canny_graph(self) -> None:
+        from tools import gladys_cinematic_pipeline as gcp
+
+        wf = gcp.build_wan_vace_multiref_workflow(
+            prompt="Cyborg singer concert",
+            ref_image_name="style_ref.png",
+            ref_video_name="control_clip.mp4",
+            width=480,
+            height=832,
+            frames=81,
+            strength=0.85,
+            control_mode="canny",
+        )
+        self.assertEqual(wf["11"]["class_type"], "LoadVideo")
+        self.assertEqual(wf["12"]["class_type"], "GetVideoComponents")
+        self.assertEqual(wf["12b"]["class_type"], "ImageScale")
+        self.assertEqual(wf["12c"]["class_type"], "Canny")
+        self.assertEqual(wf["7"]["class_type"], "WanVaceToVideo")
+        self.assertEqual(wf["7"]["inputs"]["control_video"], ["12c", 0])
+        self.assertEqual(wf["7"]["inputs"]["reference_image"], ["6", 0])
+        self.assertEqual(wf["7"]["inputs"]["strength"], 0.85)
 
 
 if __name__ == "__main__":

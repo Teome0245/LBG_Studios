@@ -860,9 +860,16 @@ def get_task_xml(**kwargs):
 
 def run_setup_task(**kwargs):
     import subprocess
+    timeout_s = max(5, min(int(kwargs.get("timeout", 30)), 120))
     try:
-        out = subprocess.check_output(["python", "C:\\Agent_IA\\setup_task.py"], text=True)
+        out = subprocess.check_output(
+            ["python", "C:\\Agent_IA\\setup_task.py"],
+            text=True,
+            timeout=timeout_s,
+        )
         return {"status": "ok", "output": out.strip()}
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "message": f"setup_task timeout after {timeout_s}s"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 

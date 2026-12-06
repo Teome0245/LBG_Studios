@@ -20,6 +20,16 @@ Route = Literal[
     "talk",
 ]
 
+# Salutations / politesses pures (sortie propre du mode sticky)
+_PURE_GREETING_RE = re.compile(
+    r"(?i)^\s*(?:bonjour|salut|hello|coucou|bonsoir|hey|yo|merci(?:\s+beaucoup)?|au\s+revoir|bonne\s+nuit|bye)[\s.!?]*$"
+)
+
+
+def _is_pure_greeting(text: str) -> bool:
+    return bool(_PURE_GREETING_RE.match((text or "").strip()))
+
+
 # Détection dev agent : lecture, édition, tests, diagnostics repo
 _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"(?i)("
@@ -30,8 +40,16 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(impl[ée]mente|implemente|d[ée]veloppe|developpe|fais\s+le\s+code|peux[- ]tu\s+coder|code[- ]moi)\b|"
     r"\b(analyse\s+(?:le\s+d[ée]p[ôo]t|le\s+repo|ce\s+projet|cette\s+erreur|ce\s+bug|ce\s+code))\b|"
     r"\b(cursor|antigravity)\s+local\b|"
+    r"\b(?:vid[ée]o\s+(?:vers|to|en)\s+vid[ée]o|video[- ]to[- ]video|comfyui|wan\s*2\.?2|wan\s*vace|ffmpeg)\b|"
+    r"(?:^|[\s(\"'«])/(?:home|opt|var|etc)/[^\s\"')\]>]+|"
     r"(?:^|[\s(\"'«])[A-Za-z]:\\[^\s\"')\]>]+|"
-    r"\b(?:read_file|edit_file|write_file|list_dir|pc_list_dir|pc_read_document|pc_write_document)\b"
+    r"\b(?:read_file|edit_file|write_file|list_dir|pc_list_dir|pc_read_document|pc_write_document|"
+    r"antigravity_(?:list_sessions|read_transcript|run_task|write_relay_handoff))\b|"
+    r"\b(?:relais\s+antigravity|prends?\s+le\s+relais(?:\s+d['’]antigravity)?|"
+    r"suis\s+antigravity|orchestre\s+antigravity|relay_handoff|sessions?\s+antigravity|"
+    r"claude\s+code|local_coder_run|codeur\s+local)\b|"
+    r"\b(?:v[eé]rifie\s+(?:sur\s+le\s+d[eé]p[oô]t|le\s+d[eé]p[oô]t|les\s+sessions?\s+antigravity|les\s+fichiers\s+modifi[eé]s)|"
+    r"audit\s+du\s+repo|cherche\s+sur\s+le\s+web|recherche\s+web)\b"
     r")"
 )
 
@@ -281,6 +299,7 @@ def route_turn(
     agent: str | None = None,
     has_pending: bool = False,
     last_assistant: str | None = None,
+    last_source: str | None = None,
 ) -> Route:
     """Détermine la route unique pour un tour utilisateur.
 
@@ -290,10 +309,14 @@ def route_turn(
        - Négation nette -> "cancel"
        - Tout nouvel ordre (code, média, action directe) -> annule la carte et prend la route de cet ordre.
        - « oui » ne reconstruit plus rien depuis la prose de l'assistant (last_assistant ignoré pour armer).
-    2. Action directe sur la maison (Freebox avec magnet, reboot, CT/LXC, hub .246) -> "direct_action"
-    3. Recherche média (recherche de torrent/film) -> "media_search"
-    4. Code (lire, éditer, tester, ruff, pytest, grep) -> "dev_agent"
-    5. Parole par défaut -> "talk"
+    2. Sticky dev_agent (last_source == "gladys_dev_agent" sans carte en attente) :
+       - Négation / salutation pure -> "talk"
+       - Action directe / média explicite -> route correspondante
+       - Affirmation / suivi court contextuel (ex. "ok go", "vas-y") -> "dev_agent"
+    3. Action directe sur la maison (Freebox avec magnet, reboot, CT/LXC, hub .246) -> "direct_action"
+    4. Recherche média (recherche de torrent/film) -> "media_search"
+    5. Code (lire, éditer, tester, ruff, pytest, grep) -> "dev_agent"
+    6. Parole par défaut -> "talk"
     """
     p_strip = (prompt or "").strip()
     if not p_strip:
@@ -317,21 +340,32 @@ def route_turn(
         # Sinon, simple causerie
         return "talk"
 
-    # Sans carte en attente, « oui » / affirmations ne confirment rien et ne créent rien -> talk
+    # 2. Continuité sticky avec Gladys Dev Agent (évite les détournements sur "ok go" / suivi)
+    if (last_source or "").strip().lower() == "gladys_dev_agent":
+        if _NEGATIVE_STRICT_RE.match(p_strip) or _is_pure_greeting(p_strip):
+            return "talk"
+        if _is_direct_action(p_strip):
+            return "direct_action"
+        if _is_media_search(p_strip):
+            return "media_search"
+        if _AFFIRMATIVE_STRICT_RE.match(p_strip) or len(p_strip) <= 220:
+            return "dev_agent"
+
+    # Sans carte en attente ni sticky dev_agent, « oui » / affirmations ne confirment rien -> talk
     if _AFFIRMATIVE_STRICT_RE.match(p_strip) or _NEGATIVE_STRICT_RE.match(p_strip):
         return "talk"
 
-    # 2. Action canonique directe sur la maison / LAN / hub
+    # 3. Action canonique directe sur la maison / LAN / hub
     if _is_direct_action(p_strip):
         return "direct_action"
 
-    # 3. Recherche média
+    # 4. Recherche média
     if _is_media_search(p_strip):
         return "media_search"
 
-    # 4. Code (dev_agent)
+    # 5. Code (dev_agent)
     if _is_dev_agent(p_strip, agent=agent):
         return "dev_agent"
 
-    # 5. Parole par défaut
+    # 6. Parole par défaut
     return "talk"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -570,11 +571,33 @@ async def run_llm_chat_phase(
         )
 
     # A3 — Studio Brain court (LAB ops uniquement — pas causerie ni infra ciblée couverte par _OPS_TRUTH)
+    # Budget compact (900 car) par défaut pour préserver la vitesse CPU .111 ; plein (4000 car) si le prompt touche le studio/projet.
     try:
         from src.services.studio_brain import format_studio_brain_block
 
         if lab_mode and (not lab_causerie) and (not is_infra_ops):
-            brain = format_studio_brain_block()
+            _p_low = (prompt or "").lower()
+            _wants_full_brain = any(
+                k in _p_low
+                for k in (
+                    "lbg",
+                    "studio",
+                    "mmo",
+                    "prime",
+                    "cortex",
+                    "pilot",
+                    "campus",
+                    "équipe",
+                    "equipe",
+                    "objectif",
+                    "roadmap",
+                    "archi",
+                    "serveur",
+                    "godot",
+                    "projet",
+                )
+            )
+            brain = format_studio_brain_block(max_chars=4000 if _wants_full_brain else 900)
             if brain:
                 system_prompt = system_prompt + "\n\n" + brain
                 if _cj_block:
@@ -582,7 +605,7 @@ async def run_llm_chat_phase(
                         _cj_block(
                             "studio_brain",
                             label="Studio Brain",
-                            summary="faits + leçons",
+                            summary="faits + leçons" if _wants_full_brain else "compact",
                             chars=len(brain),
                         )
                     )
@@ -630,6 +653,8 @@ async def run_llm_chat_phase(
         if ((not lab_causerie) and (not is_infra_ops)) or is_chill_profile:
             rag_block = await load_rag_block(prompt, profile=chat_profile, force=is_chill_profile)
             if rag_block:
+                if lab_mode and len(rag_block) > 1600:
+                    rag_block = rag_block[:1600].rstrip() + "\n[… RAG tronqué pour budget LAB …]"
                 system_prompt = system_prompt + "\n\n" + rag_block
                 if _cj_block:
                     journal_blocks.append(
@@ -685,7 +710,7 @@ async def run_llm_chat_phase(
     model_index = None
     if llm_monitor is not None:
         try:
-            latest = await llm_monitor.get_latest()
+            latest = await asyncio.wait_for(llm_monitor.get_latest(), timeout=1.5)
             model_index = build_model_index_from_monitor(latest)
             task_models = filter_task_models(
                 task_models,

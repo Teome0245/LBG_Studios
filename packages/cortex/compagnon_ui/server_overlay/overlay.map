@@ -49,6 +49,10 @@ route_turn.py	backend/src/services/route_turn.py
 media_search.py	backend/src/services/media_search.py
 gladys_dev_tools.py	backend/src/services/gladys_dev_tools.py
 gladys_agent_loop.py	backend/src/services/gladys_agent_loop.py
+antigravity_bridge.py	backend/src/services/antigravity_bridge.py
+multi_block_dispatch.py	backend/src/services/multi_block_dispatch.py
+command_batch_dispatch.py	backend/src/services/command_batch_dispatch.py
+monitoring_llm.py	backend/src/services/monitoring_llm.py
 visio_stream.py	backend/src/services/visio_stream.py
 character/compagnon_v1.json	backend/src/config/character/compagnon_v1.json
 character/compagnon_v1.json	backend/src/services/character/compagnon_v1.json

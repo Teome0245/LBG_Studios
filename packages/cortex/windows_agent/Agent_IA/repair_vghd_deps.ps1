@@ -3,7 +3,34 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Agent_IA\repair_vghd_deps.ps1
 
 $ErrorActionPreference = "Stop"
-$bin = "C:\Users\sdesh\AppData\Local\vghd\bin"
+
+function Resolve-VghdBinDir {
+    $envFile = "C:\Agent_IA\desktop.env"
+    if (Test-Path $envFile) {
+        $line = Get-Content -LiteralPath $envFile -Encoding UTF8 -ErrorAction SilentlyContinue |
+            Where-Object { $_ -match '^\s*LBG_DESKTOP_APP_MAP_JSON\s*=' } |
+            Select-Object -First 1
+        if ($line) {
+            try {
+                $rawJson = ($line -split '=', 2)[1].Trim()
+                $map = $rawJson | ConvertFrom-Json
+                $entry = $map.vghd
+                $exe = if ($entry -is [System.Array]) { $entry[0] } else { $entry }
+                if ($exe -and (Test-Path $exe)) {
+                    return (Split-Path -Parent $exe)
+                }
+            } catch {
+                # repli ci-dessous
+            }
+        }
+    }
+    foreach ($candidate in @("E:\vghd\bin", "C:\Users\sdesh\AppData\Local\vghd\bin")) {
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return "E:\vghd\bin"
+}
+
+$bin = Resolve-VghdBinDir
 $srcRoot = "C:\Agent_IA\app_deps\vghd"
 $sqlSrc = Join-Path $srcRoot "Qt5Sql.dll"
 $sqlDst = Join-Path $bin "Qt5Sql.dll"

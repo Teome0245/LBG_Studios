@@ -37,7 +37,7 @@ DEFAULT_SHOP_CTA = (
     "https://sdesharches.itch.io/cyber-fantasy-avatar-pack-1"
 )
 
-OLLAMA_TURBO_URL = os.environ.get("LBG_OLLAMA_TURBO_URL", "http://192.168.0.10:11434")
+OLLAMA_TURBO_URL = os.environ.get("LBG_OLLAMA_TURBO_URL", "http://192.168.0.10:8085/v1")
 OLLAMA_TURBO_MODEL = os.environ.get("LBG_OLLAMA_TURBO_MODEL", "huihui_ai/gemma-4-abliterated:E4b-qat")
 LLAMA_110_URL = os.environ.get("LBG_GLADYS_LLM_URL", "http://192.168.0.110:8085/v1")
 LLAMA_110_MODEL = os.environ.get("LBG_GLADYS_LLM_MODEL", "huihui_ai/qwen3-coder-abliterated:30b")
@@ -65,30 +65,52 @@ def _extract_json_block(text: str) -> dict[str, Any] | None:
 
 
 def _call_gladys_json(prompt: str, system: str, timeout_s: float = 35.0) -> dict[str, Any] | None:
-    """Interroge Gladys en local : Turbo GPU .10 (Gemma 4) d'abord, puis fallback .110 (Qwen 30B)."""
-    # 1. Turbo GPU .10 (Ollama)
+    """Interroge Gladys en local : Turbo GPU .10 (llama-server :8085/v1 ou Ollama) d'abord, puis fallback .110."""
+    # 1. Turbo GPU .10
+    turbo_base = OLLAMA_TURBO_URL.rstrip("/")
+    is_oai_turbo = turbo_base.endswith("/v1") or ":8085" in turbo_base
     try:
-        payload = {
-            "model": OLLAMA_TURBO_MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "stream": False,
-            "format": "json",
-            "think": False,
-            "keep_alive": "5m",
-            "options": {"temperature": 0.4, "num_predict": 512},
-        }
+        if is_oai_turbo:
+            v1_base = turbo_base if turbo_base.endswith("/v1") else f"{turbo_base}/v1"
+            payload = {
+                "model": OLLAMA_TURBO_MODEL,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.4,
+                "max_tokens": 512,
+                "response_format": {"type": "json_object"},
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+            endpoint = f"{v1_base}/chat/completions"
+        else:
+            payload = {
+                "model": OLLAMA_TURBO_MODEL,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+                "stream": False,
+                "format": "json",
+                "think": False,
+                "keep_alive": "5m",
+                "options": {"temperature": 0.4, "num_predict": 512},
+            }
+            endpoint = f"{turbo_base}/api/chat"
         req = urllib.request.Request(
-            f"{OLLAMA_TURBO_URL}/api/chat",
+            endpoint,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=max(timeout_s, 45.0)) as resp:
             if resp.status == 200:
                 data = json.loads(resp.read().decode("utf-8"))
-                parsed = _extract_json_block(data.get("message", {}).get("content", ""))
+                if is_oai_turbo:
+                    raw_text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
+                else:
+                    raw_text = data.get("message", {}).get("content", "")
+                parsed = _extract_json_block(raw_text)
                 if parsed:
                     parsed["_llm_source"] = f"turbo:{OLLAMA_TURBO_MODEL}"
                     return parsed

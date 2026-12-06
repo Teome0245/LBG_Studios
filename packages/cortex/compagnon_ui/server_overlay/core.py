@@ -4,12 +4,14 @@ Routes racine historiquement inline dans `app/factory.py` : /history, /models, /
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import re
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from src.deps import get_brain_controller, get_router_ia
@@ -194,6 +196,42 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
 
     active_pending = get_pending_action(cid) if get_pending_action else None
 
+    # Chargement unique du contexte conversationnel pour la continuité (sticky dev_agent + historique)
+    recent_turns: list[dict[str, Any]] = []
+    last_assistant_text: str | None = None
+    last_source: str | None = None
+    try:
+        from src.services.conversation_memory import load_conversation_for_ui
+
+        stored_conv = await load_conversation_for_ui(llm_router, cid)
+        if isinstance(stored_conv, dict):
+            raw_turns = stored_conv.get("turns") or []
+            if isinstance(raw_turns, list):
+                recent_turns = raw_turns
+            for turn in reversed(recent_turns):
+                if isinstance(turn, dict) and turn.get("role") == "assistant":
+                    last_assistant_text = str(
+                        turn.get("content") or turn.get("response") or ""
+                    ).strip() or None
+                    meta = turn.get("meta")
+                    if isinstance(meta, dict) and meta.get("source"):
+                        last_source = str(meta.get("source")).strip() or None
+                    break
+            if not last_source:
+                mem = stored_conv.get("memory") or {}
+                raw_last_act = mem.get("last_action") if isinstance(mem, dict) else None
+                if isinstance(raw_last_act, str) and raw_last_act.strip():
+                    try:
+                        parsed_act = json.loads(raw_last_act)
+                        if isinstance(parsed_act, dict) and parsed_act.get("source"):
+                            last_source = str(parsed_act.get("source")).strip() or None
+                    except Exception:
+                        pass
+                elif isinstance(raw_last_act, dict) and raw_last_act.get("source"):
+                    last_source = str(raw_last_act.get("source")).strip() or None
+    except Exception:
+        pass
+
     # Résolution de la route unique
     selected_route = "talk"
     if route_turn:
@@ -201,6 +239,8 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
             prompt,
             agent=agent,
             has_pending=bool(active_pending),
+            last_assistant=last_assistant_text,
+            last_source=last_source,
         )
 
     # Si une carte était active mais que la route est un nouvel ordre (code, média, action directe),
@@ -277,8 +317,10 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
                     "pending_action": direct_action.to_card_dict(),
                 }
 
-    # Route dev_agent : Boucle agentique Gladys outillée locale (Qwen 30b sur .110:8085)
-    if selected_route == "dev_agent":
+    # Route dev_agent : Boucle agentique Cerveau Outillé (Qwen3-Coder 30B .110:8085 / Turbo .10 / H24 .111)
+    if selected_route == "dev_agent" or (
+        (agent or "").strip().lower() == "brain" and len(prompt.strip()) > 3
+    ):
         try:
             from src.services.gladys_agent_loop import run_gladys_dev_agent
         except ImportError:
@@ -288,19 +330,23 @@ async def _ask_payload(body: AskRequest, llm_router: RouterIA) -> dict:
                 run_gladys_dev_agent = None  # type: ignore
 
         if run_gladys_dev_agent:
-            recent_turns = None
-            try:
-                from src.services.conversation_memory import load_conversation_for_ui
-                stored_conv = await load_conversation_for_ui(llm_router, cid)
-                recent_turns = stored_conv.get("turns", []) if isinstance(stored_conv, dict) else []
-            except Exception:
-                pass
-
-            return await run_gladys_dev_agent(
+            dev_res = await run_gladys_dev_agent(
                 prompt,
                 conversation_id=cid,
-                recent_turns=recent_turns,
+                recent_turns=recent_turns or None,
             )
+            try:
+                from src.services.conversation_memory import persist_exchange
+
+                await persist_exchange(
+                    llm_router,
+                    conversation_id=cid,
+                    prompt=prompt,
+                    result=dev_res,
+                )
+            except Exception:
+                pass
+            return dev_res
 
     # Route learned_intent : vérification intention apprise L2
     try:
@@ -542,7 +588,7 @@ async def improve_prompt_route(body: dict[str, Any]):
     )
     user_msg = f"Agent cible : {agent}\nPrompt brut à améliorer :\n{raw}"
 
-    turbo_url = (os.getenv("LBG_OLLAMA_TURBO_URL") or "http://192.168.0.10:11434").rstrip("/")
+    turbo_url = (os.getenv("LBG_OLLAMA_TURBO_URL") or "http://192.168.0.10:8085/v1").rstrip("/")
     turbo_model = (os.getenv("LBG_OLLAMA_TURBO_MODEL") or "huihui_ai/gemma-4-abliterated:E4b-qat").strip()
     fallback_url = (os.getenv("LBG_OLLAMA_LIGHT_URL") or "http://192.168.0.111:11434").rstrip("/")
     fallback_model = (os.getenv("LBG_OLLAMA_LIGHT_MODEL") or "huihui_ai/gemma-4-abliterated:E4b-qat").strip()
@@ -551,23 +597,50 @@ async def improve_prompt_route(body: dict[str, Any]):
         (turbo_url, turbo_model, f"turbo:{turbo_model}"),
         (fallback_url, fallback_model, f"local:{fallback_model}"),
     ):
+        is_oai = url.endswith("/v1") or ":8085" in url
         try:
             async with httpx.AsyncClient(timeout=25.0) as client:
-                resp = await client.post(
-                    f"{url}/api/chat",
-                    json={
-                        "model": mdl,
-                        "messages": [
-                            {"role": "system", "content": sys_msg},
-                            {"role": "user", "content": user_msg},
-                        ],
-                        "stream": False,
-                        "keep_alive": "5m",
-                        "options": {"temperature": 0.35},
-                    },
-                )
+                if is_oai:
+                    v1_url = url if url.endswith("/v1") else f"{url}/v1"
+                    resp = await client.post(
+                        f"{v1_url}/chat/completions",
+                        json={
+                            "model": mdl,
+                            "messages": [
+                                {"role": "system", "content": sys_msg},
+                                {"role": "user", "content": user_msg},
+                            ],
+                            "stream": False,
+                            "max_tokens": 300,
+                            "temperature": 0.35,
+                            "chat_template_kwargs": {"enable_thinking": False},
+                        },
+                    )
+                else:
+                    resp = await client.post(
+                        f"{url}/api/chat",
+                        json={
+                            "model": mdl,
+                            "messages": [
+                                {"role": "system", "content": sys_msg},
+                                {"role": "user", "content": user_msg},
+                            ],
+                            "stream": False,
+                            "keep_alive": "5m",
+                            "options": {"temperature": 0.35},
+                        },
+                    )
             if resp.status_code == 200:
-                improved = str(resp.json().get("message", {}).get("content") or "").strip()
+                payload = resp.json()
+                if is_oai:
+                    choices = payload.get("choices") or []
+                    improved = str(
+                        (choices[0].get("message") or {}).get("content")
+                        if choices and isinstance(choices[0], dict)
+                        else ""
+                    ).strip()
+                else:
+                    improved = str(payload.get("message", {}).get("content") or "").strip()
                 improved = improved.strip('"\'` \n')
                 if len(improved) >= 6:
                     return {"ok": True, "improved": improved, "source": src_label}
@@ -646,6 +719,195 @@ async def visio_stream_route(body: dict[str, Any]):
         media_type="text/event-stream",
         headers=_STREAM_HEADERS,
     )
+
+
+_ANTIGRAVITY_BG_TASKS: set[asyncio.Task[Any]] = set()
+
+
+def _spawn_bg_task(coro: Any) -> asyncio.Task[Any]:
+    task = asyncio.create_task(coro)
+    _ANTIGRAVITY_BG_TASKS.add(task)
+    task.add_done_callback(_ANTIGRAVITY_BG_TASKS.discard)
+    return task
+
+
+def _import_antigravity_bridge():
+    try:
+        from src.services import antigravity_bridge as ab
+    except ImportError:
+        import antigravity_bridge as ab  # type: ignore
+    return ab
+
+
+@router.get("/antigravity/status")
+@router.get("/antigravity/status/")
+async def antigravity_status_route():
+    """État live des sessions Antigravity suivies, relais récents et backends locaux."""
+    ab = _import_antigravity_bridge()
+    return await ab.get_bridge_status()
+
+
+@router.post("/antigravity/events")
+@router.post("/antigravity/events/")
+async def antigravity_events_route(
+    body: dict[str, Any],
+    request: Request,
+    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
+    llm_router: RouterIA = Depends(get_router_ia),
+):
+    """Webhook de réception des événements Antigravity (SessionStart, PostToolUse, Stop)."""
+    ab = _import_antigravity_bridge()
+    client_host = request.client.host if request.client else None
+    if not ab.verify_bridge_token(x_gladys_token, client_host=client_host):
+        raise HTTPException(status_code=401, detail="Token X-Gladys-Token invalide.")
+
+    res = ab.record_antigravity_event(body if isinstance(body, dict) else {})
+    relay_scheduled = False
+    if res.get("should_trigger_relay"):
+        sess = res.get("session") or {}
+        cid = str(res.get("conversation_id") or "default")
+        task_text = str(
+            (body or {}).get("task")
+            or sess.get("last_user_input")
+            or "Poursuivre la tâche en cours suite à saturation quota Antigravity."
+        )
+        dry_run = bool((body or {}).get("dry_run"))
+        git_status = str((body or {}).get("git_status") or "")
+        relay_cid = ab.build_relay_conversation_id(cid)
+        relay_url = ab.build_interactive_relay_url(cid)
+
+        async def _run_relay_bg() -> None:
+            await ab.notify_desktop_best_effort(
+                "Gladys prend le relais",
+                f"Quota Antigravity saturé ({cid[:8]}) — bascule locale en cours.",
+            )
+            await ab.notify_slack_best_effort(
+                "Quota Antigravity saturé",
+                f"Session `{cid[:8]}` bloquée — Gladys prend le relais local sur : {task_text[:220]}\n"
+                f"Fil interactif Compagnon : {relay_url}",
+                level="warning",
+            )
+            relay_res = await ab.execute_local_relay(
+                task=task_text,
+                conversation_id=cid,
+                trigger="antigravity_quota_hook",
+                git_status=git_status,
+                dry_run=dry_run,
+            )
+            try:
+                from src.services.conversation_memory import persist_exchange
+
+                summary_txt = str(
+                    relay_res.get("summary")
+                    or relay_res.get("error")
+                    or "Relais local Gladys prêt."
+                ).strip()
+                interactive_content = (
+                    f"**Relais local Gladys (quota Antigravity `{cid[:8]}`)**\n"
+                    f"- **Statut :** `{relay_res.get('status', 'done')}` · **Modèle :** `{relay_res.get('model') or 'local'}`\n"
+                    f"- **Handoff :** `docs/RELAY_HANDOFF.md`\n\n"
+                    f"{summary_txt}\n\n"
+                    f"Tu peux continuer directement ici : dis-moi quoi vérifier, éditer ou tester ensuite."
+                )
+                await persist_exchange(
+                    llm_router,
+                    conversation_id=relay_cid,
+                    prompt=f"[Relais Antigravity {cid[:8]}] {task_text}",
+                    result={
+                        "content": interactive_content,
+                        "source": "gladys_dev_agent",
+                        "agent_action": "gladys_agent_execution",
+                        "model": relay_res.get("model") or "local",
+                        "provider": relay_res.get("provider") or "llama_server_local",
+                    },
+                )
+            except Exception:
+                pass
+
+        _spawn_bg_task(_run_relay_bg())
+        relay_scheduled = True
+
+    return {**res, "relay_scheduled": relay_scheduled}
+
+
+@router.post("/antigravity/relay")
+@router.post("/antigravity/relay/")
+async def antigravity_relay_route(
+    body: dict[str, Any],
+    request: Request,
+    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
+):
+    """Déclenche manuellement un relais local Gladys (ou simulation dry_run)."""
+    ab = _import_antigravity_bridge()
+    client_host = request.client.host if request.client else None
+    if not ab.verify_bridge_token(x_gladys_token, client_host=client_host):
+        raise HTTPException(status_code=401, detail="Token X-Gladys-Token invalide.")
+
+    payload = body if isinstance(body, dict) else {}
+    task_text = str(payload.get("task") or "").strip()
+    cid = str(payload.get("conversation_id") or "manual").strip()
+    trigger = str(payload.get("trigger") or "manual_api").strip()
+    transcript_excerpt = str(payload.get("transcript_excerpt") or "")
+    git_status = str(payload.get("git_status") or "")
+    create_branch = bool(payload.get("create_branch"))
+    dry_run = bool(payload.get("dry_run"))
+    async_mode = bool(payload.get("async_mode"))
+    max_turns = max(1, min(int(payload.get("max_turns") or 6), 12))
+
+    if async_mode:
+        _spawn_bg_task(
+            ab.execute_local_relay(
+                task=task_text,
+                conversation_id=cid,
+                trigger=trigger,
+                transcript_excerpt=transcript_excerpt,
+                git_status=git_status,
+                create_branch=create_branch,
+                dry_run=dry_run,
+                max_turns=max_turns,
+            )
+        )
+        return {"ok": True, "accepted": True, "async_mode": True, "conversation_id": cid}
+
+    return await ab.execute_local_relay(
+        task=task_text,
+        conversation_id=cid,
+        trigger=trigger,
+        transcript_excerpt=transcript_excerpt,
+        git_status=git_status,
+        create_branch=create_branch,
+        dry_run=dry_run,
+        max_turns=max_turns,
+    )
+
+
+@router.post("/antigravity/orchestrate")
+@router.post("/antigravity/orchestrate/")
+async def antigravity_orchestrate_route(
+    body: dict[str, Any],
+    request: Request,
+    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
+):
+    """Pilote Antigravity CLI (`agy -p`) avec bascule automatique vers Gladys local si quota saturé."""
+    ab = _import_antigravity_bridge()
+    client_host = request.client.host if request.client else None
+    if not ab.verify_bridge_token(x_gladys_token, client_host=client_host):
+        raise HTTPException(status_code=401, detail="Token X-Gladys-Token invalide.")
+
+    payload = body if isinstance(body, dict) else {}
+    prompt = str(payload.get("prompt") or payload.get("task") or "").strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Champ 'prompt' requis.")
+
+    return await ab.orchestrate_with_fallback(
+        prompt=prompt,
+        conversation_id=str(payload.get("conversation_id") or "").strip(),
+        mode=str(payload.get("mode") or "accept-edits").strip(),
+        model=str(payload.get("model") or "").strip(),
+        timeout_s=int(payload.get("timeout_s") or 180),
+        auto_fallback=payload.get("auto_fallback") is not False,
+    )
+
 
 
 

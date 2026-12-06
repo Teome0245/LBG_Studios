@@ -147,6 +147,24 @@ class WorldStreamTests(unittest.TestCase):
         self.assertIn("Goliath", str(res.get("content")))
         self.assertTrue(res.get("world_stream", {}).get("ok"))
 
+    def test_no_hijack_ok_go_from_stale_context_or_gladys_dev(self) -> None:
+        """'ok go' ne doit pas déclencher Scrapaltaï sur un vieux mot 'cli-hub' ni après gladys_dev_agent."""
+        stale_ctx = [
+            {"role": "assistant", "content": "J'ai installé cli-hub sur .143."},
+            {"role": "user", "content": r"en video vers video ? O:\OneDrive\clip.mp4"},
+            {"role": "assistant", "content": "Il faut ajouter O:\\ à la liste blanche ou copier vers Documents."},
+        ]
+        self.assertFalse(ws.wants_world_stream("ok go", short_ctx=stale_ctx))
+
+        gladys_ctx = [
+            {
+                "role": "assistant",
+                "content": "Tu veux que je vérifie le Hub Scrapaltaï ?",
+                "meta": {"source": "gladys_dev_agent"},
+            }
+        ]
+        self.assertFalse(ws.wants_world_stream("ok go", short_ctx=gladys_ctx))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,6 +34,20 @@ class DesktopDispatchTargets(unittest.TestCase):
         assert action is not None
         self.assertEqual(action["app"], "vghd")
 
+    def test_infer_open_app_notpad_typo_and_dot10_locus(self) -> None:
+        for prompt in (
+            "Bonjour Lia, tu peux ouvrir Notpad sur .10 ?",
+            "tu peux ouvrir Notpad sur .10 ?",
+        ):
+            self.assertTrue(dd.wants_desktop_open(prompt), prompt)
+            action = dd.infer_open_app_from_text(prompt)
+            assert action is not None
+            self.assertEqual(action["app"], "notepad")
+            self.assertEqual(dd.infer_desktop_target_id(prompt), "pc")
+
+        self.assertEqual(dd.infer_desktop_target_id("ouvre un terminal sur .143"), "omarchy")
+        self.assertEqual(dd.infer_desktop_target_id("ouvre htop sur .142"), "hands")
+
     def test_infer_portable_sds(self) -> None:
         self.assertEqual(
             dd.infer_desktop_target_id("tu peux ouvrir notepad sur PORTABLE-SDS"),

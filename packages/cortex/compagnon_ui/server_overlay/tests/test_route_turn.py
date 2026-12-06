@@ -115,6 +115,27 @@ class RouteTurnTests(unittest.TestCase):
         prompt = r"tu peux regarder les documents ici (C:\Users\sdesh\Documents\Laura) et me preparer un CV pour Laura ?"
         self.assertEqual(route_turn(prompt, has_pending=False), "dev_agent")
 
+    def test_sticky_dev_agent_continuation_and_exits(self) -> None:
+        """Un suivi comme 'ok go' reste sur dev_agent si last_source=='gladys_dev_agent', mais sort sur refus/salutation."""
+        self.assertEqual(route_turn("ok go", has_pending=False, last_source="gladys_dev_agent"), "dev_agent")
+        self.assertEqual(route_turn("vas-y", has_pending=False, last_source="gladys_dev_agent"), "dev_agent")
+        self.assertEqual(route_turn("fais plutôt avec wan vace", has_pending=False, last_source="gladys_dev_agent"), "dev_agent")
+        self.assertEqual(route_turn("non merci", has_pending=False, last_source="gladys_dev_agent"), "talk")
+        self.assertEqual(route_turn("bonjour", has_pending=False, last_source="gladys_dev_agent"), "talk")
+        self.assertEqual(route_turn("ok go", has_pending=False, last_source=None), "talk")
+        self.assertEqual(route_turn("ok go", has_pending=False, last_source="llm_chat"), "talk")
+
+    def test_video_to_video_routes_to_dev_agent(self) -> None:
+        """Les requêtes vidéo vers vidéo / Wan VACE / ComfyUI routent vers dev_agent."""
+        self.assertEqual(
+            route_turn(r"en video vers video ? ce clip (O:\clip.mp4), c'est possible ?", has_pending=False),
+            "dev_agent",
+        )
+        self.assertEqual(
+            route_turn("Peux-tu lancer ce workflow video-to-video sur ComfyUI ?", has_pending=False),
+            "dev_agent",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

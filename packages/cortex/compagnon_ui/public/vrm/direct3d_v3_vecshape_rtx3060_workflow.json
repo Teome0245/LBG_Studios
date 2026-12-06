@@ -1,0 +1,51 @@
+{
+  "_meta": {
+    "name": "VecShape + Direct3D-V3 Low-VRAM Template (RTX 3060 12 Go)",
+    "requires": "Python 3.12+, CUDA 12.x, flash-attn, visualbruno/ComfyUI-Direct3D-V3, ComfyUI-VecShape",
+    "license_warning": "DINOv3 (Meta non-commercial) — interdit pour target=shop_cc0 ; réservé R&D / MMO interne.",
+    "low_vram": true
+  },
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "example.png"
+    }
+  },
+  "2": {
+    "class_type": "VecShapeImageToMesh",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "precision": "fp8_e4m3fn",
+      "offload_cpu": true
+    }
+  },
+  "3": {
+    "class_type": "Direct3DV3RefineMesh",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "coarse_mesh": [
+        "2",
+        0
+      ],
+      "quantization": "int8_w8g32",
+      "voxel_resolution": 512,
+      "chunk_tokens": true
+    }
+  },
+  "4": {
+    "class_type": "SaveGLB",
+    "inputs": {
+      "mesh": [
+        "3",
+        0
+      ],
+      "filename_prefix": "props_3d/gladys_d3d_prop"
+    }
+  }
+}

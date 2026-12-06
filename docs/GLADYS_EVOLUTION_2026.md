@@ -1,7 +1,7 @@
 # Gladys Evolution 2026 — Manuel d'Exploitation & Architecture
 
 > **Auteurs** : Teome & Antigravity (Superviseur) — Organisme LBG Studios  
-> **Date** : 2026-11-29  
+> **Date** : 2026-12-06  
 > **Statut** : Opérationnel & Validé CI (154 tests Cortex backend)
 
 Ce document formalise les 4 nouvelles capacités majeures intégrées à **Gladys** (l'organisme cybernétique global de LBG Studios) et à son incarnation **Lia**, ainsi que les outils de production vocale pour le MMO **Scrapaltai / Lost Heaven** (`prime-client` / `prime-hub`).
@@ -147,3 +147,20 @@ Pour préserver la réactivité de la station de dev interactive (**VM 143**) :
 * **CT 141 (`lbg-executor`)** : Dédié aux batchs lourds en tâche de fond (générations audio/musique, gros calculs d'embeddings).
 * **VM 110 (`ollama-110`)** : Inférence LLM locale lourde (Qwen 30B / 14B).
 * **VM 246 (`Prime`)** : Serveur de jeu Godot MMO headless (:8787).
+
+---
+
+## 11. Extensions 2026-12 (Veille & Pilotage 3D Temps Réel)
+
+- **Code Mode dynamique & Compression CLI** :
+  * [`tools/gladys_code_mode.py`](../tools/gladys_code_mode.py) (`probe_topology()` multi-nœuds, `glob_files()`, `grep_lines()`, `cli_anything()`, `studio_3d()`).
+  * `search_tools`, `run_code_mode` et `compress_cli_output()` dans [`gladys_dev_tools.py`](../packages/cortex/compagnon_ui/server_overlay/gladys_dev_tools.py) + hydratation dynamique (`<= 14` outils) dans [`gladys_agent_loop.py`](../packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py).
+- **Usine Props 3D ComfyUI `.10:8188`** :
+  * [`tools/gladys_3d_prop_pipeline.py`](../tools/gladys_3d_prop_pipeline.py) & skill [`gladys-3d-props`](../packages/cortex/skills/gladys-3d-props/SKILL.md) : `Hunyuan3D-2.1` natif (`0` custom node sur Python `3.11.9+cu118`) + template isolé `Direct3D-V3` (`VecShape + Direct3D-V3`) avec garde-fou licence interdisant `target=shop_cc0` (DINOv3 non-commercial).
+  * Installeur 1-clic Windows `.10` : [`tools/comfyui_win10/INSTALL_3D_PROPS_MODELS.cmd`](../tools/comfyui_win10/INSTALL_3D_PROPS_MODELS.cmd).
+- **LongForm Fact-Check SearXNG & Plan Visuel Hybride GPU** :
+  * [`longform_script_builder.py`](../tools/studio_content_engine/longform_script_builder.py) & [`longform_bot.py`](../tools/studio_content_engine/longform_bot.py) : vérification factuelle SearXNG locale avec court-circuit offline + répartition hybride (`<= 5` plans héros Wan 2.2 + scènes Godot 3D + slides) dans `BROUILLON_A_VALIDER.md`.
+- **Pont `CLI-Anything` isolé sur `.143`** :
+  * [`tools/gladys_cli_anything.py`](../tools/gladys_cli_anything.py) & skill [`gladys-cli-anything`](../packages/cortex/skills/gladys-cli-anything/SKILL.md) : venv isolé `~/.local/share/lbg-cli-anything-venv` (`cli-hub 0.4.1`, `cli-anything-libreoffice` opérationnel), blocage des pipelines protégés (`blender`, `comfyui`).
+- **Pilotage 3D temps réel `avatar-studio-godot` (`:8790`)** :
+  * Serveur HTTP/JSON embarqué [`studio_remote_server.gd`](../packages/avatar-studio-godot/scripts/studio_remote_server.gd) + [`tools/gladys_avatar_studio_control.py`](../tools/gladys_avatar_studio_control.py) + outil `control_avatar_studio_3d` et skill [`gladys-avatar-studio-3d`](../packages/cortex/skills/gladys-avatar-studio-3d/SKILL.md).

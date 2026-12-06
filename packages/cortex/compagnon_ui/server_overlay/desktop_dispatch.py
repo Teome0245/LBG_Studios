@@ -36,7 +36,8 @@ _REPAIR_APP_RE = re.compile(
 )
 
 _KNOWN_EXPLICIT_APP_RE = re.compile(
-    r"\b(notepad\+\+|notepadplusplus|notepadpp|notepad|vghd|vqhd|vphd|vhgd|swgemu|vlc|firefox|word|excel)\b(?:\.exe)?",
+    r"\b(notepad\+\+|notepadplusplus|notepadpp|notepad|notpad\+\+|notpadpp|notpad|notepd|notepade|"
+    r"bloc-?notes?|calculatrice|calculette|calc|vghd|vqhd|vphd|vhgd|swgemu|vlc|firefox|word|excel)\b(?:\.exe)?",
     re.IGNORECASE,
 )
 
@@ -65,14 +66,16 @@ _OPEN_APP_STOP_TOKENS = frozenset(
 )
 
 _DESKTOP_LOCUS_RE = re.compile(
-    r"(?i)\b(pc|poste|machine|ordinateur|windows|bureau|desktop|"
-    r"portable[- ]?sds|portable|laptop|omarchy)\b"
+    r"(?i)(?:\b(?:pc|poste|machine|ordinateur|windows|bureau|desktop|"
+    r"portable[- ]?sds|portable|laptop|omarchy)\b|"
+    r"(?<!\d)\.(?:10|40|77|142|143)\b|"
+    r"192\.168\.0\.(?:10|40|77|142|143)\b)"
 )
 
 # Aligné `lbg_agents.desktop_targets.infer_desktop_target_from_text` (overlay Orch sans import agents).
 _TARGET_FROM_TEXT_RE = (
     (re.compile(r"(?i)\b(serveur ad|srv[- ]?ad|sur l['']?ad|active directory|192\.168\.0\.100)\b"), "ad"),
-    (re.compile(r"(?i)\b(sur mon pc|mon pc|pc windows|poste windows|192\.168\.0\.10)\b"), "pc"),
+    (re.compile(r"(?i)(?:\b(?:sur mon pc|mon pc|pc windows|poste windows|192\.168\.0\.10)\b|(?<!\d)\.10\b)"), "pc"),
     (
         re.compile(
             r"(?i)\b(portable[- ]?sds|sur le portable|pc portable|laptop|"
@@ -80,8 +83,8 @@ _TARGET_FROM_TEXT_RE = (
         ),
         "portable",
     ),
-    (re.compile(r"(?i)\b(omarchy|lbg[-_]?omarchy|ct[- ]?143|192\.168\.0\.143)\b"), "omarchy"),
-    (re.compile(r"(?i)\b(lbg[-_]?hands|linux[-_]?agent|ct[- ]?142|192\.168\.0\.142)\b"), "hands"),
+    (re.compile(r"(?i)(?:\b(?:omarchy|lbg[-_]?omarchy|ct[- ]?143|192\.168\.0\.143)\b|(?<!\d)\.143\b)"), "omarchy"),
+    (re.compile(r"(?i)(?:\b(?:lbg[-_]?hands|linux[-_]?agent|ct[- ]?142|192\.168\.0\.142)\b|(?<!\d)\.142\b)"), "hands"),
 )
 
 
@@ -115,9 +118,15 @@ def _sanitize_app_slug(raw_tail: str) -> str | None:
     if first.lower() in _OPEN_APP_STOP_TOKENS:
         return None
     slug = first.lower()
-    # Typos fréquents VGHD
+    # Typos / alias fréquents
     if slug in {"vqhd", "vphd", "vhgd"}:
         slug = "vghd"
+    elif slug in {"notpad", "notepd", "notepade", "bloc-notes", "blocnotes", "blocnote"}:
+        slug = "notepad"
+    elif slug in {"notpad++", "notpadpp", "notepad++", "notepadplusplus"}:
+        slug = "notepadpp"
+    elif slug in {"calculatrice", "calculette"}:
+        slug = "calc"
     return slug
 
 
@@ -189,7 +198,7 @@ def wants_desktop_open(prompt: str) -> bool:
         return False
     low = cleaned.lower()
     # Exiger un locus PC / poste, ou une app connue hors PATH (jeux)
-    known = ("vghd", "swgemu", "notepad", "notepadpp", "vlc", "firefox", "word", "excel")
+    known = ("vghd", "swgemu", "notepad", "notepadpp", "calc", "vlc", "firefox", "word", "excel")
     if action["app"] in known:
         return True
     return bool(_DESKTOP_LOCUS_RE.search(low))

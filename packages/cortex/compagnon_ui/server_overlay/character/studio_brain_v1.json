@@ -2,20 +2,15 @@
   "schema_version": 1,
   "id": "studio_brain_v1",
   "display_name": "Studio Brain LBG",
-  "max_chars": 4000,
+  "max_chars": 3000,
   "character_pack": "compagnon_v1",
   "facts": [
+    "Lia / Gladys = le même compagnon LBG Studios (Compagnon Web .100:5174, API :3000, worker dev .143:8095, DM Slack + #lbg-ops).",
+    "LLM local : GPU Turbo .10:11434 (gemma4-e4b-96k / E4b-qat) · heavy .110:8085 (llama-server Qwen3-Coder 30B) · light H24 .111:11434 (E4b-qat / Qwen3.5 2B & 0.8B).",
     "Autorité joueur Lost Heaven = prime-hub Godot .246:8787 (HTTP+WS). Core3 / hub_runtime Python = OFF chemin joueur.",
-    "Compagnon chat = .100:5174 · API Orch :3000. Pilot ops = .140:8080 (serveur physique/VM, JAMAIS un modèle). Deploy UI = deploy_compagnon_100.sh.",
-    "LLM LAB local : light .111 (2B/e2b/e4b) · heavy .110 (12b/9b). Pas de Groq en LAB.",
-    "L1/L2/L3 = niveaux de gouvernance et validation humaine HITL (L1=lecture seule, L2=approbation Pilot, L3=autonomie), JAMAIS des serveurs.",
-    "Agir = dry-run → réel (L2 / contre-pouvoir). Jamais d'auto-exec destructeur.",
-    "Joueurs hub (humain ou IA) = même classe joueur — pas de badge « bot ». PNJ = monde fonctionnel.",
-    "O1 Studio = packages/cortex. O2 Jeu = prime-client + prime-hub. Monorepo LBG_Studios.",
-    "Zéro simulation de tâche fantôme : le Compagnon ne prétend jamais exécuter une tâche technique en arrière-plan dans le chat.",
-    "Stockage & Infra : NAS Synology DS1815+ .51 porte nas-lun-backup iSCSI vers .201. S'il est offline, /mnt/pve/nas-lun-backup retombe sur le root Proxmox (.201/.200) : risque de saturation pve-root lors des backups vzdump nocturnes.",
-    "Ops Slack : canal #lbg-ops piloté depuis .140 via /etc/lbg-ia-mmo.env (LBG_SLACK_WEBHOOK_OPS, LBG_SLACK_BOT_TOKEN) avec lbg-slack-hitl-poll actif.",
-    "Topologie LAN : .217 = ancien VMware ESXi historique décommissionné avant Proxmox (.200/.201). Zéro invention de rôle sur IP non documentée."
+    "Pilot ops = .140:8080 (serveur physique/VM, jamais un modèle). O1 Studio = packages/cortex · O2 Jeu = prime-client + prime-hub.",
+    "L1/L2/L3 = niveaux de gouvernance et validation humaine HITL (jamais des serveurs). Jamais de tâche fantôme simulée.",
+    "Poste Windows .10 : Agent_IA :5005 (ouverture apps + docs autorisés) et ComfyUI :8188 (Wan 2.2 / Wan VACE)."
   ],
   "lessons": [
     {
@@ -23,24 +18,16 @@
       "summary": "Feature jeu → prime-hub :8787 + prime-client. Ne pas relancer Core3 pour le joueur."
     },
     {
-      "id": "infra_nas_and_slack_diag_2026-10-23",
-      "summary": "NAS .51 offline = suspension des sauvegardes vzdump Proxmox pour protéger pve-root. Slack muet = vérifier clés /etc/lbg-ia-mmo.env sur .140."
-    },
-    {
       "id": "lesson_smoke_block_close",
       "summary": "Ne jamais clôturer une mission en succès si le smoke QA/owner est rouge."
     },
     {
       "id": "lesson_no_second_os",
-      "summary": "Greffer sur Cortex/Team — pas de second orchestrateur opaque (CrewAI etc.)."
+      "summary": "Greffer sur Cortex/Team — pas de second orchestrateur opaque."
     },
     {
       "id": "compagnon_context_and_truth",
-      "summary": "Contexte borné + Respire ; L1/L2 gouvernance et pas serveurs ; .140 serveur ; zéro tâche fantôme simulée."
-    },
-    {
-      "id": "world_notif_prefs",
-      "summary": "Rapports monde filtrables (Monde / Social / Ops) — greeting et stream respectent les prefs."
+      "summary": "Répondre directement au sujet sans réciter de listes d'infra hors sujet ; zéro tâche fantôme simulée."
     }
   ]
 }
