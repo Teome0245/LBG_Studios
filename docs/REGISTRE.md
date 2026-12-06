@@ -1,13 +1,13 @@
 # Registre LBG Studios
 
-**Date** : 2026-12-04 (piliers O1/O2/O3 · G5+ `:8787` · Avatar Studio `.143:8090` · Turbo GPU `.10` · Visio Lia Palier 1 archivé)  
+**Date** : 2026-12-06 (piliers O1/O2/O3 · G5+ `:8787` · Avatar Studio + Chorégraphe `.143:8090` · Studio Godot 4.6 `packages/avatar-studio-godot/` · Turbo GPU `.10`)  
 **Source de vérité** : ce fichier · runtime joueur : [`RUNTIME_GODOT.md`](RUNTIME_GODOT.md).
 
 **Objectif** : trois piliers — **O1 Compagnon** · **O2 MMO (banc d’essai)** · **O3 Joueurs IA** —  
 [`OBJECTIVES.md`](../OBJECTIVES.md) · restauration : [`RESTAURATION_PRODUIT.md`](RESTAURATION_PRODUIT.md).  
 **Organisme & Architecture globale** : [`ORGANISME_LBG.md`](ORGANISME_LBG.md) (Entité globale **Gladys**, incarnation **Lia**, organes d'action multimodaux `.10`/`.143`/`.140`/`.110`/`.246`).  
 **Évolution Gladys 2026** : [`GLADYS_EVOLUTION_2026.md`](GLADYS_EVOLUTION_2026.md) — 4 Piliers opérationnels : Recherche SearXNG local 0€, Code Mode (Programmatic Tool Calling), Voix PNJ MMO & Lia (`prime-client`), Swarm avec Contradicteur HITL.  
-**Avatar Studio CAS & Usine Packs 3D CC0** : [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) — Studio WebGL `.143:8090`, Blender 5.2 + 15 pièces kitbash + 6 bases VRoid CC0 + Turntable 360° / Sheet 4 vues AI Consistency, automatisation `pack_launch_builder.py` / `butler` itch.io / cron bi-hebdo / Suite YouTube Gladys 0 € (`gladys-youtube-studio`) & Micro-Sketches 25 s (`micro_sketch_builder.py`).  
+**Avatar Studio CAS, Chorégraphe 3D & Usine Packs 3D CC0** : [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) — Studio unifié WebGL `.143:8090` (CAS + Chorégraphe 3D `226` anims) + application native Godot 4.6 [`packages/avatar-studio-godot/`](../packages/avatar-studio-godot/README.md) (8 décors, caméras posables, IK 95 BPM), Blender 5.2 + 15 pièces kitbash + 6 bases VRoid CC0 + Turntable 360° / Sheet 4 vues AI Consistency, automatisation `pack_launch_builder.py` / `butler` itch.io / cron bi-hebdo / Suite YouTube Gladys 0 € (`gladys-youtube-studio`) & Micro-Sketches 25 s (`micro_sketch_builder.py`).  
 **Priorités actuelles** : [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) (snapshot O1/O2/O3).  
 **Focus compagnon** : [`FOCUS_COMPAGNON.md`](FOCUS_COMPAGNON.md) (O1 · D8 avatar bridge) · **Mode Appel Visio Lia (Palier 1, en pause)** : [`VISIO_LIA_PALIER1.md`](VISIO_LIA_PALIER1.md) (`.100:5174/visio`).  
 **Session en cours (Cursor ↔ Antigravity)** : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md).  
@@ -70,6 +70,7 @@ Nouvelles features client → **Git Studios**. Deploy / sondes VM → `LBG_PRIME
 |---------|------|----------------|
 | **`packages/cortex`** | Studio : orchestrateur, Team, Pilot, agents | Pilot ops `http://192.168.0.140:8080/` · Compagnon présence `.100:5174` |
 | **`packages/compagnon-desktop`** | Tray Electron + overlay VRM/FaceRig + bridge avatar `:8765` (poste `.10`) | `packages/compagnon-desktop` · D8 |
+| **`packages/avatar-studio-godot`** | Studio 3D natif Godot 4.6 : Avatar CAS, Chorégraphe 3D & Studio de Tournage (8 décors PBR, caméras posables, IK 95 BPM) | `packages/avatar-studio-godot/launch_studio.sh` · [README](../packages/avatar-studio-godot/README.md) |
 | **`packages/prime-hub`** | **Autorité monde** Godot headless G5+ (HTTP+WS) | `http://192.168.0.246:8787/healthz` |
 | **`packages/prime-client`** | Jeu : client Godot Prime | Launchpad / Godot → hub `:8787` |
 | **`packages/launchpad`** | Lanceur Electron (sources) ≥ 2.1.4 Prime-only | build Windows → `J:\swgemu\dist\` |

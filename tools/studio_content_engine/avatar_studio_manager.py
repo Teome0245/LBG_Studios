@@ -37,6 +37,7 @@ CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 ROSTER_FILE = CURRENT_DIR / "config" / "avatars_roster.json"
+CHOREO_SEQUENCE_FILE = CURRENT_DIR / "config" / "active_choreography.json"
 AVATARS_DIR = CURRENT_DIR / "assets" / "avatars"
 ACCESSORIES_DIR = CURRENT_DIR / "assets" / "accessories"
 
@@ -1090,6 +1091,142 @@ def create_studio_app():
         comm = edge_tts.Communicate(req.text, req.voice_id, pitch=req.pitch, rate=req.rate)
         await comm.save(str(out_file))
         return FileResponse(out_file, media_type="audio/mpeg")
+
+    # =========================================================================
+    # ROUTES FUSIONNÉES : CHORÉGRAPHE 3D & SÉQUENCEUR MULTI-PISTES
+    # =========================================================================
+    overlay_root = CURRENT_DIR.parent.parent / "packages" / "compagnon-desktop" / "overlay"
+
+    @app.get("/api/choreo/manifest")
+    async def api_choreo_manifest():
+        """Catalogue complet unifié des animations (225+ VRMA + Mocap 3D perso + Danses IK procédurales)."""
+        manifest_file = overlay_root / "vrm" / "animations" / "manifest.json"
+        if manifest_file.is_file():
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+        else:
+            data = {"total": 0, "categories": {}}
+
+        cats = data.setdefault("categories", {})
+
+        # Garantir les danses IK procédurales en tête de "Danses & Grooves"
+        dances = cats.setdefault("Danses & Grooves", [])
+        for proc_entry in ("Cyber Groove Live.pose", "Aeysa Viking Live (IK 95 BPM).pose"):
+            if proc_entry not in dances:
+                dances.insert(0, proc_entry)
+
+        # Synchroniser dynamiquement les clips Mocap 3D depuis mixamo_pack.json
+        mixamo_file = overlay_root / "vrm" / "animations" / "mixamo_pack.json"
+        if mixamo_file.is_file():
+            try:
+                mdata = json.loads(mixamo_file.read_text(encoding="utf-8"))
+                perso = next((c for c in mdata.get("categories", []) if c.get("id") == "perso"), None)
+                if perso and perso.get("clips"):
+                    mocap_list = [c["file"] for c in perso["clips"] if c.get("file")]
+                    if mocap_list:
+                        # Placer la catégorie Mocap 3D en tête du dictionnaire
+                        new_cats: dict[str, list[str]] = {"🎬 Mocap 3D (Vidéo → VRMA)": mocap_list}
+                        for k, v in cats.items():
+                            if k != "🎬 Mocap 3D (Vidéo → VRMA)":
+                                new_cats[k] = v
+                        cats = new_cats
+                        data["categories"] = cats
+            except Exception as exc:
+                logger.warning("Lecture mixamo_pack.json ignorée : %s", exc)
+
+        data["total"] = sum(len(v) for v in cats.values() if isinstance(v, list))
+        return data
+
+    @app.get("/api/choreo/tracks")
+    async def api_choreo_tracks():
+        """Liste toutes les pistes audio locales (masters Lia + Nexura Domina + extraits studio)."""
+        tracks: list[dict[str, Any]] = []
+        aeysa_wav = CURRENT_DIR / "output" / "lia_tiktok_7710865158939102486" / "tiktok_master_stereo.wav"
+        if aeysa_wav.is_file():
+            tracks.append({
+                "id": "aeysa_viking_95bpm",
+                "label": "Aeysa Festival Cover (95 BPM · 20s)",
+                "url": "/api/choreo/audio_aeysa",
+                "bpm": 95,
+                "duration": 20.04,
+            })
+
+        nexura = overlay_root / "nexura_domina_v1.mp3"
+        if nexura.is_file():
+            tracks.append({
+                "id": "nexura_domina",
+                "label": "Nexura Domina — Lia Original (128 BPM · 2m37)",
+                "url": "/overlay/nexura_domina_v1.mp3",
+                "bpm": 128,
+                "duration": 157.6,
+            })
+
+        audio_dir = overlay_root / "audio"
+        if audio_dir.is_dir():
+            for f in sorted(audio_dir.iterdir()):
+                if f.suffix.lower() not in (".wav", ".mp3", ".ogg"):
+                    continue
+                if "_instru" in f.stem:
+                    continue
+                nice = f.stem.replace("_", " ").title()
+                bpm = 130 if "energy" in f.stem else (120 if "synthwave" in f.stem else 128)
+                tracks.append({
+                    "id": f.stem,
+                    "label": f"{nice} ({bpm} BPM)",
+                    "url": f"/overlay/audio/{f.name}",
+                    "bpm": bpm,
+                    "duration": 60.0 if "60s" in f.stem else 30.0,
+                })
+        return {"tracks": tracks}
+
+    @app.get("/api/choreo/audio_aeysa")
+    async def api_choreo_audio_aeysa():
+        aeysa_wav = CURRENT_DIR / "output" / "lia_tiktok_7710865158939102486" / "tiktok_master_stereo.wav"
+        if not aeysa_wav.is_file():
+            raise HTTPException(status_code=404, detail="Piste Aeysa introuvable")
+        return FileResponse(aeysa_wav, media_type="audio/wav")
+
+    def _default_choreo_sequence() -> dict[str, Any]:
+        return {
+            "track_id": "aeysa_viking_95bpm",
+            "duration": 20.04,
+            "bpm": 95,
+            "motions": [
+                {"start": 0.0, "end": 20.04, "file": "Aeysa Viking Live (IK 95 BPM).pose"},
+            ],
+            "cameras": [
+                {"start": 0.0, "end": 5.6, "preset": "shot1_34", "name": "3/4 Plein Pied"},
+                {"start": 5.6, "end": 8.0, "preset": "shot2_back", "name": "Vue de Dos Public"},
+                {"start": 8.0, "end": 13.77, "preset": "shot3_profile", "name": "Profil Micro"},
+                {"start": 13.77, "end": 20.04, "preset": "shot4_front", "name": "Face Caméra"},
+            ],
+            "expressions": [
+                {"start": 0.0, "end": 8.0, "preset": "diva", "name": "Diva Live"},
+                {"start": 8.0, "end": 20.04, "preset": "climax", "name": "Climax Vocal"},
+            ],
+        }
+
+    @app.get("/api/choreo/sequence")
+    @app.get("/api/load_sequence")
+    async def api_load_choreo_sequence():
+        if CHOREO_SEQUENCE_FILE.is_file():
+            try:
+                return json.loads(CHOREO_SEQUENCE_FILE.read_text(encoding="utf-8"))
+            except Exception as exc:
+                logger.warning("Lecture active_choreography.json ignorée : %s", exc)
+        return _default_choreo_sequence()
+
+    @app.post("/api/choreo/sequence")
+    @app.post("/api/save_sequence")
+    async def api_save_choreo_sequence(payload: dict[str, Any]):
+        CHOREO_SEQUENCE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CHOREO_SEQUENCE_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return {
+            "ok": True,
+            "status": "ok",
+            "saved_to": str(CHOREO_SEQUENCE_FILE),
+            "motions_count": len(payload.get("motions", [])),
+            "cameras_count": len(payload.get("cameras", [])),
+        }
 
     # Route dédiée pour les modèles VRM (évite le refus Starlette sur symlinks hors /overlay)
     @app.get("/overlay/vrm/{filename}")

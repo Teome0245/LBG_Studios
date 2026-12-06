@@ -1,7 +1,7 @@
-# Avatar Studio CAS, Usine Blender VRM 5.2 & Packs Boutique 3D CC0
+# Avatar Studio CAS, Chorégraphe 3D, Usine Blender VRM 5.2 & Packs Boutique 3D CC0
 
-**Date** : 2026-12-02  
-**Hôte** : VM `lbg-omarchy` (`.143`) — service permanent `lbg-avatar-studio.service` sur **`http://192.168.0.143:8090/`**  
+**Date** : 2026-12-06  
+**Hôte** : VM `lbg-omarchy` (`.143`) — service permanent `lbg-avatar-studio.service` sur **`http://192.168.0.143:8090/`** + application native Godot 4.6 (`packages/avatar-studio-godot/`)  
 **Pilotage IA** : Gladys Dev Agent (`.100` → worker `.143:8095`) via `gladys_dev_tools.py`
 
 ---
@@ -21,14 +21,15 @@ flowchart LR
 
 ---
 
-## 2. Avatar Studio CAS (`http://192.168.0.143:8090/`)
+## 2. Avatar Studio CAS & Chorégraphe 3D (`http://192.168.0.143:8090/`)
 
-Interface WebGL Three-VRM inspirée de *Créer un Sim* (Sims 3/4), accessible directement depuis le bouton **🎭 Avatar Studio** de Pilot (`.140:8080`).
+Interface WebGL Three-VRM fusionnée combinant **Avatar Studio CAS** (`#cas`, inspiré de *Créer un Sim*) et **Chorégraphe 3D & Séquenceur Multi-Pistes** (`#choreo`, avec redirection automatique de l'ancien `.140/choreographer.html` vers `http://192.168.0.143:8090/#choreo`), accessible depuis Pilot (`.140:8080`).
 
-- **Code** : `tools/studio_content_engine/avatar_studio_manager.py` + `tools/studio_content_engine/assets/stage3d/avatar_studio_cas.html`
+- **Code** : `tools/studio_content_engine/avatar_studio_manager.py` + `tools/studio_content_engine/assets/stage3d/avatar_studio_cas.html` + `tools/studio_content_engine/assets/stage3d/choreo_sequencer_module.js`
 - **Service** : `systemctl --user status lbg-avatar-studio.service` (pare-feu UFW ouvert LAN sur `8090/tcp`)
 - **Capacités UI** :
-  - Caméra orbitale 360° libre, tourniquet auto, 4 plateaux 3D PBR commutables (*Tech News*, *Datacenter R720*, *Concert Cyberpunk*, *Passerelle Spatiale*).
+  - Switch 1-clic **`🎨 Avatar Studio (CAS)` ↔ `🎬 Chorégraphe 3D`**, caméra orbitale 360° libre, tourniquet auto, **5 plateaux 3D PBR** (`cyber_viking`, *Tech News*, *Datacenter R720*, *Concert Cyberpunk*, *Passerelle Spatiale*).
+  - **Catalogue & Timeline Chorégraphe** : `226` animations (VRMA, Mocap 3D, Danses SWG, `Aeysa Viking Live (IK 95 BPM)`), timeline 3 pistes (Mouvements / Caméras / Expressions), analyseur FFT, lip-sync audio live, capture PNG / WebM et persistance dans `config/active_choreography.json`.
   - **Roster persistant** (`config/avatars_roster.json`) : Lia, Kaelen, Nyx, Mia + clonage génétique ±5 % + test vocal Edge TTS & lip-sync live.
   - **Import / Édition `.VRM`** : import direct VRoid Studio (`POST /api/vrm/upload`), inspection licence/bones/expressions (`GET /api/vrm/info/{filename}`), morphologie, teintes/recoloration canvas et export binaire (`POST /api/vrm/export`).
   - **Onglet `🪄 Usine Blender`** : génération MPFB2 CC0, conversion Tripo3D/GLB/FBX → VRM 1.0, **Remix / Kitbash sur base VRM**, et galerie visuelle **`🛍️ Packs Boutique Prêts à Vendre`**.
@@ -39,6 +40,8 @@ Interface WebGL Three-VRM inspirée de *Créer un Sim* (Sims 3/4), accessible di
 | Méthode | Route | Rôle |
 |---------|-------|------|
 | `GET` | `/api/roster` / `POST /api/roster/save` | Lecture / persistance du roster Studio |
+| `GET` | `/api/choreo/manifest` · `/api/choreo/tracks` · `/api/choreo/audio_aeysa` | Catalogue animations, pistes audio & piste Aeysa WAV |
+| `GET`/`POST` | `/api/choreo/sequence` (alias `/api/load_sequence`, `/api/save_sequence`) | Lecture / sauvegarde `config/active_choreography.json` |
 | `POST` | `/api/vrm/upload` · `GET /api/vrm/info/{file}` · `DELETE /api/vrm/{file}` | Gestion des bases `.vrm` (avec protection du roster `403`) |
 | `POST` | `/api/vrm/export` | Export binaire `.vrm` recoloré / morphé |
 | `POST` | `/api/blender/create_mpfb` | Génération personnage CC0 complet via Blender 5.2 + MPFB2 |
@@ -47,6 +50,13 @@ Interface WebGL Three-VRM inspirée de *Créer un Sim* (Sims 3/4), accessible di
 | `POST` | `/api/blender/build_pack` | Génération complète d'un Pack Boutique (4 avatars + visuels + ZIP + promo + butler) |
 | `GET` | `/api/blender/packs` · `/pack/{stem}/{thumb,zip,godot,fiche}` | Galerie et téléchargements des packs individuels |
 | `GET` | `/api/blender/launch/{pack_slug}/{filename}` | Téléchargement des kits de lancement (`banner_gumroad_1280x720.png`, `cover_itch_630x500.png`, `_ALL.zip`, `.mp4`, guide) |
+
+### Application native Godot 4.6 (`packages/avatar-studio-godot/`)
+
+Déclinaison native multi-plateforme (Linux `.143` + Windows `.10`) connectée en live à `.143:8090` avec fallback disque local :
+- Chargement `.vrm`/`.glb` natif (`GLTFDocument` sans addons, gestion VRM 0.x inversés `is_vrm0_flipped` & VRM 1.0), solveur IK 2-bones `95 BPM` + marche `walk`.
+- **8 décors PBR**, **caméras 3D posables** sur plateau avec frustum et bascule 1-clic, déplacement libre `ZQSD`/`WASD`, timeline 3 pistes, profils Interactive CAS, mode cinéma (`H`) et export `--write-movie`.
+- Voir la fiche détaillée : [`packages/avatar-studio-godot/README.md`](../packages/avatar-studio-godot/README.md).
 
 ---
 

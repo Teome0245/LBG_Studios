@@ -969,6 +969,8 @@
           <option value="lia_tatooine_sunset_60s" data-src="./audio/lia_synthwave_energy_master_60s.wav" data-duration="59.38" data-bpm="128">🎵 Lia - Tatooine Sunset (MusicGen 60s + Voix - 128 BPM)</option>
         
           <option value="lia_synthwave_30s" data-src="./audio/lia_synthwave_30s_master.wav" data-duration="30" data-bpm="115">🎵 Lia - Neon Overdrive (30s - 115 BPM)</option>
+        
+          <option value="lia_chill_lofi_30s" data-src="./audio/lia_chill_lofi_30s_master.wav" data-duration="30" data-bpm="85">🎵 Lia - Midnight Coffee (30s - 85 BPM)</option>
         </select>
         <audio id="audio-player" src="./audio/lia_cyberpunk_song_30s_master.wav" preload="auto"></audio>
       </div>
@@ -1033,7 +1035,7 @@
 </div>
 
 <!-- Bundle Three-VRM avec support du Studio & Méthodes Exposées -->
-<script src="./vrm/vrm_pet.bundle.js?v=choreographer_v1"></script>
+<script src="./vrm/vrm_pet.bundle.js?v=choreographer_ik_v2"></script>
 
 <script>
 // =========================================================================
@@ -1220,6 +1222,13 @@ function selectCategory(cat) {
   }
 }
 
+const PROCEDURAL_DANCES = {
+  "Aeysa Viking Live (IK 95 BPM).pose": "aeysaSinging",
+  "aeysaSinging": "aeysaSinging",
+  "Cyber Groove Live.pose": "cyberGroove",
+  "cyberGroove": "cyberGroove"
+};
+
 function renderAnimList(categories, filterQuery = "") {
   const listEl = document.getElementById("anim-list");
   listEl.innerHTML = "";
@@ -1228,7 +1237,7 @@ function renderAnimList(categories, filterQuery = "") {
 
   Object.entries(categories).forEach(([catName, files]) => {
     files.forEach(file => {
-      const cleanName = file.replace(/\.vrma$/i, "");
+      const cleanName = file.replace(/\.(vrma|pose)$/i, "");
       if (query && !cleanName.toLowerCase().includes(query) && !catName.toLowerCase().includes(query)) {
         return;
       }
@@ -1254,8 +1263,18 @@ function playSelectedMotion(file) {
   if (!petInstance) return;
   console.log("[Choreographer] Play animation:", file);
   currentMotion = file;
-  document.getElementById("hud-motion").innerText = file.replace(/\.vrma$/i, "");
+  document.getElementById("hud-motion").innerText = file.replace(/\.(vrma|pose)$/i, "");
 
+  const procKey = PROCEDURAL_DANCES[file];
+  if (procKey && petInstance.setPose) {
+    if (petInstance.stopVRMA) petInstance.stopVRMA(0.25);
+    if (petInstance.setMusicTime) petInstance.setMusicTime(null);
+    petInstance.setPose(procKey, 0);
+    if (petInstance.setMicVisible) petInstance.setMicVisible(true);
+    return;
+  }
+
+  if (petInstance.setPose) petInstance.setPose("idle", 0);
   if (petInstance.playVRMA) {
     petInstance.playVRMA(file, { loop: true });
   }

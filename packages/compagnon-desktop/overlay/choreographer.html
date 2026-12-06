@@ -1035,7 +1035,7 @@
 </div>
 
 <!-- Bundle Three-VRM avec support du Studio & Méthodes Exposées -->
-<script src="./vrm/vrm_pet.bundle.js?v=choreographer_v1"></script>
+<script src="./vrm/vrm_pet.bundle.js?v=choreographer_ik_v2"></script>
 
 <script>
 // =========================================================================
@@ -1222,6 +1222,13 @@ function selectCategory(cat) {
   }
 }
 
+const PROCEDURAL_DANCES = {
+  "Aeysa Viking Live (IK 95 BPM).pose": "aeysaSinging",
+  "aeysaSinging": "aeysaSinging",
+  "Cyber Groove Live.pose": "cyberGroove",
+  "cyberGroove": "cyberGroove"
+};
+
 function renderAnimList(categories, filterQuery = "") {
   const listEl = document.getElementById("anim-list");
   listEl.innerHTML = "";
@@ -1230,7 +1237,7 @@ function renderAnimList(categories, filterQuery = "") {
 
   Object.entries(categories).forEach(([catName, files]) => {
     files.forEach(file => {
-      const cleanName = file.replace(/\.vrma$/i, "");
+      const cleanName = file.replace(/\.(vrma|pose)$/i, "");
       if (query && !cleanName.toLowerCase().includes(query) && !catName.toLowerCase().includes(query)) {
         return;
       }
@@ -1256,8 +1263,18 @@ function playSelectedMotion(file) {
   if (!petInstance) return;
   console.log("[Choreographer] Play animation:", file);
   currentMotion = file;
-  document.getElementById("hud-motion").innerText = file.replace(/\.vrma$/i, "");
+  document.getElementById("hud-motion").innerText = file.replace(/\.(vrma|pose)$/i, "");
 
+  const procKey = PROCEDURAL_DANCES[file];
+  if (procKey && petInstance.setPose) {
+    if (petInstance.stopVRMA) petInstance.stopVRMA(0.25);
+    if (petInstance.setMusicTime) petInstance.setMusicTime(null);
+    petInstance.setPose(procKey, 0);
+    if (petInstance.setMicVisible) petInstance.setMicVisible(true);
+    return;
+  }
+
+  if (petInstance.setPose) petInstance.setPose("idle", 0);
   if (petInstance.playVRMA) {
     petInstance.playVRMA(file, { loop: true });
   }

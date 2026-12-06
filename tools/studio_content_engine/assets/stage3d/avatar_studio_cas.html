@@ -481,6 +481,236 @@
     pointer-events: none;
   }
   .orbit-hint b { color: var(--cyan); }
+
+  /* === FUSION CHORÉGRAPHE 3D & SÉQUENCEUR === */
+  .mode-switch {
+    display: flex;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(0, 229, 255, 0.30);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 3px;
+    margin-left: 16px;
+  }
+  .mode-switch-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.16s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .mode-switch-btn:hover { color: #fff; }
+  .mode-switch-btn.active {
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.25), rgba(157, 78, 221, 0.35));
+    color: #fff;
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.22);
+  }
+  .stage-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .choreo-subtabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .choreo-subtab-btn {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: var(--text-muted);
+    padding: 7px 4px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .choreo-subtab-btn.active {
+    background: rgba(0, 229, 255, 0.16);
+    border-color: var(--cyan);
+    color: #fff;
+  }
+  .choreo-subtab-content {
+    display: none;
+    flex-direction: column;
+    padding: 12px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .choreo-subtab-content.active { display: flex; }
+  .choreo-pills-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 8px 0 10px;
+  }
+  .choreo-pill {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .choreo-pill.active {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.18);
+    color: #fff;
+  }
+  .choreo-anim-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+    flex: 1;
+    padding-right: 4px;
+  }
+  .choreo-anim-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .choreo-anim-item:hover { border-color: rgba(0, 229, 255, 0.45); }
+  .choreo-anim-item.active {
+    border-color: var(--cyan);
+    background: rgba(0, 229, 255, 0.18);
+    color: #fff;
+  }
+  .choreo-anim-name {
+    flex: 1;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .choreo-add-btn {
+    background: rgba(0, 229, 255, 0.14);
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    color: var(--cyan);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .choreo-add-btn:hover { background: var(--cyan); color: #050914; }
+  #choreo-timeline-drawer {
+    height: 205px;
+    background: rgba(8, 12, 24, 0.96);
+    border-top: 1px solid rgba(0, 229, 255, 0.28);
+    display: none;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 40;
+  }
+  .tl-transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-wrap: wrap;
+  }
+  .tl-timecode {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cyan);
+    background: rgba(0, 229, 255, 0.09);
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+  .tl-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  .tl-labels {
+    width: 118px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .tl-lanes {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    padding: 4px 0;
+    cursor: pointer;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 10%);
+  }
+  .tl-lane {
+    position: relative;
+    height: 36px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  }
+  .tl-block {
+    position: absolute;
+    top: 4px;
+    height: 28px;
+    border-radius: 5px;
+    padding: 0 7px;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    user-select: none;
+  }
+  .tl-block.selected {
+    outline: 2px solid #fff;
+    z-index: 5;
+  }
+  .tl-blk-motion { background: rgba(0, 229, 255, 0.28); color: #e0faff; border-color: rgba(0, 229, 255, 0.7); }
+  .tl-blk-cam    { background: rgba(255, 140, 26, 0.30); color: #fff4e6; border-color: rgba(255, 166, 43, 0.75); }
+  .tl-blk-exp    { background: rgba(236, 72, 153, 0.28); color: #fce7f3; border-color: rgba(236, 72, 153, 0.72); }
+  #choreo-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0%;
+    width: 2px;
+    background: #ff2a85;
+    box-shadow: 0 0 8px #ff2a85;
+    pointer-events: none;
+    z-index: 20;
+  }
+  body.mode-choreo .cam-controls-bar { bottom: 12px; }
 </style>
 </head>
 <body>
@@ -490,8 +720,12 @@
   <div class="brand">
     <div class="brand-logo">LBG</div>
     <div>
-      <div class="brand-title">LBG Studio · CAS & Virtual Stage</div>
-      <div class="brand-sub">Créateur d'Avatars VRM & Tournage Virtuel 3D</div>
+      <div class="brand-title">LBG Studio 3D · Avatar CAS & Chorégraphe</div>
+      <div class="brand-sub">Atelier Avatars VRM, Usine Blender & Séquenceur Scénique</div>
+    </div>
+    <div class="mode-switch" role="tablist" aria-label="Mode Studio">
+      <button class="mode-switch-btn active" data-mode="cas"><span>🎨</span> Avatar Studio (CAS)</button>
+      <button class="mode-switch-btn" data-mode="choreo"><span>🎬</span> Chorégraphe 3D</button>
     </div>
   </div>
 
@@ -526,7 +760,7 @@
 
 <div class="workspace">
   <!-- SIDEBAR CAS (GAUCHE) -->
-  <aside class="cas-sidebar">
+  <aside id="cas-sidebar-panel" class="cas-sidebar">
     <!-- ONGLETS (GRILLE 4x2 FAÇON VROID / SIMS CAS) -->
     <div class="cas-nav-tabs">
       <button class="cas-tab-btn active" data-tab="tab-bases">
@@ -1007,6 +1241,7 @@
 
       <div class="section-title" style="margin-top: 18px;"><span>💃</span> Mouvements Individuels</div>
       <div class="motion-grid">
+        <button class="btn-motion" data-pose="aeysaSinging"><span>🎤</span> Aeysa Viking (IK 95 BPM)</button>
         <button class="btn-motion" data-pose="dance"><span>💃</span> Danse Pop</button>
         <button class="btn-motion" data-pose="bellydancing"><span>✨</span> Bellydance</button>
         <button class="btn-motion" data-pose="hiphop"><span>🧢</span> Hip-Hop</button>
@@ -1053,6 +1288,7 @@
         <label class="form-label">Plateau de Tournage</label>
         <select id="set-select" class="form-control">
           <option value="tech_stage">Plateau TV Tech News (Écran LED 16:9 & Néons)</option>
+          <option value="cyber_viking">Scène Cyber-Nordic Viking (Runes, Fjord & Aurore)</option>
           <option value="homelab_datacenter">Salle Serveurs Datacenter (Racks 19" & LEDs)</option>
           <option value="cyber_concert">Scène Concert Cyberpunk (Spots & Néons)</option>
           <option value="mmo_bridge">Passerelle Spatiale & Hub MMO</option>
@@ -1068,6 +1304,69 @@
     </div>
   </aside>
 
+  <!-- SIDEBAR CHORÉGRAPHE 3D & SÉQUENCEUR (FUSIONNÉE) -->
+  <aside id="choreo-sidebar-panel" class="cas-sidebar" style="display:none;">
+    <div class="choreo-subtabs">
+      <button class="choreo-subtab-btn active" data-subtab="choreo-tab-catalog">💃 Catalogue</button>
+      <button class="choreo-subtab-btn" data-subtab="choreo-tab-cam">🎥 Cam & Scène</button>
+      <button class="choreo-subtab-btn" data-subtab="choreo-tab-audio">🎵 Audio & Clip</button>
+    </div>
+
+    <!-- SOUS-ONGLET 1 : CATALOGUE 225+ ANIMATIONS -->
+    <div id="choreo-tab-catalog" class="choreo-subtab-content active">
+      <input type="text" id="choreo-search" class="form-control" placeholder="🔍 Filtrer les 225+ danses & poses...">
+      <div id="choreo-cat-pills" class="choreo-pills-wrap"></div>
+      <div id="choreo-anim-list" class="choreo-anim-list"></div>
+    </div>
+
+    <!-- SOUS-ONGLET 2 : CAMÉRAS, EXPRESSIONS & DÉCORS -->
+    <div id="choreo-tab-cam" class="choreo-subtab-content">
+      <div class="section-title"><span>🎥</span> Plans Caméra & Drones</div>
+      <div id="choreo-cam-grid" class="motion-grid"></div>
+      <div class="section-title" style="margin-top:12px;"><span>🏛️</span> Décor 3D & Accessoires</div>
+      <div class="form-group">
+        <label class="form-label">Plateau 3D</label>
+        <select id="choreo-stage-select" class="form-control">
+          <option value="cyber_viking">Scène Cyber-Nordic Viking (Runes & Fjord)</option>
+          <option value="tech_stage">Plateau TV Tech News</option>
+          <option value="cyber_concert">Scène Concert Cyberpunk</option>
+          <option value="homelab_datacenter">Salle Serveurs Datacenter</option>
+          <option value="mmo_bridge">Passerelle Spatiale MMO</option>
+        </select>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header"><span class="name">Vitesse VRMA</span><span class="val" id="choreo-speed-val">1.00×</span></div>
+        <input type="range" id="choreo-speed-slider" class="slider-input" min="0.5" max="1.8" step="0.05" value="1.0">
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:11px;margin-top:8px;cursor:pointer;">
+        <input type="checkbox" id="choreo-mic-toggle" checked> 🎤 Afficher le micro 3D en main droite
+      </label>
+    </div>
+
+    <!-- SOUS-ONGLET 3 : MUSIQUE, PRESETS & CAPTURE -->
+    <div id="choreo-tab-audio" class="choreo-subtab-content">
+      <div class="section-title"><span>🎵</span> Piste Musicale</div>
+      <div class="form-group">
+        <label class="form-label">Morceau actif</label>
+        <select id="choreo-track-select" class="form-control"></select>
+      </div>
+      <button class="btn btn-primary" id="choreo-btn-preset-aeysa" style="width:100%;justify-content:center;margin-bottom:10px;">
+        <span>⚔️</span> Charger Preset Aeysa Viking (4 plans · 95 BPM)
+      </button>
+      <div class="section-title" style="margin-top:8px;"><span>🎬</span> Capture & Export Direct</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn" id="choreo-btn-snap" style="justify-content:center;"><span>📸</span> Capturer Frame PNG</button>
+        <button class="btn btn-pink" id="choreo-btn-rec" style="justify-content:center;"><span>🔴</span> Enregistrer WebM</button>
+        <button class="btn" id="choreo-btn-save" style="justify-content:center;border-color:rgba(0,229,255,0.45);color:var(--cyan);"><span>💾</span> Sauvegarder la Séquence</button>
+      </div>
+      <div style="margin-top:12px;font-size:10px;color:var(--text-muted);line-height:1.45;">
+        Mouvement actif : <b id="choreo-hud-motion" style="color:var(--cyan);">—</b>
+      </div>
+    </div>
+  </aside>
+
+  <!-- COLONNE DROITE : VIEWPORT 3D + TIMELINE CHORÉGRAPHE -->
+  <div class="stage-column">
   <!-- VIEWPORT 3D (DROITE) -->
   <main id="viewport-container">
     <div id="avatar-host"></div>
@@ -1097,13 +1396,57 @@
       <button class="cam-btn" id="btn-autorotate" title="Faire tourner doucement la caméra autour du modèle">↺ Tourner</button>
     </div>
   </main>
+
+  <!-- TIROIR TIMELINE MULTI-PISTES (VISIBLE EN MODE CHORÉGRAPHE) -->
+  <section id="choreo-timeline-drawer" style="display:none;">
+    <div class="tl-transport">
+      <button class="btn btn-primary" id="choreo-btn-play" style="padding:5px 12px;"><span>▶</span> Play</button>
+      <button class="btn" id="choreo-btn-stop" style="padding:5px 10px;"><span>⏹</span> Stop</button>
+      <div class="tl-timecode" id="choreo-timecode">00:00.00 / 00:20.04</div>
+      <canvas id="choreo-mini-eq" width="96" height="24" style="border-radius:4px;background:rgba(15,23,42,0.7);"></canvas>
+      <select id="choreo-add-cam-select" class="form-control" style="width:145px;padding:4px 6px;font-size:10px;">
+        <option value="shot1_34">3/4 Plein Pied</option>
+        <option value="shot2_back">Vue de Dos Public</option>
+        <option value="shot3_profile">Profil Micro</option>
+        <option value="shot4_front">Face Caméra</option>
+        <option value="full">Silhouette Complète</option>
+        <option value="bust">Buste Diva</option>
+        <option value="drone_orbit">Orbite Drone 360°</option>
+        <option value="sway">Balayage Scène</option>
+      </select>
+      <button class="btn" id="choreo-btn-add-cam" style="padding:4px 8px;font-size:10px;">+ Caméra</button>
+      <select id="choreo-add-exp-select" class="form-control" style="width:110px;padding:4px 6px;font-size:10px;">
+        <option value="diva">Diva Live</option>
+        <option value="climax">Climax Vocal</option>
+        <option value="idol">Idol Sourire</option>
+        <option value="mystique">Mystique</option>
+        <option value="neutral">Neutre</option>
+      </select>
+      <button class="btn" id="choreo-btn-add-exp" style="padding:4px 8px;font-size:10px;">+ Expr</button>
+      <button class="btn btn-pink" id="choreo-btn-del-block" disabled style="padding:4px 8px;font-size:10px;margin-left:auto;">✕ Suppr Bloc</button>
+    </div>
+    <div class="tl-body">
+      <div class="tl-labels">
+        <div>💃 Mouvements</div>
+        <div>🎥 Caméras</div>
+        <div>✨ Expressions</div>
+      </div>
+      <div class="tl-lanes" id="choreo-tracks-scroll">
+        <div id="choreo-playhead"></div>
+        <div class="tl-lane" id="tl-track-motions"></div>
+        <div class="tl-lane" id="tl-track-cameras"></div>
+        <div class="tl-lane" id="tl-track-expressions"></div>
+      </div>
+    </div>
+  </section>
+  </div>
 </div>
 
 <!-- TOAST -->
 <div id="toast">Message</div>
 
 <!-- SCRIPT BUNDLE OFFICIEL THREE-VRM PET -->
-<script src="/overlay/vrm/vrm_pet.bundle.js?v=studio_cas_v3"></script>
+<script src="/overlay/vrm/vrm_pet.bundle.js?v=studio_cas_ik_v4"></script>
 
 <script>
 // ============================================================================
@@ -1162,6 +1505,8 @@
 
       if (setName === "tech_stage") {
         this.buildTechStage(THREE);
+      } else if (setName === "cyber_viking") {
+        this.buildCyberVikingSet(THREE);
       } else if (setName === "homelab_datacenter") {
         this.buildDatacenterSet(THREE);
       } else if (setName === "cyber_concert") {
@@ -1406,6 +1751,86 @@
       const spaceLight = new THREE.DirectionalLight(0x48cae4, 1.4);
       spaceLight.position.set(0, 2.5, -2.0);
       activeStageGroup.add(spaceLight);
+    },
+
+    buildCyberVikingSet(THREE) {
+      // 1. Plateforme basalte viking + cercle runique Elder Futhark lumineux
+      const basaltMat = new THREE.MeshStandardMaterial({ color: 0x0d1520, roughness: 0.28, metalness: 0.72 });
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 0.44, 12), basaltMat);
+      deck.position.set(0, -0.22, 0);
+      activeStageGroup.add(deck);
+
+      const rc = document.createElement("canvas");
+      rc.width = 512; rc.height = 512;
+      const rctx = rc.getContext("2d");
+      rctx.strokeStyle = "#38f6ff"; rctx.lineWidth = 6;
+      rctx.beginPath(); rctx.arc(256, 256, 232, 0, Math.PI * 2); rctx.stroke();
+      rctx.strokeStyle = "#ffb732"; rctx.lineWidth = 4;
+      rctx.beginPath(); rctx.arc(256, 256, 175, 0, Math.PI * 2); rctx.stroke();
+      const runes = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
+      rctx.font = "bold 26px serif"; rctx.fillStyle = "#8bf9ff"; rctx.textAlign = "center"; rctx.textBaseline = "middle";
+      for (let i = 0; i < runes.length; i++) {
+        const a = (i / runes.length) * Math.PI * 2;
+        rctx.save();
+        rctx.translate(256 + Math.cos(a) * 204, 256 + Math.sin(a) * 204);
+        rctx.rotate(a + Math.PI / 2);
+        rctx.fillText(runes[i], 0, 0);
+        rctx.restore();
+      }
+      const rTex = new THREE.CanvasTexture(rc);
+      rTex.colorSpace = THREE.SRGBColorSpace;
+      const rDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 3.4),
+        new THREE.MeshBasicMaterial({ map: rTex, transparent: true, opacity: 0.9, depthWrite: false })
+      );
+      rDisc.rotation.x = -Math.PI / 2;
+      rDisc.position.set(0, 0.008, 0);
+      activeStageGroup.add(rDisc);
+
+      // 2. Monolithes runiques + braseros feu & glace
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161f2e, roughness: 0.55, metalness: 0.45 });
+      const iceMat = new THREE.MeshBasicMaterial({ color: 0x38f6ff });
+      const fireMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
+      for (const [sx, sy, sz, ry] of [[-2.6, 1.8, -1.9, 0.22], [2.6, 1.8, -1.9, -0.22]]) {
+        const mono = new THREE.Mesh(new THREE.BoxGeometry(0.62, sy * 2, 0.40), stoneMat);
+        mono.position.set(sx, sy, sz); mono.rotation.y = ry;
+        activeStageGroup.add(mono);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, sy * 1.5, 0.43), iceMat);
+        strip.position.set(sx, sy, sz); strip.rotation.y = ry;
+        activeStageGroup.add(strip);
+      }
+      for (const bx of [-1.8, 1.8]) {
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.65, 8), stoneMat);
+        stand.position.set(bx, 0.325, 1.4);
+        activeStageGroup.add(stand);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 8), fireMat);
+        flame.position.set(bx, 0.84, 1.4);
+        activeStageGroup.add(flame);
+      }
+
+      // 3. Bannière fond Algiz néon & aurore boréale
+      const wc = document.createElement("canvas");
+      wc.width = 512; wc.height = 512;
+      const wctx = wc.getContext("2d");
+      const wg = wctx.createLinearGradient(0, 0, 0, 512);
+      wg.addColorStop(0, "#051126"); wg.addColorStop(0.55, "#0d2840"); wg.addColorStop(1, "#060b14");
+      wctx.fillStyle = wg; wctx.fillRect(0, 0, 512, 512);
+      wctx.strokeStyle = "#f0fdff"; wctx.shadowColor = "#38f6ff"; wctx.shadowBlur = 22; wctx.lineWidth = 14; wctx.lineCap = "round";
+      wctx.beginPath(); wctx.moveTo(256, 85); wctx.lineTo(256, 390); wctx.moveTo(175, 120); wctx.lineTo(256, 215); wctx.lineTo(337, 120); wctx.stroke();
+      wctx.strokeStyle = "rgba(255, 176, 58, 0.7)"; wctx.lineWidth = 3;
+      wctx.beginPath(); wctx.moveTo(256, 55); wctx.lineTo(385, 230); wctx.lineTo(256, 415); wctx.lineTo(127, 230); wctx.closePath(); wctx.stroke();
+      const wTex = new THREE.CanvasTexture(wc);
+      wTex.colorSpace = THREE.SRGBColorSpace;
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 5.4), new THREE.MeshBasicMaterial({ map: wTex }));
+      backWall.position.set(0, 2.5, -2.6);
+      activeStageGroup.add(backWall);
+
+      const rimIce = new THREE.PointLight(0x38f6ff, 2.2, 9.0);
+      rimIce.position.set(-2.2, 2.5, -1.2);
+      activeStageGroup.add(rimIce);
+      const rimFire = new THREE.PointLight(0xff922b, 2.0, 9.0);
+      rimFire.position.set(2.2, 2.4, -1.1);
+      activeStageGroup.add(rimFire);
     },
 
     startAnimationLoop() {
@@ -2462,9 +2887,14 @@
     btn.addEventListener("click", () => {
       const pose = btn.getAttribute("data-pose");
       if (vrmInst && vrmInst.setPose) {
-        const hold = pose && pose.endsWith(".vrma") ? 0 : 15000;
-        vrmInst.setPose(pose, hold);
-        showToast(`Mouvement lancé : ${pose}`);
+        const isInfinite = !pose || pose.endsWith(".vrma") || pose === "aeysaSinging" || pose === "cyberGroove";
+        if (pose === "aeysaSinging" || pose === "cyberGroove") {
+          if (vrmInst.stopVRMA) vrmInst.stopVRMA(0.2);
+          if (vrmInst.setMusicTime) vrmInst.setMusicTime(null);
+        }
+        vrmInst.setPose(pose, isInfinite ? 0 : 15000);
+        if (pose === "aeysaSinging" && vrmInst.setMicVisible) vrmInst.setMicVisible(true);
+        showToast(`Mouvement lancé : ${btn.textContent.trim() || pose}`);
       }
     });
   });
@@ -2880,6 +3310,21 @@
     }
   });
 
+  // Pont public vers le module Chorégraphe & Séquenceur fusionné
+  window.LBGStudioBridge = {
+    getVrm: () => vrmInst,
+    setStage: (name) => {
+      StageSetManager.build(name);
+      const badge = document.getElementById("hud-set-badge");
+      if (badge) badge.innerHTML = `<span>🎬 Set : ${name}</span>`;
+    },
+    stopAutoRotate: () => {
+      OrbitCam.autoRotate = false;
+      document.getElementById("btn-autorotate")?.classList.remove("active");
+    },
+    showToast,
+  };
+
   // Initialisation au chargement
   Promise.all([refreshModelsFromAPI(), refreshRosterFromAPI()]).then(() => {
     loadAvatar("Compagnon.vrm", "full");
@@ -2888,5 +3333,6 @@
 
 })();
 </script>
+<script src="/assets/stage3d/choreo_sequencer_module.js?v=1"></script>
 </body>
 </html>

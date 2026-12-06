@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-04  
+**Mis à jour** : 2026-12-06  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,12 +8,56 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-04)
+## Dernières actions réalisées (2026-11-30 / 2026-12-06)
+- 138. **Couplage Interactive Villa Studio × Lia VRM & Studio de Tournage dans `packages/avatar-studio-godot/` (Linux `.143` + Windows `.10`)** :
+    - **4 nouveaux décors 3D PBR (`scripts/stage_set_builder.gd`)** : `villa_terrace`, `lounge_suite`, `library_candle` (bougie animée + particules dorées) et `classroom_studio`, avec `bg_color` et `ambient_energy` dynamiques.
+    - **Correctif universel VRM 0.x / 1.0 (`scripts/vrm_runtime_loader.gd` + `scripts/grounded_ik_animator.gd`)** : normalisation des alias `mixamorig_*`, détection fiable `is_vrm0_flipped` (orientation face caméra + inversion des axes X/Z locaux pour supprimer T-pose de dos et bras levés en Y sur `Aurora.vrm`, `Anna.vrm`, `Greeny.vrm`), IK jambes calculé dans le repère du slot plateau + nouvelle animation `walk`.
+    - **Studio de tournage (`scripts/studio_main.gd`)** :
+      * **Caméras 3D posables sur le plateau** (`🎥 Poser Cam` / `Poser ici`) avec boîtier cinéma 3D, objectif, voyant REC, trépied, frustum filaire cyan, label `CAM N`, bascule 1-clic entre caméras posées et vue libre, masquage auto lors des captures PNG et persistance dans `Save/Load`.
+      * **Déplacement libre sur tout le plateau** (`ZQSD` / `WASD` / `Flèches` avec marche animée orientée caméra, sliders `Pos X / Z / Angle Y`, boutons `🔄 +180°` et `⌖ Centrer`, toggle `🎯 Caméra suit Avatar`).
+      * **Interactive CAS** : 4 profils 1-clic (*Lia · Villa/Lounge/Biblio/Viking*), `Save/Load/Reset` JSON, luminosité Cheveux & Tenue, `Auto Cam`, `Auto Pose IK`, mode cinéma (`H`).
+    - **Compatibilité Windows `.10` (`launch_studio_windows.cmd` + `scripts/studio_api_client.gd`)** : fallbacks `A:/LBG_Studios/...` + live `.143:8090` (31 VRM).
+    - **Validation** : `tests/test_avatar_studio_headless.gd` **PASS** (`Compagnon.vrm` `0,0000 m` IK, `Aurora`/`Anna`/`Greeny` 22 os `flipped=true` bras baissés vérifiés + marche sur slot déplacé, `8/8` décors OK) et smoke-test `studio_main.tscn` code `0`.
+
+- 137. **Pilotage & Alertes Slack bidirectionnelles « Lia / Gladys » (DM `D0BSX7URX3K` + `#lbg-ops`)** :
+    - **Alertes push `#lbg-ops` (`antigravity_bridge.py` + `core.py`)** :
+      * Ajout de `notify_slack_best_effort` via `LBG_SLACK_WEBHOOK_OPS` (synchronisé sur CT `.100:/opt/orchestrateur/.env`) : alerte sur saturation de quota Antigravity, fin de relais local (`docs/RELAY_HANDOFF.md`) et bascule auto d'orchestration.
+    - **Collaborateur Slack DM & `#lbg-ops` (`tools/gladys_slack_bridge.py` + `lbg-gladys-slack-bridge.service` sur `.143`)** :
+      * Daemon stdlib non bloquant (`ThreadPoolExecutor`, bootstrap propre sans rejeu historique, allowlist stricte `LBG_SLACK_ALLOWLIST` + réaction `eyes`).
+      * **DM direct (`LBG-Slack` / `D0BSX7URX3K`)** : commandes `agy status`, `agy relay <tâche>`, `agy run <tâche>`, `agy handoff`, `agy ack`, `aide` + conversation libre routée vers `POST /api/ask`.
+      * **`#lbg-ops` (`C0BSV3LE48J`)** : intercepte uniquement les préfixes `agy …`, `gladys …`, `lia …` en thread sans interférer avec `lbg-slack-hitl-poll.service` sur `.140`.
+    - **Validation & Déploiement** : `ruff check` **All checks passed!**, `41 passed` (`test_antigravity_bridge.py`, `test_gladys_slack_bridge.py`, `test_gladys_agent.py`, `test_route_turn.py`), `154/154` Cortex `backend/tests` PASS, CT `.100` redéployé (`deploy_compagnon_100.sh --smoke`, `package_sha=66d6dc05c0b1a3a7…`), `lbg-gladys-slack-bridge.service` `active` sur `.143`, message d'accueil DM envoyé (`D0BSX7URX3K`) et alerte `simulate-quota` confirmée dans `#lbg-ops`.
+
+- 136. **Application native Godot 4.6 (`packages/avatar-studio-godot/`) — Hybride connecté à `.143:8090` + UI CAS & Chorégraphe 3D + Movie Maker** :
+    - **Architecture & Moteur 3D natif sans addons** :
+      * `scripts/vrm_runtime_loader.gd` : chargement natif `.vrm`/`.glb` via `GLTFDocument`, mapping auto VRM 0.x (`J_Bip_*`) et VRM 1.0/Mixamo (`22` os canoniques), attachement du micro 3D néon (`CyberMic3D` sur `rightHand`), collecte `face_meshes` (`ArrayMesh` blendshapes) & matériaux éditables CAS (`hair_materials`, `body_materials` filtrés hors micro).
+      * `scripts/grounded_ik_animator.gd` : solveur IK 2-bones analytique en espace squelette/monde (`aeysaSinging` 95,0 BPM `t0=0,316s`, `cyberGroove`, `idolPose`, `idle`), verrouillage des pointes au sol, levée de talons alternée en pivot avant-pied (`0,0000 m` d'écart mesuré en CI) et lip-sync facial temps réel.
+      * `scripts/stage_set_builder.gd` : `4` décors 3D PBR (`cyber_viking` avec cercle runique Elder Futhark + bannière Algiz `EMISSION_OP_MULTIPLY` + monolithes + braseros + particules neige/braises, `tech_stage`, `cyber_concert`, `mmo_bridge`).
+    - **Connectivité `.143:8090` & UI native (`scripts/studio_api_client.gd`, `scripts/studio_main.gd`, `scenes/studio_main.tscn`, `launch_studio.sh`)** :
+      * Client HTTP live `/api/models`, `/api/choreo/sequence` (GET/POST), `/overlay/vrm/{file}`, `/api/choreo/audio_aeysa` + parseur RIFF WAV (`AudioStreamWAV`) + fallback disque local automatique.
+      * Interface dark-glass complète (`🎨 Avatar CAS` ↔ `🎬 Chorégraphe 3D`), morpho/teintes CAS, `8` presets caméras (incluant les `4` plans Aeysa), timeline `3` pistes interactive + tête de lecture, orbite 360° libre, et support CLI/Movie Maker (`--mode`, `--stage`, `--avatar`, `--time`, `--play`, `--snapshot`).
+    - **Validation CI & Rendu GPU Vulkan (`NVIDIA GTX 1050 Ti`)** :
+      * `tests/test_avatar_studio_headless.gd` : **PASS** (`0,0000 m` d'écart IK Beat 1 & Beat 2, `22` os mappés, `4/4` décors validés, WAV `44100 Hz` stéréo décodé, `0` leak).
+      * Capture visuelle GPU Vulkan sous `xvfb-run` validée (`tools/studio_content_engine/output/lia_tiktok_7710865158939102486/godot_studio_preview.png`).
+
+- 135. **Pont bidirectionnel Gladys ↔ Antigravity Orchestrator & Quota Relay (`.100:5174` + `.143:8095` + `.agents/hooks.json`)** :
+    - **Service Bridge & API HTTP (`packages/cortex/compagnon_ui/server_overlay/antigravity_bridge.py` + `core.py` + `overlay.map`)** :
+      * Stockage atomique des sessions Antigravity suivies, événements (`SessionStart`, `PostToolUse`, `Stop`) et relais (`GET /api/antigravity/status`, `POST /api/antigravity/events`, `POST /api/antigravity/relay`, `POST /api/antigravity/orchestrate` protégés par `X-Gladys-Token`).
+      * Détection automatique des erreurs de quota / crédits (`is_quota_error` : `MAX_TOKEN_BUDGET_EXCEEDED`, `429`, `RESOURCE_EXHAUSTED`, `weekly/5h limit`, `out of credits`), anti-doublon 120 s et notification bureau Windows `.10:5005` en best-effort.
+      * Relais local optimisé (`RELAY_CORE_TOOLS` 8 outils compacts + prompt court, détection rapide slot `.110:8085` occupé → bascule `.10:11434` `gemma4-e4b-96k:latest` ou `.111:11434` H24) écrivant `docs/RELAY_HANDOFF.md` (`Status: PENDING_REVIEW`).
+      * Orchestration bidirectionnelle `orchestrate_with_fallback` (`agy -p --output-format json`) avec repli transparent vers Gladys local si quota saturé.
+    - **4 Outils Gladys & Routage (`gladys_dev_tools.py`, `gladys_agent_loop.py`, `route_turn.py`)** :
+      * Ajout de `antigravity_list_sessions`, `antigravity_read_transcript` (garde anti path-traversal), `antigravity_run_task` et `antigravity_write_relay_handoff`, plus déclencheurs naturels (`Prends le relais d'Antigravity`, `Orchestre Antigravity`, `Suis Antigravity`).
+    - **Hooks natifs Antigravity & CLI (`.agents/hooks.json`, `tools/antigravity_gladys_hook.py`, `tools/gladys_relay_cli.py`)** :
+      * `SessionStart` / `PostToolUse` (throttlé 5 s) / `Stop` reliés à Gladys `.100` avec fallback local détaché si `.100` injoignable et injection automatique `injectSteps` si `docs/RELAY_HANDOFF.md` est `PENDING_REVIEW`.
+      * CLI `tools/gladys_relay_cli.py` : `status`, `relay`, `simulate-quota`, `orchestrate`, `ack-handoff`.
+    - **Validation & Déploiement** : `ruff check` **All checks passed!**, `41 passed` (`test_antigravity_bridge.py`, `test_gladys_agent.py`, `test_route_turn.py`, `test_turbo_routing.py`), `154/154` Cortex `backend/tests` PASS, worker `.143:8095` redémarré (`ok: true`), CT `.100` déployé atomiquement (`deploy_compagnon_100.sh --smoke`, `package_sha=a85edd927194edc8…`), E2E complet validé (`simulate-quota`, relais LLM live sur `turbo_gpu_10` `gemma4-e4b-96k:latest` en 1m13s, `SessionStart` `injectSteps`, `ack-handoff` → `REVIEWED`).
+
 - 134. **Validation E2E Wan 2.2 TI2V 5B (`.10:8188` RTX 3060) & Production Vitrine 61 s 9:16 Multi-Actes + Synthwave Orchestral Local** :
     - **Installation & validation modèles `.10`** : `tools/comfyui_win10/install_wan_models.ps1` + `INSTALL_WAN_MODELS.cmd` (`chmod 755` Samba + détection `E:\ComfyUI_models` + migration auto 0 retéléchargement). ComfyUI `0.20.1` démarré via `Agent_IA` (`comfyui_ensure`) et validé live : `wan22_ti2v` (`wan2.2_ti2v_5B_fp16.safetensors` + `wan2.2_vae.safetensors` + `umt5_xxl_fp8_e4m3fn_scaled.safetensors`) et `wan_vace` (`wan2.1_vace_1.3B_fp16.safetensors` + `wan_2.1_vae.safetensors`) tous `weights_ready: true`.
     - **Premiers rendus 10 s `9:16` validés** : `Lia_NeonEcho` (`showcase_10s_lia_neonecho.mp4`, `10,07 s`, `9,96 Mo`) et mascotte Gladys Chef d'Orchestre détourée (`showcase_10s_start_9x16_clean.mp4`, `10,07 s`, `7,23 Mo`, ~7 min/plan en cache chaud).
     - **Pipeline 61 s Multi-Actes résumable (`tools/studio_content_engine/gladys_showcase_60s.py`)** : 6 actes / 12 plans (`512×896`, `20 steps`, `125 frames @ 24 fps`, zéro drift grâce aux 5 ancres HD dédiées) + bande-son synthwave/orchestrale 120 BPM locale (`gladys_symphony_61s.wav`, `10,51 Mo`, 0 €).
-    - **Master final livré pour révision locale** : `tools/studio_content_engine/output/showcases/gladys_conductor_60s/gladys_conductor_showcase_61s_1080x1920.mp4` (`1080×1920`, `30 fps`, H.264 + AAC 44.1 kHz stéréo, **`61,07 s`**, `52,0 Mo`, contrôlé visuellement sur planche 12 frames).
+    - **Master final livré et publié biflux** : `tools/studio_content_engine/output/showcases/gladys_conductor_60s/gladys_conductor_showcase_61s_1080x1920.mp4` (`1080×1920`, `30 fps`, H.264 + AAC 44.1 kHz stéréo, **`61,07 s`**, `52,0 Mo`, contrôlé visuellement sur planche 12 frames) → publié sur YouTube (`https://www.youtube.com/shorts/tmE8g4Ih8dc`, public) et TikTok (`native_playwright` OK).
 
 - 133. **Prototype Mode Appel Visio Lia 100 % Local (Palier 1 — façon Nuance Labs dans `compagnon_ui`)** :
     - **Backend vrai token-streaming & vision (`packages/cortex/compagnon_ui/server_overlay/visio_stream.py` + `core.py` + `overlay.map`)** :

@@ -1,0 +1,26 @@
+; Engine configuration file.
+; LBG Studios — Avatar Studio CAS & Chorégraphe 3D (Godot 4.6)
+
+config_version=5
+
+[application]
+
+config/name="LBG Avatar & Choreo Studio 3D"
+config/description="Studio 3D natif Godot 4.6 — Éditeur d'avatars VRM/GLB, Chorégraphe multi-pistes et rendu cinéma connecté à .143:8090"
+config/version="1.0.0"
+run/main_scene="res://scenes/studio_main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.025, 0.04, 0.08, 1)
+anti_aliasing/quality/msaa_3d=2
