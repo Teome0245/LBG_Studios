@@ -118,6 +118,8 @@ var _slider_amb_energy: HSlider
 var _picker_key_color: ColorPickerButton
 var _val_light_lbl: Label
 var _syncing_light_ui: bool = false
+var _custom_poses_box: VBoxContainer
+var _custom_poses: Dictionary = {}
 
 # Choreo Controls
 var _slider_speed: HSlider
@@ -220,6 +222,7 @@ func _ready() -> void:
 	_parse_cli_args()
 	_build_ui()
 	_init_primary_actor()
+	_reload_custom_poses()
 	_rebuild_actors_ui()
 	_rebuild_props_ui()
 	_rebuild_placed_cameras_ui()
@@ -726,6 +729,23 @@ func _build_cas_sidebar() -> PanelContainer:
 			_show_toast("Pose active : " + pose_id)
 		)
 		vb.add_child(bp)
+
+	var cp_hdr := HBoxContainer.new()
+	cp_hdr.add_theme_constant_override("separation", 6)
+	vb.add_child(cp_hdr)
+	var cp_lbl := _make_section_label("POSES CUSTOM (JSON)")
+	cp_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cp_hdr.add_child(cp_lbl)
+	var btn_reload_cp := _make_btn("🔄", false)
+	btn_reload_cp.pressed.connect(func() -> void:
+		var n := _reload_custom_poses()
+		_show_toast("%d pose(s) JSON chargée(s)" % n)
+	)
+	cp_hdr.add_child(btn_reload_cp)
+
+	_custom_poses_box = VBoxContainer.new()
+	_custom_poses_box.add_theme_constant_override("separation", 4)
+	vb.add_child(_custom_poses_box)
 
 	vb.add_child(_make_section_label("CAMÉRA & AUTOMATISMES"))
 	_chk_auto_rotate = CheckButton.new()
@@ -2012,6 +2032,7 @@ func _add_actor(filename: String, px: float = 1.15, pz: float = 0.0, yaw_deg: fl
 
 	var anim := GroundedIKAnimator.new()
 	anim.active_pose = pose_id
+	anim.custom_poses = _custom_poses
 	var target_file := filename if filename != "" else _current_avatar_file
 	var entry := {
 		"id": _actor_counter,
@@ -2230,6 +2251,37 @@ func _rebuild_props_ui() -> void:
 		var b_del := _make_btn("✖", false)
 		b_del.pressed.connect(func() -> void: _remove_stage_prop(idx))
 		row.add_child(b_del)
+
+func _reload_custom_poses() -> int:
+	_custom_poses = CustomPoseLoader.load_all_poses()
+	for act in _actors:
+		var an: GroundedIKAnimator = act.get("animator")
+		if an != null:
+			an.custom_poses = _custom_poses
+	if _animator != null:
+		_animator.custom_poses = _custom_poses
+	if _custom_poses_box != null:
+		for c in _custom_poses_box.get_children():
+			c.queue_free()
+		if _custom_poses.is_empty():
+			var empty_lbl := Label.new()
+			empty_lbl.text = "Aucune pose dans custom_poses/"
+			empty_lbl.add_theme_font_size_override("font_size", 11)
+			empty_lbl.modulate = Color(0.65, 0.72, 0.82)
+			_custom_poses_box.add_child(empty_lbl)
+		else:
+			var keys := _custom_poses.keys()
+			keys.sort()
+			for k in keys:
+				var pdef: Dictionary = _custom_poses[k]
+				var pid := String(pdef["id"])
+				var bp := _make_btn(String(pdef["label"]), false)
+				bp.pressed.connect(func() -> void:
+					_animator.active_pose = pid
+					_show_toast("Pose JSON : " + String(pdef["label"]))
+				)
+				_custom_poses_box.add_child(bp)
+	return _custom_poses.size()
 
 func _sync_lighting_ui() -> void:
 	_syncing_light_ui = true
@@ -2541,6 +2593,9 @@ func get_remote_state() -> Dictionary:
 	var pose_ids: Array = []
 	for p in POSE_LIST:
 		pose_ids.append(p["id"])
+	for ck in _custom_poses.keys():
+		if not pose_ids.has(String(ck)):
+			pose_ids.append(String(ck))
 	var exp_ids: Array = []
 	for e in EXP_LIST:
 		exp_ids.append(e["id"])
@@ -2786,11 +2841,12 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 
 		"set_pose":
 			var pose_id := String(cmd.get("pose", "")).strip_edges()
-			var valid_pose := false
-			for p in POSE_LIST:
-				if String(p["id"]) == pose_id:
-					valid_pose = true
-					break
+			var valid_pose := _custom_poses.has(pose_id)
+			if not valid_pose:
+				for p in POSE_LIST:
+					if String(p["id"]) == pose_id:
+						valid_pose = true
+						break
 			if not valid_pose:
 				return {"ok": false, "error": "pose inconnue: " + pose_id}
 			_follow_timeline_cam = false
@@ -2798,6 +2854,10 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 			if _avatar != null:
 				_animator.apply(_avatar, _cur_time, 0.0, _exp_preset)
 			return {"ok": true, "action": action, "pose": _animator.active_pose}
+
+		"reload_custom_poses":
+			var cnt := _reload_custom_poses()
+			return {"ok": true, "action": action, "custom_poses_count": cnt, "ids": _custom_poses.keys()}
 
 		"set_expression":
 			var exp_id := String(cmd.get("expression", "")).strip_edges()

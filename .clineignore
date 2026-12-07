@@ -1,0 +1,36 @@
+# .clineignore — Réduction stricte du contexte Cline/IDE sur .110:8085 (32k tokens)
+# Évite l'indexation des caches binaires, sorties vidéo/3D et gros sous-projets hors périmètre.
+
+.git/
+**/.godot/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/dist/
+**/build/
+**/*.vrm
+**/*.glb
+**/*.gltf
+**/*.fbx
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.wav
+**/*.mp3
+**/*.mp4
+**/*.avi
+**/*.sqlite3
+**/*.db
+**/*.gguf
+**/*.safetensors
+**/*.pt
+**/*.ckpt
+tools/studio_content_engine/output/
+tools/studio_content_engine/assets/
+transfert_temp/
+_archive/
+_shelf/
+docs/benchmarks/
+packages/prime-hub/data/
+packages/prime-client/

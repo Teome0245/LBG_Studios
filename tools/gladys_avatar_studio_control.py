@@ -293,6 +293,13 @@ def main() -> int:
     p_shoot.add_argument("--horizontal", action="store_true")
     p_shoot.add_argument("--fps", type=int, default=30)
 
+    p_cast = sub.add_parser("cast-prime", help="Rapatrie les acteurs/artistes live de .246 vers le Studio 3D")
+    p_cast.add_argument("--hub-url", default=os.getenv("LBG_PRIME_HUB_URL", "http://192.168.0.246:8787"))
+    p_cast.add_argument("--focus", choices=["auto", "show", "hub"], default="auto")
+    p_cast.add_argument("--max-actors", type=int, default=3)
+    p_cast.add_argument("--stage", default=None)
+    p_cast.add_argument("--mode", choices=["dry_run", "live", "render"], default="dry_run")
+
     args = parser.parse_args()
     if args.cmd in ("status", "state"):
         res = get_studio_status(url=args.url)
@@ -321,6 +328,20 @@ def main() -> int:
             hud_visible=hud_val,
             snapshot_path=args.snapshot,
             url=args.url,
+        )
+    elif args.cmd == "cast-prime":
+        eng_dir = str(REPO_ROOT / "tools" / "studio_content_engine")
+        if eng_dir not in sys.path:
+            sys.path.insert(0, eng_dir)
+        import prime_casting_bridge as pcb  # noqa: PLC0415
+
+        res = pcb.run_prime_casting(
+            hub_url=args.hub_url,
+            focus=args.focus,
+            max_actors=args.max_actors,
+            stage=args.stage,
+            mode=args.mode,
+            studio_url=args.url,
         )
     elif args.cmd == "shoot":
         eng_dir = str(REPO_ROOT / "tools" / "studio_content_engine")

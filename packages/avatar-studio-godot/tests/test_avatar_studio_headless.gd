@@ -237,8 +237,16 @@ func _run_all() -> void:
 	if not bool(sb_res.get("ok", false)) or int(sb_res.get("shots_count", 0)) != 2:
 		_fail("Échec load_storyboard: " + str(sb_res))
 		return
+	var cp_res: Dictionary = studio.apply_remote_command({"action": "reload_custom_poses"})
+	if not bool(cp_res.get("ok", false)) or int(cp_res.get("custom_poses_count", 0)) < 1:
+		_fail("Échec reload_custom_poses: " + str(cp_res))
+		return
+	var set_cp: Dictionary = studio.apply_remote_command({"action": "set_pose", "pose": "custom_studio_wave"})
+	if not bool(set_cp.get("ok", false)):
+		_fail("Échec set_pose custom_studio_wave: " + str(set_cp))
+		return
 	studio.free()
-	print("StudioRemoteServer + Multi-acteurs (2) + Props + Sit + Lighting + Storyboard (2 plans) OK")
+	print("StudioRemoteServer + Multi-acteurs (2) + Props + Sit + Lighting + Storyboard + CustomPoses JSON OK")
 
 	# Nettoyage mémoire propre (zéro RID leak)
 	host.free()

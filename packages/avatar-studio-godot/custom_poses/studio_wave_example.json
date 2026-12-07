@@ -1,0 +1,24 @@
+{
+  "id": "custom_studio_wave",
+  "label": "👋 Salut Studio (JSON)",
+  "mic_visible": false,
+  "use_grounded_legs_ik": true,
+  "half_stance": 0.15,
+  "root_offset": [0.0, -0.01, 0.0],
+  "bones": {
+    "hips": [-2.0, 4.0, 2.0],
+    "spine": [2.0, -3.0, -2.0],
+    "head": [-3.0, 5.0, -3.0],
+    "leftUpperArm": [4.0, -6.0, -66.0],
+    "leftLowerArm": [4.0, -18.0, 6.0],
+    "rightUpperArm": [12.0, 14.0, 128.0],
+    "rightLowerArm": [8.0, 12.0, 28.0]
+  },
+  "oscillation": {
+    "freq": 4.2,
+    "bones": {
+      "rightLowerArm": [0.0, 0.0, 16.0],
+      "head": [0.0, 3.0, 2.0]
+    }
+  }
+}

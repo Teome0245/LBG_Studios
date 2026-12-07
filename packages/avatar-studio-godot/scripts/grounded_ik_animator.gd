@@ -10,6 +10,7 @@ const AEYSA_T0 := 0.316
 
 var active_pose: String = "aeysaSinging"
 var speed_scale: float = 1.0
+var custom_poses: Dictionary = {} # pose_id -> normalized Dictionary (CustomPoseLoader)
 
 func apply(h: VrmRuntimeLoader.AvatarHandle, t: float, audio_rms: float = 0.35, exp_preset: String = "diva") -> void:
 	if h == null or h.skeleton == null:
@@ -34,8 +35,11 @@ func apply(h: VrmRuntimeLoader.AvatarHandle, t: float, audio_rms: float = 0.35, 
 			_apply_sit_pose(h, t * speed_scale)
 			h.set_mic_visible(false)
 		_:
-			_apply_idle(h, t * speed_scale)
-			h.set_mic_visible(false)
+			if custom_poses.has(active_pose):
+				_apply_custom_pose(h, custom_poses[active_pose], t * speed_scale)
+			else:
+				_apply_idle(h, t * speed_scale)
+				h.set_mic_visible(false)
 
 	_apply_facial_lipsync(h, t, audio_rms, exp_preset)
 
@@ -147,6 +151,36 @@ func _walk_foot_sample(phase: float, stride: float, swing_h: float) -> Vector3:
 		var lift := sin(u * PI) * swing_h
 		var pitch := lerpf(0.30, -0.18, u)
 		return Vector3(z_fwd, lift, pitch)
+
+func _apply_custom_pose(h: VrmRuntimeLoader.AvatarHandle, pdef: Dictionary, t: float) -> void:
+	var ro: Vector3 = pdef.get("root_offset", Vector3.ZERO)
+	h.root.position = ro
+	h.set_mic_visible(bool(pdef.get("mic_visible", false)))
+	var bones_map: Dictionary = pdef.get("bones", {})
+	var osc_freq: float = float(pdef.get("osc_freq", 0.0))
+	var osc_bones: Dictionary = pdef.get("osc_bones", {})
+	var osc_val: float = sin(t * osc_freq) if osc_freq > 0.001 else 0.0
+
+	var all_keys: Dictionary = {}
+	for k in bones_map.keys():
+		all_keys[k] = true
+	for k in osc_bones.keys():
+		all_keys[k] = true
+
+	for bone_key in all_keys.keys():
+		var deg := Vector3.ZERO
+		if bones_map.has(bone_key):
+			var v = bones_map[bone_key]
+			if v is Array and v.size() == 3:
+				deg += Vector3(float(v[0]), float(v[1]), float(v[2]))
+		if osc_freq > 0.001 and osc_bones.has(bone_key):
+			var ov = osc_bones[bone_key]
+			if ov is Array and ov.size() == 3:
+				deg += Vector3(float(ov[0]), float(ov[1]), float(ov[2])) * osc_val
+		_set_bone_euler(h, String(bone_key), deg)
+
+	if bool(pdef.get("use_grounded_legs_ik", false)):
+		_solve_grounded_legs_ik(h, 0.0, 0.0, float(pdef.get("half_stance", 0.16)))
 
 func _apply_sit_pose(h: VrmRuntimeLoader.AvatarHandle, t: float) -> void:
 	# Pose assise naturelle (compatible fauteuil/banc/prop) pilotée par IK 2-bones :
