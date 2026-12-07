@@ -29,3 +29,8 @@ python3 packages/cortex/infra/scripts/deploy_showcase_ovh.py --dry-run
 # Déploiement réel
 python3 packages/cortex/infra/scripts/deploy_showcase_ovh.py
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 packages/cortex/infra/scripts/deploy_showcase_ovh.py --dry-run`
+- Critères de fin observables : code retour `0`, build `dist/` propre (hors `--dry-run` : HTTP `200` vérifié sur `https://laboiteageek.fr`).
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `deploy_showcase_ovh.py` (jamais le prompt système global).

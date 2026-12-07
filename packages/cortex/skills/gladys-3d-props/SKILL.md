@@ -22,3 +22,8 @@ Produit des maillages `.glb` locaux à 0 € sur le GPU RTX 3060 12 Go (`.10:818
 1. **`hunyuan3d_v2` (nominal)** : 100 % natif ComfyUI `0.20.1` (`Python 3.11.9 + cu118`), 0 custom node requis.
 2. **`direct3d_v3` (optionnel isolé)** : réservé à `target=mmo` ou `target=rd` (interdit sur `shop_cc0` à cause de l'encodeur DINOv3 non-commercial). Ne jamais casser le venv Python 3.11.9 de Wan 2.2 sur `.10`.
 3. **Installation des poids `.10`** : exécuter `A:\LBG_Studios\tools\comfyui_win10\INSTALL_3D_PROPS_MODELS.cmd`.
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_3d_prop_pipeline.py capabilities`
+- Critères de fin observables : JSON `"ok": true`, `"hunyuan3d_v2.nodes_ready": true`, et en génération réelle un `.glb` > 0 octets + `metadata.json` conforme (jamais `direct3d_v3` sur `shop_cc0`).
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` (jamais le prompt système global).

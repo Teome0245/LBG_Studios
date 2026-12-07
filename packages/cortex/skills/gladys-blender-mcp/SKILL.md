@@ -33,3 +33,8 @@ Cette skill permet d'exécuter des scripts Python bpy dans Blender afin de manip
 - Format de sortie : GLTF
 - Langage d'exécution : Python bpy via Blender
 - Architecture cible : Godot 4 compatible
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `test -x tools/gladys_blender.sh` et contrôle d'export `.gltf`/`.glb` non vide.
+- Critères de fin observables : code retour `0` sur `tools/gladys_blender.sh`, fichier `.gltf`/`.glb` généré > 0 octet et importable sous Godot 4.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou son script dédié (jamais le prompt système global).

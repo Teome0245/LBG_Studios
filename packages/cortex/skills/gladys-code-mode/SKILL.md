@@ -29,3 +29,8 @@ impact = gladys.blast_radius('packages/cortex/backend/config.py')
 result = {'alive': [k for k, v in topo.items() if v['alive']], 'impact': impact['impact_count']}
 "
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_code_mode.py -c "result = gladys.probe_topology()"`
+- Critères de fin observables : JSON valide avec `"success": true`, `"error": null` et dictionnaire des hôtes LAN renseigné.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `GladysNamespace` (jamais le prompt système global).

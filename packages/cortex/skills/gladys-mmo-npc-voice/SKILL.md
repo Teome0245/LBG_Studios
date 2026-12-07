@@ -32,3 +32,8 @@ python3 tools/gladys_npc_voice_baker.py bake \
   --text "Mon marteau ne s'arrête jamais, même quand le vent de sable souffle."
 ```
 Les fichiers générés sont automatiquement déposés dans `packages/prime-client/assets/audio/voices/` avec leur manifest `.json` de sous-titres et durée.
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_npc_voice_baker.py --help` (puis `ffprobe` / vérification taille `.ogg` + `.json` générés lors d'un `bake`).
+- Critères de fin observables : fichier `.ogg` non vide (> 1 Ko, codec Vorbis valide via `ffprobe`) et manifest `.json` correspondant présent.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/gladys_npc_voice_baker.py` (jamais le prompt système global).

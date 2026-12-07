@@ -26,3 +26,8 @@ Gladys délègue les tâches de modélisation 3D lourdes, de baking PBR et d'exp
 ```bash
 bash packages/cortex/skills/gladys-blender-pipeline-143/run.sh <SCRIPT_BLENDER> [ARGS...]
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `test -f packages/cortex/skills/gladys-blender-pipeline-143/run.sh` et vérification du `.glb`/`.vrma` produit.
+- Critères de fin observables : code retour `0` de Blender headless, actif `.glb`/`.vrma` généré non vide sans erreur `Python script fail` dans stdout/stderr.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `run.sh` (jamais le prompt système global).

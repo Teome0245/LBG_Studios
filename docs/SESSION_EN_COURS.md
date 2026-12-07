@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-06  
+**Mis à jour** : 2026-12-07  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,60 @@
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-06)
+## Dernières actions réalisées (2026-11-30 / 2026-12-07)
+- 154. **Conformité DoD 18/18 Skills + Capture PNG sans HUD Godot + 1er Rendu LIVE Animatique → Anime `cyber_anime`** :
+    - **18/18 Skills DoD (`packages/cortex/skills/`)** : ajout de `## Preuve & Critères de Validation (DoD)` aux 11 skills historiques (`gladys-blender-mcp`, `gladys-blender-pipeline-143`, `gladys-cpu-sentinel`, `gladys-deploy-showcase-ovh`, `gladys-devils-advocate`, `gladys-mmo-npc-voice`, `gladys-nocturnal-audit`, `gladys-public-apis`, `gladys-self-healing`, `gladys-smoke-lan`, `gladys-web-search`), audit `tools/gladys_skill_factory.py --audit` strict **18/18** verrouillé dans `test_qwen4_skills_animatic.py`.
+    - **Capture Animatique PNG sans HUD (`packages/avatar-studio-godot/scripts/studio_main.gd` & `tools/studio_content_engine/animatic_to_anime_pipeline.py`)** : remplacement du `--write-movie` (noir sous `xvfb-run`+Vulkan / bloquant en `opengl3`) par `--no-hud`, `--capture-seq-dir`, `--capture-frames`, `--capture-fps` sur Vulkan GTX 1050 Ti + encodage `ffmpeg` et garde-fou anti-vidéo vide (> 20 Ko).
+    - **1er rendu LIVE `.10:8188` validé** : `villa_terrace` + `Lia_NeonEcho.vrm` (`65` frames PNG sans HUD → `animatic_godot.mp4` `384×672` `251 Ko` → Wan 2.1 VACE `canny` `strength=0.82` en `4m15s`) → `transfert_temp/animatic_godot_v2v_1080x1920.mp4` (`1080×1920`, 30 fps, `4,07 s`, `3,38 Mo`, H.264), validé par `ffprobe` et inspection visuelle de `preview_4frames.jpg`.
+
+- 153. **Chaîne Complète 3 Axes — Studio de Tournage 3D (`avatar-studio-godot`), Réalisateur Auto (`studio3d_director.py`) & Câblage O1 Gladys (CT `.100`)** :
+    - **Axe 1 — Studio 3D (`packages/avatar-studio-godot/`)** :
+      * Pose **`sit` (`🪑 Assis Studio`)** pilotée par IK 2-bones (`grounded_ik_animator.gd`) + interaction **`🪑 Asseoir Acteur sur Prop`** (`sit_on_prop`).
+      * **Contrôle éclairage plateau** (`key_light` exposé dans `StageRig`, sliders *Lumière Clé / Ambiance / Teinte*, action HTTP `:8790` `set_lighting`).
+      * **Scénarisation Storyboard Multi-Plans** (`--storyboard <json>`, `load_storyboard` / `clear_storyboard`, interpolation `from_pos → to_pos` en marche IK, coupures caméras, sortie auto `quit_at_end` pour Movie Maker).
+    - **Axe 2 — Usine de Contenu (`tools/studio_content_engine/studio3d_director.py` + `tests/test_studio3d_director.py`)** :
+      * Convertit les presets `micro_sketch_builder.py` (8 plans / 25 s) et showcases (`villa_showcase`, `lounge_duo`) en `godot_storyboard.json` + `packaging.json` avec modes `dry_run`, `live` (`:8790`) et `render` (Godot Movie Maker + encodage MP4 H.264 `9:16` / `16:9` `ffmpeg`).
+    - **Axe 3 — Studio O1 / Gladys (`tools/gladys_avatar_studio_control.py`, `gladys_dev_tools.py`, `skills/gladys-avatar-studio-3d/SKILL.md`)** :
+      * Sous-commande CLI `shoot` + exposition dans `control_avatar_studio_3d` (`add_actor`, `spawn_prop`, `sit_on_prop`, `set_lighting`, `load_storyboard`, `shoot`) et déploiement atomique sur CT `.100` (`deploy_compagnon_100.sh --smoke`, `package_sha=7549cbf921006296…`, UI `:5174` & API `:3000` OK).
+    - **Validation** : `tests/test_avatar_studio_headless.gd` **PASS** (multi-acteurs, props, `sit_on_prop`, `set_lighting`, `load_storyboard`), `ruff check` **All checks passed!**, `4/4` `test_studio3d_director.py`, `23/23` `test_gladys_agent.py`, `154/154` Cortex `backend/tests` PASS, smoke `godot --headless --storyboard` + `shoot --mode dry_run` OK.
+
+- 152. **Nettoyage `.110`, extension disque CT `110` (`80G → 120G`) & test live `Qwen4-35B-A3B-Uncensored-AD-IQ2_XS` sur `.110`** :
+    - **Préservation & découplage modèle non censuré actif** : symlink `/opt/llama.cpp/models/qwen3-coder-abliterated-30b.gguf` remplacé par le fichier réel (`18,56 Go` / `18 556 688 736` octets) avant purge de `~31 Go` de blobs Ollama legacy inutilisés (`17 Go` → `48 Go` libres sur `/`).
+    - **Extension disque Proxmox `.201`** : `pct resize 110 rootfs +40G` sur `local-vm-930g` (`80G → 120G` en ligne, `86 Go` libres avant Qwen4, **`63 Go` libres après téléchargement** sur `118G` montés).
+    - **Déploiement & benchmark `Qwen4-35B-A3B` non censuré sur `.110`** : téléchargement vérifié de `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` (`Qwen4-35B-A3B-Uncensored-AD-IQ2_XS.gguf`, `24 229 947 680` octets / `22,57 GiB`) dans `/opt/llama.cpp/models/qwen4/`.
+    - **Benchmark live (`tools/bench_qwen4_vs_local.py`, `.110:8086` sous `llama-server b13043`, `-c 16384`)** : `5,9` tok/s prefill / `8,2` tok/s gen (`36,01s` latence FR), **`0/4` code** (`Fonction sort_semver absente`), **JSON strict OK** (`8,37s`), RAM `RSS 11,0 GiB` / `VSZ 25,4 GiB` (`30 GiB` dispo sur `32 GiB`, `91 MiB` swap). Service prod `:8085` maintenu sur `qwen3-coder-abliterated:30b` (`17,4` / `13,0` tok/s, `4/4` code, JSON strict OK) en attente d'arbitrage de bascule.
+
+- 151. **V2V Cohérence V2 (Option B : Cyber-Idol 3D Stylisée + Chaînage Temporel Wan VACE) & Pilote 15 s Validé** :
+    - **Chaînage temporel Wan VACE (`tools/gladys_cinematic_pipeline.py`)** :
+      * Extension rétro-compatible de `build_wan_vace_multiref_workflow` (`prev_tail_video_name`, `overlap_frames`) : concaténation des `ov` frames RGB finales de `seg_{N-1}` (`mask=0.0` `inactive` préservé sans Canny) + `new_frames` Canny de `seg_N` (`mask=1.0` `reactive` généré) sur frontière `4k+1` du VAE Wan (`5 + 80 = 85 frames`).
+    - **Orchestrateur V2 (`tools/gladys_v2v_full_clip.py`)** :
+      * Ajout de `STYLE_PRESETS` avec **`cyber_idol_3d`** (défaut, `strength=0.78`, `canny 0.10/0.25`, verrouillage proportions 3D + carnation porcelaine + néons cyan/magenta) et `photoreal_cyborg`.
+      * Fenêtrage (`--start-sec`, `--duration-sec` avec `-ss` avant `-i` au mux audio), ancrage identité (`--anchor-from-seg0` générant `anchor_ref.png` depuis `seg_00_raw.mp4`, ou `--anchor-image`), extraction tail RGB (`-fps_mode passthrough`), trim des frames d'overlap au passage HD, et planche de raccords `preview_boundaries.jpg`.
+    - **Validation & Pilote LIVE 15 s (`00:05 → 00:20`, RTX 3060 `.10:8188`)** :
+      * `ruff check` **All checks passed!**, `4/4` `test_gladys_v2v_consistency.py` PASS, `23/23` `test_gladys_agent.py` PASS, sonde live ComfyUI 1-step `256×256, frames=9, overlap=5` OK (`9/9 frames` en `45 s`).
+      * Pilote 3 segments (`384×672`, `16 steps`, `overlap=5`, `anchor_ref.png`) terminé (`14m22s`, moy `407,8 s/seg` sur `seg_01`/`seg_02`) → `transfert_temp/v2v_nexura_v2_pilot_15s_1080x1920.mp4` (`1080×1920`, `30 fps`, H.264+AAC, `15,0 s`, `15,61 Mo`), vérifié sur `anchor_ref.png`, `preview_12frames.jpg` et `preview_boundaries.jpg`.
+    - **Batch complet V2 terminé (`lbg-v2v-nexura-v2-full.service`)** :
+      * Rendu complet sur `tools/clip_nexura_domina_v3_perfect.mp4` terminé (`32/32` segments chaînés en `210,7 min`, `overlap=5`, `cyber_idol_3d`, `--anchor-image` verrouillé sur `anchor_ref.png`) → `transfert_temp/v2v_nexura_domina_v2_full_1080x1920.mp4` (`157,5 s`, `169,18 Mo`). Retouche V2V mise en pause pour se concentrer sur le Studio.
+
+- 150. **Studio de Tournage 3D Complet (`packages/avatar-studio-godot/`) : Marche Biomécanique IK, Multi-Acteurs VRM & Props `.glb` (+ API `:8790`)** :
+    - **Marche biomécanique IK (`scripts/grounded_ik_animator.gd`)** : remplacement de la marche Euler par un cycle piloté par le solveur IK 2-bones (`stance` 55 % au sol + `swing` 45 % en arc, déroulé talon→orteils, bobbing/transfert de poids, contre-rotation hanches/épaules et genoux toujours orientés vers l'avant `+Z` sur VRM 0.x & 1.0).
+    - **Multi-acteurs simultanés (`scripts/studio_main.gd`)** : support de N acteurs VRM indépendants sur le plateau (`_actors`, cache `_vrm_bytes_cache`, section UI `MULTI-ACTEURS PLATEAU` avec ajout/sélection/suppression, animation parallèle de tous les acteurs, sauvegarde/chargement preset JSON) et nouvelles actions HTTP `:8790` (`add_actor`, `select_actor`, `remove_actor`, `clear_extra_actors`).
+    - **Props 3D `.glb` & natifs (`scripts/prop_runtime_loader.gd` + `studio_main.gd`)** : chargement de n'importe quel `.glb`/`.gltf` via `FileDialog` ou dossiers props ComfyUI avec recalage auto au sol (`y_min = 0`) + 4 props natifs prêts à l'emploi (*Fauteuil Studio*, *Table Basse*, *Projecteur Cinéma* avec `SpotLight3D`, *Plante Déco*), sliders `X/Y/Z/Angle/Scale`, persistance JSON et actions HTTP `:8790` (`spawn_prop`, `transform_prop`, `remove_prop`, `clear_props`).
+    - **Validation** : `tests/test_avatar_studio_headless.gd` **PASS** (`Compagnon.vrm` `0,0000 m` IK, `Aurora`/`Anna`/`Greeny` 22 os bras baissés + pieds au sol en marche IK vérifiés, `8/8` décors, batch distant `add_actor` (2 acteurs) + `spawn_prop` + `transform_prop` OK) et `README.md` mis à jour.
+
+- 149. **Upgrade `llama.cpp` `.110` (`b13043` ≥ v1.1.1) + Kit Bench Qwen4 `.10` + Skills DoD + Pipeline Animatique Godot → Anime `v2v`** :
+    - **Étape 0 & 1 — `llama.cpp` `.110` & Benchmark Comparatif (`tools/bench_qwen4_vs_local.py`, `tools/llama_win10/install_qwen4_bench_win10.ps1` + `BENCH_QWEN4_WIN10.cmd`)** :
+      * `llama-server` sur `.110:8085` mis à jour `b12849` → **`b13043` (`version: 1.1.1-dev`, support natif Qwen4)** avec rollback `.b12849.bak` préservé ; `17 Go` libres sur `/` (30 Go d'anciens blobs Ollama conservés sans suppression).
+      * Kit 1-clic `.10` prêt (`A:\LBG_Studios\tools\llama_win10\BENCH_QWEN4_WIN10.cmd`) pour tester `Qwen4-35B-A3B` (`UD-IQ3_XXS` `26,76 Go` / `UD-Q3_K_XL` `28,76 Go` / `UD-IQ2_XXS` `21,79 Go` + `mmproj-F16.gguf`) sur port `:8086` en offload hybride GPU+RAM sans toucher `:8085`.
+      * Baseline live mesurée (`docs/benchmarks/bench_local_llm_latest.md`) : `.110` `qwen3-coder-abliterated:30b` (`17,4` prefill / `13,0` gen tok/s, **`4/4` code**, **JSON strict OK**) vs `.10` `gemma4-e4b-96k` (`522,6` prefill / `61,5` gen tok/s, `0/4` code, JSON strict KO).
+    - **Étape 2 — Durcissement Skills « Délégation IA + Preuve/DoD » (`tools/gladys_skill_factory.py` + 7 `SKILL.md`)** :
+      * `gladys_skill_factory.py` basculé sur l'API OpenAI `:8085/v1` + section obligatoire `## Preuve & Critères de Validation (DoD)` + option `--audit`.
+      * Section `Preuve & Critères de Validation (DoD)` ajoutée dans les 7 skills clés (`gladys-code-mode`, `gladys-3d-props`, `gladys-cli-anything`, `gladys-avatar-studio-3d`, `gladys-cinematic-pipeline`, `gladys-youtube-studio`, `gladys-animatic-anime` — tous `7/7` conformes à l'audit ; 11 skills historiques restent à enrichir).
+    - **Étape 3 — Pipeline Animatique 3D Godot → Anime IA & Preset Comédie 25 s (`animatic_to_anime_pipeline.py`, `micro_sketch_builder.py`, `gladys_dev_tools.py`)** :
+      * Chaînage Godot Movie Maker (`--write-movie`) → `Wan 2.1 VACE Canny v2v` (`cyber_anime`, `ghibli_warm`, `noir_neon`, `viking_epic`) + fiche `storyboard_da.md` + outil Gladys `run_animatic_to_anime` + skill `gladys-animatic-anime`.
+      * Ajout du preset muet 25 s `invisible_bug_duel` dans `micro_sketch_builder.py` (8 plans, twist câble débranché).
+    - **Validation & Déploiement** : `ruff check` **All checks passed!**, `32/32` tests ciblés PASS (`test_qwen4_skills_animatic.py`, `test_gladys_agent.py`, `test_brain_upgrade_abcd.py`), `154/154` Cortex `backend/tests` PASS, `animatic_to_anime_pipeline.py --dry-run` OK, worker `.143:8095` actif (`/health` `ok: true`) et CT `.100` redéployé (`deploy_compagnon_100.sh --smoke`, `package_sha=e10b1dadf117bf20…`).
+
 - 148. **Pont de Pilotage Complet de Scènes 3D Gladys ↔ `packages/avatar-studio-godot/` (HTTP `:8790` + CLI + Code Mode)** :
     - **Serveur HTTP/JSON embarqué (`packages/avatar-studio-godot/scripts/studio_remote_server.gd` + `studio_main.gd`)** :
       * `StudioRemoteServer` non bloquant sur `TCPServer` (`GET /health`, `GET /state`, `POST /command`, auth optionnelle `LBG_STUDIO_TOKEN`, CLI `--control-port` / `--no-control-server`).

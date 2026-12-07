@@ -30,6 +30,9 @@ func apply(h: VrmRuntimeLoader.AvatarHandle, t: float, audio_rms: float = 0.35, 
 		"walk":
 			_apply_walk_cycle(h, t * speed_scale)
 			h.set_mic_visible(false)
+		"sit":
+			_apply_sit_pose(h, t * speed_scale)
+			h.set_mic_visible(false)
 		_:
 			_apply_idle(h, t * speed_scale)
 			h.set_mic_visible(false)
@@ -47,26 +50,146 @@ func _set_bone_euler(h: VrmRuntimeLoader.AvatarHandle, key: String, deg: Vector3
 	h.skeleton.set_bone_pose_rotation(idx, rest_q * delta_q)
 
 func _apply_walk_cycle(h: VrmRuntimeLoader.AvatarHandle, t: float) -> void:
-	var cyc := t * 6.2
-	var s := sin(cyc)
-	var c := cos(cyc)
-	h.root.position = Vector3(0.0, absf(c) * 0.032 - 0.015, 0.0)
-	_set_bone_euler(h, "hips", Vector3(-3.0, s * 6.0, -s * 3.5))
-	_set_bone_euler(h, "spine", Vector3(3.0, -s * 5.0, s * 2.5))
-	_set_bone_euler(h, "chest", Vector3(2.0, -s * 4.0, 0.0))
-	_set_bone_euler(h, "head", Vector3(-2.0, s * 2.0, 0.0))
-	# Bras en contre-balancement naturel (baissés le long du corps)
-	_set_bone_euler(h, "leftUpperArm", Vector3(-s * 24.0, -4.0, -68.0))
-	_set_bone_euler(h, "leftLowerArm", Vector3(maxf(0.0, -s) * 20.0 + 8.0, -10.0, 4.0))
-	_set_bone_euler(h, "rightUpperArm", Vector3(s * 24.0, 4.0, 68.0))
-	_set_bone_euler(h, "rightLowerArm", Vector3(maxf(0.0, s) * 20.0 + 8.0, 10.0, -4.0))
-	# Jambes en cycle de marche naturel
-	_set_bone_euler(h, "leftUpperLeg", Vector3(-s * 28.0, 0.0, 2.0))
-	_set_bone_euler(h, "leftLowerLeg", Vector3(maxf(0.0, s) * 42.0 + 4.0, 0.0, 0.0))
-	_set_bone_euler(h, "leftFoot", Vector3(-maxf(0.0, s) * 14.0, 0.0, 0.0))
-	_set_bone_euler(h, "rightUpperLeg", Vector3(s * 28.0, 0.0, -2.0))
-	_set_bone_euler(h, "rightLowerLeg", Vector3(maxf(0.0, -s) * 42.0 + 4.0, 0.0, 0.0))
-	_set_bone_euler(h, "rightFoot", Vector3(-maxf(0.0, -s) * 14.0, 0.0, 0.0))
+	# Cycle de marche biomécanique piloté par le solveur IK 2-bones :
+	# - Genoux toujours fléchis vers l'avant (+Z slot), compatible VRM 0.x & 1.0
+	# - Phase d'appui au sol (stance 55%) + phase oscillante en arc (swing 45%)
+	# - Bobbing bassin, transfert de poids latéral, contre-rotation épaules/hanches et balancement doux des bras
+	var freq := 1.05 # ~1.05 cycle complet / s (foulée ~1.55 m/s)
+	var phase_l := fmod(t * freq, 1.0)
+	if phase_l < 0.0:
+		phase_l += 1.0
+	var phase_r := fmod(phase_l + 0.5, 1.0)
+
+	var tau_p := phase_l * TAU
+	var s := sin(tau_p)
+	var c := cos(tau_p)
+	var double_bob := -absf(cos(tau_p)) * 0.036
+
+	# Transfert de poids latéral + léger abaissement du bassin pour permettre la foulée IK sans tendre à bloc
+	var sway_x := -s * 0.032
+	h.root.position = Vector3(sway_x, -0.032 + double_bob, 0.0)
+
+	# Bassin & colonne en contre-rotation naturelle (hanches vs épaules)
+	_set_bone_euler(h, "hips", Vector3(-3.0, -s * 6.5, s * 3.5))
+	_set_bone_euler(h, "spine", Vector3(3.5, s * 5.0, -s * 2.8))
+	_set_bone_euler(h, "chest", Vector3(2.0, s * 4.5, -s * 1.5))
+	_set_bone_euler(h, "neck", Vector3(-1.5, -s * 1.5, 0.0))
+	_set_bone_euler(h, "head", Vector3(-1.5 + c * 1.2, -s * 2.0, 0.0))
+
+	# Bras en contre-balancement souple (bras gauche avance quand jambe droite avance)
+	var arm_sw := s * 22.0
+	_set_bone_euler(h, "leftShoulder", Vector3(0.0, 0.0, -1.5))
+	_set_bone_euler(h, "leftUpperArm", Vector3(-arm_sw + 4.0, -5.0, -68.0))
+	_set_bone_euler(h, "leftLowerArm", Vector3(4.0, -16.0 - maxf(0.0, -s) * 14.0, 4.0))
+	_set_bone_euler(h, "leftHand", Vector3(2.0, -4.0, 2.0))
+
+	_set_bone_euler(h, "rightShoulder", Vector3(0.0, 0.0, 1.5))
+	_set_bone_euler(h, "rightUpperArm", Vector3(arm_sw + 4.0, 5.0, 68.0))
+	_set_bone_euler(h, "rightLowerArm", Vector3(4.0, 16.0 + maxf(0.0, s) * 14.0, -4.0))
+	_set_bone_euler(h, "rightHand", Vector3(2.0, 4.0, -2.0))
+
+	# Calcul des cibles pieds IK dans le repère du slot (stance au sol + swing en arc)
+	var half_stance := 0.105
+	var stride := 0.56
+	var swing_h := 0.115
+	var foot_l := _walk_foot_sample(phase_l, stride, swing_h)
+	var foot_r := _walk_foot_sample(phase_r, stride, swing_h)
+
+	var skel := h.skeleton
+	if not (h.bones.has("leftUpperLeg") and h.bones.has("leftLowerLeg") and h.bones.has("leftFoot")):
+		return
+	if not (h.bones.has("rightUpperLeg") and h.bones.has("rightLowerLeg") and h.bones.has("rightFoot")):
+		return
+
+	var slot_node := h.root.get_parent() as Node3D
+	var slot_xform := slot_node.global_transform if slot_node != null else Transform3D.IDENTITY
+	var target_world_l := slot_xform * Vector3(half_stance, h.rest_ankle_y_l + foot_l.y, foot_l.x)
+	var target_world_r := slot_xform * Vector3(-half_stance, h.rest_ankle_y_r + foot_r.y, foot_r.x)
+
+	var skel_inv := skel.global_transform.affine_inverse()
+	var target_skel_l := skel_inv * target_world_l
+	var target_skel_r := skel_inv * target_world_r
+
+	var pole_skel_l := (skel_inv.basis * (slot_xform.basis * Vector3(0.12, 0.0, 1.0).normalized())).normalized()
+	var pole_skel_r := (skel_inv.basis * (slot_xform.basis * Vector3(-0.12, 0.0, 1.0).normalized())).normalized()
+
+	var heel_sign := -1.0 if h.is_vrm0_flipped else 1.0
+	_solve_two_bone_leg(
+		skel,
+		h.bones["leftUpperLeg"], h.bones["leftLowerLeg"], h.bones["leftFoot"], h.bones.get("leftToes", -1),
+		target_skel_l, pole_skel_l, h.rest_foot_basis_l, 0.06, foot_l.z * heel_sign
+	)
+	_solve_two_bone_leg(
+		skel,
+		h.bones["rightUpperLeg"], h.bones["rightLowerLeg"], h.bones["rightFoot"], h.bones.get("rightToes", -1),
+		target_skel_r, pole_skel_r, h.rest_foot_basis_r, -0.06, foot_r.z * heel_sign
+	)
+
+func _walk_foot_sample(phase: float, stride: float, swing_h: float) -> Vector3:
+	# Retourne Vector3(z_fwd, lift_y, pitch_rad)
+	# 0.00 -> 0.55 : appui au sol (du talon devant +stride/2 vers poussée arrière -stride/2)
+	# 0.55 -> 1.00 : balancier aérien en arc lisse vers l'avant
+	if phase < 0.55:
+		var u := phase / 0.55
+		var z_fwd := lerpf(stride * 0.5, -stride * 0.5, u)
+		# Attaque talon (pitch négatif léger), plat au milieu, poussée orteils (pitch positif) à la fin
+		var pitch := 0.0
+		if u < 0.18:
+			pitch = lerpf(-0.22, 0.0, u / 0.18)
+		elif u > 0.72:
+			pitch = lerpf(0.0, 0.34, (u - 0.72) / 0.28)
+		var lift := maxf(0.0, (u - 0.78) / 0.22) * 0.025
+		return Vector3(z_fwd, lift, pitch)
+	else:
+		var u := (phase - 0.55) / 0.45
+		var smooth := u * u * (3.0 - 2.0 * u)
+		var z_fwd := lerpf(-stride * 0.5, stride * 0.5, smooth)
+		var lift := sin(u * PI) * swing_h
+		var pitch := lerpf(0.30, -0.18, u)
+		return Vector3(z_fwd, lift, pitch)
+
+func _apply_sit_pose(h: VrmRuntimeLoader.AvatarHandle, t: float) -> void:
+	# Pose assise naturelle (compatible fauteuil/banc/prop) pilotée par IK 2-bones :
+	# bassin abaissé (~0.42m), pieds posés devant à plat, genoux fléchis vers l'avant (+Z),
+	# buste légèrement incliné et mains reposées sur les cuisses/accoudoirs.
+	var br := sin(t * 1.5)
+	h.root.position = Vector3(0.0, -0.40, 0.04)
+	_set_bone_euler(h, "hips", Vector3(-6.0, 0.0, 0.0))
+	_set_bone_euler(h, "spine", Vector3(4.0 + br * 1.0, 0.0, 0.0))
+	_set_bone_euler(h, "chest", Vector3(3.0 + br * 1.2, 0.0, 0.0))
+	_set_bone_euler(h, "neck", Vector3(-2.0, 0.0, 0.0))
+	_set_bone_euler(h, "head", Vector3(-2.0 + br * 0.8, sin(t * 0.55) * 5.0, sin(t * 0.8) * 2.0))
+	_set_bone_euler(h, "leftShoulder", Vector3(2.0, 0.0, -2.0))
+	_set_bone_euler(h, "leftUpperArm", Vector3(22.0, -10.0, -60.0))
+	_set_bone_euler(h, "leftLowerArm", Vector3(14.0, -34.0, 8.0))
+	_set_bone_euler(h, "rightShoulder", Vector3(2.0, 0.0, 2.0))
+	_set_bone_euler(h, "rightUpperArm", Vector3(22.0, 10.0, 60.0))
+	_set_bone_euler(h, "rightLowerArm", Vector3(14.0, 34.0, -8.0))
+
+	var skel := h.skeleton
+	if not (h.bones.has("leftUpperLeg") and h.bones.has("leftLowerLeg") and h.bones.has("leftFoot")):
+		return
+	if not (h.bones.has("rightUpperLeg") and h.bones.has("rightLowerLeg") and h.bones.has("rightFoot")):
+		return
+	var slot_node := h.root.get_parent() as Node3D
+	var slot_xform := slot_node.global_transform if slot_node != null else Transform3D.IDENTITY
+	var target_world_l := slot_xform * Vector3(0.135, h.rest_ankle_y_l, 0.36)
+	var target_world_r := slot_xform * Vector3(-0.135, h.rest_ankle_y_r, 0.36)
+	var skel_inv := skel.global_transform.affine_inverse()
+	var target_skel_l := skel_inv * target_world_l
+	var target_skel_r := skel_inv * target_world_r
+	var pole_skel_l := (skel_inv.basis * (slot_xform.basis * Vector3(0.18, 0.25, 1.0).normalized())).normalized()
+	var pole_skel_r := (skel_inv.basis * (slot_xform.basis * Vector3(-0.18, 0.25, 1.0).normalized())).normalized()
+	_solve_two_bone_leg(
+		skel,
+		h.bones["leftUpperLeg"], h.bones["leftLowerLeg"], h.bones["leftFoot"], h.bones.get("leftToes", -1),
+		target_skel_l, pole_skel_l, h.rest_foot_basis_l, 0.12, 0.0
+	)
+	_solve_two_bone_leg(
+		skel,
+		h.bones["rightUpperLeg"], h.bones["rightLowerLeg"], h.bones["rightFoot"], h.bones.get("rightToes", -1),
+		target_skel_r, pole_skel_r, h.rest_foot_basis_r, -0.12, 0.0
+	)
 
 func _apply_idle(h: VrmRuntimeLoader.AvatarHandle, t: float) -> void:
 	var br := sin(t * 1.7)

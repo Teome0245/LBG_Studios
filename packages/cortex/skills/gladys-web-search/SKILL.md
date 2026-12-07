@@ -39,3 +39,8 @@ results = gladys_search("Sujet à explorer", limit=5)
 for r in results:
     print(r["title"], r["url"], r["snippet"])
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_web_search.py "Godot 4.6" --limit 2 --json`
+- Critères de fin observables : code retour `0`, tableau JSON non vide contenant au moins `title` et `url` via SearXNG local (`:8888`) sans erreur de connexion.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/gladys_web_search.py` (jamais le prompt système global).

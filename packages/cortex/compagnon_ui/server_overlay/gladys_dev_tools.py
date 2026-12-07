@@ -410,6 +410,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "cinematic_video_pipeline": "studio_3d",
     "generate_3d_prop_comfyui": "studio_3d",
     "control_avatar_studio_3d": "studio_3d",
+    "run_animatic_to_anime": "studio_3d",
     "cli_anything_bridge": "desktop_apps",
     "generate_showcase_10s": "studio_3d",
     "youtube_outliers_packaging": "studio_3d",
@@ -1180,6 +1181,18 @@ async def control_avatar_studio_3d(
     if act in ("status", "state"):
         cmd.append("status")
         req_timeout = 20.0
+    elif act == "shoot":
+        p_dict = params or {}
+        cmd.extend(["shoot", "--preset", str(p_dict.get("preset", "villa_showcase")), "--mode", str(p_dict.get("mode", "dry_run"))])
+        if p_dict.get("stage"):
+            cmd.extend(["--stage", str(p_dict["stage"])])
+        if p_dict.get("avatar"):
+            cmd.extend(["--avatar", str(p_dict["avatar"])])
+        if p_dict.get("secondary_avatar"):
+            cmd.extend(["--secondary-avatar", str(p_dict["secondary_avatar"])])
+        if p_dict.get("horizontal"):
+            cmd.append("--horizontal")
+        req_timeout = 320.0 if str(p_dict.get("mode", "")) == "render" else 30.0
     else:
         cmd.extend(["command", act, "--params-json", json.dumps(params or {}, ensure_ascii=False)])
         req_timeout = 60.0
@@ -1202,6 +1215,60 @@ async def control_avatar_studio_3d(
         return json.loads(stdout)
     except Exception as exc:
         return {"ok": False, "error": f"Erreur control_avatar_studio_3d : {type(exc).__name__}: {exc}"}
+
+
+async def run_animatic_to_anime(
+    stage: str = "villa_terrace",
+    avatar: str = "Lia_NeonEcho.vrm",
+    style_preset: str = "cyber_anime",
+    prompt_override: str = "",
+    duration_sec: float = 5.0,
+    strength: float = 0.82,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Chaîne une animatique 3D Godot vers un rendu anime IA via Wan 2.1 VACE Canny (.10:8188)."""
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "animatic_to_anime_pipeline.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    cmd = [
+        python_exe,
+        str(script),
+        "--stage",
+        stage or "villa_terrace",
+        "--avatar",
+        avatar or "Lia_NeonEcho.vrm",
+        "--preset",
+        style_preset or "cyber_anime",
+        "--duration",
+        str(duration_sec),
+        "--strength",
+        str(strength),
+    ]
+    if prompt_override.strip():
+        cmd.extend(["--prompt", prompt_override.strip()])
+    if dry_run:
+        cmd.append("--dry-run")
+
+    req_timeout = 45.0 if dry_run else 560.0
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=req_timeout)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {"ok": False, "error": f"animatic_to_anime rc={proc.returncode}: {stderr[-300:]}"}
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur run_animatic_to_anime : {type(exc).__name__}: {exc}"}
 
 
 async def generate_showcase_10s(
@@ -2110,6 +2177,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "cinematic_video_pipeline": cinematic_video_pipeline,
     "generate_3d_prop_comfyui": generate_3d_prop_comfyui,
     "control_avatar_studio_3d": control_avatar_studio_3d,
+    "run_animatic_to_anime": run_animatic_to_anime,
     "cli_anything_bridge": cli_anything_bridge,
     "generate_showcase_10s": generate_showcase_10s,
     "youtube_outliers_packaging": youtube_outliers_packaging,
@@ -2487,16 +2555,35 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "control_avatar_studio_3d",
-            "description": "Pilote la scène 3D temps réel dans Avatar Studio Godot (:8790 sur .143/.10) : status, set_stage, load_avatar, set_transform (x,z,yaw_deg), set_pose, set_expression, set_tints, set_camera_preset, place_camera, select_camera, batch, capture_snapshot.",
+            "description": "Pilote le Studio 3D Godot (:8790 sur .143/.10) : status, set_stage, load_avatar, add_actor, select_actor, remove_actor, spawn_prop, transform_prop, sit_on_prop, set_lighting, set_transform, set_pose, set_expression, place_camera, select_camera, load_storyboard, shoot (tournage auto micro-sketch/MP4), batch, capture_snapshot.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "action": {
                         "type": "string",
-                        "description": "status | batch | set_stage | load_avatar | set_transform | set_pose | set_expression | set_tints | set_camera_preset | set_camera_orbit | place_camera | select_camera | set_hud | set_playing | capture_snapshot",
+                        "description": "status | batch | shoot | set_stage | load_avatar | add_actor | select_actor | remove_actor | spawn_prop | transform_prop | remove_prop | sit_on_prop | set_lighting | load_storyboard | set_transform | set_pose | set_expression | set_tints | set_camera_preset | set_camera_orbit | place_camera | select_camera | set_hud | set_playing | capture_snapshot",
                     },
                     "params": {"type": "object"},
                     "url": {"type": "string"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_animatic_to_anime",
+            "description": "Chaîne une animatique 3D Godot (Movie Maker) vers un rendu Anime IA (Wan 2.1 VACE Canny sur .10:8188) avec storyboard DA.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "stage": {"type": "string"},
+                    "avatar": {"type": "string"},
+                    "style_preset": {"type": "string", "enum": ["cyber_anime", "ghibli_warm", "noir_neon", "viking_epic"]},
+                    "prompt_override": {"type": "string"},
+                    "duration_sec": {"type": "number"},
+                    "strength": {"type": "number"},
+                    "dry_run": {"type": "boolean"},
                 },
             },
         },
@@ -2830,6 +2917,8 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 420.0
     elif tool_name == "control_avatar_studio_3d":
         req_timeout = 75.0
+    elif tool_name == "run_animatic_to_anime":
+        req_timeout = 600.0
     elif tool_name == "cli_anything_bridge":
         act = parsed_args.get("action") if isinstance(parsed_args, dict) else "status"
         if act == "install":

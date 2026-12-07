@@ -21,3 +21,8 @@ Permet à Gladys et à Code Mode (`gladys.cli_anything(...)`) de découvrir, ins
 1. **Pipelines protégés** : `blender` et `comfyui` sont bloqués par défaut pour préserver nos pipelines dédiés (`blender_vrm_worker.py`, `gladys_cinematic_pipeline.py`, `gladys_3d_prop_pipeline.py`).
 2. **Documents PC Windows (`.10`)** : continuer d'utiliser `pc_list_dir` / `pc_read_document` / `pc_write_document` (via `Agent_IA` `.10:5005`).
 3. **Applications hôtes** : si un harness nécessite le binaire système (ex. `gimp` ou `freecad`), vérifier d'abord `host_apps` via `status`. `libreoffice` est déjà installé et opérationnel sur `.143`.
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_cli_anything.py status`
+- Critères de fin observables : `"ok": true`, `"venv_exists": true`, `"libreoffice"` dans `installed_harnesses` et fichier produit non vide lors d'un `run`.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` (jamais le prompt système global).

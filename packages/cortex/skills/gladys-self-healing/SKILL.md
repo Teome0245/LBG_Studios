@@ -19,3 +19,8 @@ Gladys assure sa propre résilience opérationnelle via une boucle cybernétique
 ```bash
 python3 tools/test_self_healing_loop.py
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/test_self_healing_loop.py`
+- Critères de fin observables : code retour `0`, validation de la boucle détection → patch ciblé → test CI sans régression et journalisation du diff.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/test_self_healing_loop.py` (jamais le prompt système global).

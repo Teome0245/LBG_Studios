@@ -18,3 +18,8 @@ Gladys vérifie l'accessibilité fonctionnelle et réseau des 4 surfaces vitales
 ```bash
 tools/smoke_lan_surfaces.sh --functional
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `bash tools/smoke_lan_surfaces.sh --functional`
+- Critères de fin observables : code retour `0`, `0 KO` dans le résumé final sur les surfaces critiques (`.140`, `.100`, `.246:8787`, `.110`/`.111`).
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/smoke_lan_surfaces.sh` (jamais le prompt système global).

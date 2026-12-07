@@ -150,7 +150,12 @@ func _run_all() -> void:
 			_fail("%s : bras non baissés en idle (L: %.2f->%.2f, R: %.2f->%.2f)" % [extra_fn, lu_y, lh_y, ru_y, rh_y])
 			return
 		anim.active_pose = "walk"
-		anim.apply(eh, 1.2, 0.2, "neutral")
+		anim.apply(eh, 0.72, 0.2, "neutral")
+		var walk_lf_y := (eh.skeleton.global_transform * eh.skeleton.get_bone_global_pose(eh.bones["leftFoot"]).origin).y
+		var walk_rf_y := (eh.skeleton.global_transform * eh.skeleton.get_bone_global_pose(eh.bones["rightFoot"]).origin).y
+		if walk_lf_y < eh.rest_ankle_y_l - 0.035 or walk_rf_y < eh.rest_ankle_y_r - 0.035:
+			_fail("%s : pied sous le sol en marche IK (L=%.3f R=%.3f)" % [extra_fn, walk_lf_y, walk_rf_y])
+			return
 		slot.free()
 
 	# 5. Test StudioApiClient WAV parser si fichier présent
@@ -184,9 +189,15 @@ func _run_all() -> void:
 		"steps": [
 			{"action": "set_stage", "stage": "villa_terrace"},
 			{"action": "set_transform", "x": 1.25, "z": -0.6, "yaw_deg": 42.0},
-			{"action": "set_pose", "pose": "idolPose"},
+			{"action": "set_pose", "pose": "walk"},
 			{"action": "set_expression", "expression": "idol"},
 			{"action": "place_camera", "name": "CAM TEST", "pos": [0.0, 1.5, 3.2], "target": [1.25, 1.0, -0.6], "activate": true},
+			{"action": "add_actor", "avatar": "Compagnon.vrm", "x": -1.1, "z": 0.4, "yaw_deg": -25.0, "pose": "idle", "name": "Acteur 2"},
+			{"action": "select_actor", "index": 0},
+			{"action": "spawn_prop", "source": "builtin:armchair", "name": "Fauteuil 1", "x": 2.0, "y": 0.0, "z": 1.0, "yaw_deg": -35.0, "scale": 1.0},
+			{"action": "transform_prop", "index": 0, "x": 2.4, "y": 0.0, "z": 0.8, "yaw_deg": -40.0, "scale": 1.05},
+			{"action": "sit_on_prop", "prop_index": 0, "actor_index": 0},
+			{"action": "set_lighting", "key_energy": 1.85, "ambient_energy": 0.62, "key_color": "#ffe4cc"},
 		]
 	})
 	if not bool(batch_res.get("ok", false)):
@@ -196,16 +207,38 @@ func _run_all() -> void:
 	if String(st_remote.get("stage", "")) != "villa_terrace":
 		_fail("Stage distant attendu villa_terrace, reçu: " + str(st_remote.get("stage")))
 		return
-	var tr: Dictionary = st_remote.get("transform", {})
-	if absf(float(tr.get("x", 0.0)) - 1.25) > 0.01 or absf(float(tr.get("yaw_deg", 0.0)) - 42.0) > 0.2:
-		_fail("Transform inattendu: " + str(tr))
+	if String(st_remote.get("pose", "")) != "sit":
+		_fail("Pose attendue sit après sit_on_prop, reçu: " + str(st_remote.get("pose")))
+		return
+	var lg_st: Dictionary = st_remote.get("lighting", {})
+	if absf(float(lg_st.get("key_energy", 0.0)) - 1.85) > 0.02:
+		_fail("Lighting key_energy inattendu: " + str(lg_st))
 		return
 	var cam_st: Dictionary = st_remote.get("camera", {})
 	if int(cam_st.get("active_placed_cam_idx", -1)) != 0:
 		_fail("Caméra posée non activée: " + str(cam_st))
 		return
+	var actors_st: Array = st_remote.get("actors", [])
+	if actors_st.size() != 2:
+		_fail("Attendu 2 acteurs, reçu: %d" % actors_st.size())
+		return
+	var props_st: Array = st_remote.get("props", [])
+	if props_st.size() != 1 or absf(float(props_st[0].get("x", 0.0)) - 2.4) > 0.01:
+		_fail("Prop inattendu: " + str(props_st))
+		return
+	var sb_res: Dictionary = studio.apply_remote_command({
+		"action": "load_storyboard",
+		"stage": "lounge_suite",
+		"shots": [
+			{"start": 0.0, "end": 2.0, "cam_preset": "shot1_34", "actor_idx": 0, "from_pos": [-1.0, 0.5], "to_pos": [0.5, 0.5], "pose": "walk"},
+			{"start": 2.0, "end": 4.0, "cam_preset": "bust", "actor_idx": 0, "pose": "idolPose", "expression": "idol"},
+		]
+	})
+	if not bool(sb_res.get("ok", false)) or int(sb_res.get("shots_count", 0)) != 2:
+		_fail("Échec load_storyboard: " + str(sb_res))
+		return
 	studio.free()
-	print("StudioRemoteServer + apply_remote_command OK (stage=villa_terrace, cam_idx=0)")
+	print("StudioRemoteServer + Multi-acteurs (2) + Props + Sit + Lighting + Storyboard (2 plans) OK")
 
 	# Nettoyage mémoire propre (zéro RID leak)
 	host.free()

@@ -13,11 +13,12 @@ packages/avatar-studio-godot/
 │   └── studio_main.tscn                 # Scène principale (Control racine → studio_main.gd)
 ├── scripts/
 │   ├── vrm_runtime_loader.gd            # Import natif .vrm/.glb via GLTFDocument (sans addons)
-│   ├── grounded_ik_animator.gd          # Solveur IK 2-bones pieds ancrés (95 BPM) + marche walk
+│   ├── prop_runtime_loader.gd           # Chargement props .glb/.gltf + 4 props studio natifs (fauteuil, table, spot, plante)
+│   ├── grounded_ik_animator.gd          # Solveur IK 2-bones pieds ancrés (95 BPM) + marche biomécanique IK
 │   ├── stage_set_builder.gd             # 8 décors 3D PBR (plateau, lumières, particules)
 │   ├── studio_api_client.gd             # Client HTTP .143:8090 + parseur RIFF WAV + fallback local
 │   ├── studio_remote_server.gd          # Serveur HTTP/JSON non bloquant (:8790) pour pilotage Gladys
-│   └── studio_main.gd                   # UI dark-glass CAS / Chorégraphe / Studio de tournage + API :8790
+│   └── studio_main.gd                   # UI dark-glass CAS / Chorégraphe / Studio de tournage multi-acteurs + props + API :8790
 ├── tests/
 │   └── test_avatar_studio_headless.gd   # Test CI headless (chargement VRM, IK, 8 décors, WAV)
 ├── launch_studio.sh                     # Lanceur Linux (.143)
@@ -50,12 +51,12 @@ packages/avatar-studio-godot/
 ### Windows (`.10`)
 Double-cliquer sur [launch_studio_windows.cmd](file:///home/lbg/projects/LBG_Studios/packages/avatar-studio-godot/launch_studio_windows.cmd) (lance `--mode cas --stage villa_terrace --avatar Lia_NeonEcho.vrm`).
 
-### Options CLI & Movie Maker
-- `--mode cas|choreo`
-- `--stage <id>` (`cyber_viking`, `tech_stage`, `cyber_concert`, `mmo_bridge`, `villa_terrace`, `lounge_suite`, `library_candle`, `classroom_studio`)
-- `--avatar <fichier.vrm>`
-- `--time <secondes>` · `--play` · `--snapshot <sortie.png>`
-- `--control-port <port>` (défaut `8790`) · `--no-control-server`
+- **Options CLI & Movie Maker**
+  - `--mode cas|choreo`
+  - `--stage <id>` (`cyber_viking`, `tech_stage`, `cyber_concert`, `mmo_bridge`, `villa_terrace`, `lounge_suite`, `library_candle`, `classroom_studio`)
+  - `--avatar <fichier.vrm>`
+  - `--time <secondes>` · `--play` · `--snapshot <sortie.png>` · `--storyboard <fichier.json>`
+  - `--control-port <port>` (défaut `8790`) · `--no-control-server`
 
 ---
 
@@ -64,7 +65,7 @@ Double-cliquer sur [launch_studio_windows.cmd](file:///home/lbg/projects/LBG_Stu
 Le Studio expose un serveur HTTP/JSON non bloquant (`studio_remote_server.gd`, auth optionnelle via `LBG_STUDIO_TOKEN`) permettant à Gladys et à Code Mode de piloter la scène 3D sans vol de souris (`.143:8790` ou `.10:8790`) :
 
 - **Endpoints** : `GET /health`, `GET /state`, `POST /command`
-- **Actions supportées** : `batch`, `set_mode`, `set_stage`, `load_avatar`, `set_transform` (`x`, `z`, `yaw_deg`), `set_pose`, `set_expression`, `set_tints`, `set_camera_preset`, `set_camera_orbit`, `place_camera`, `select_camera`, `clear_cameras`, `apply_profile`, `set_hud`, `set_playing`, `save_preset`, `load_preset`, `reset`, `capture_snapshot`.
+- **Actions supportées** : `batch`, `set_mode`, `set_stage`, `load_avatar`, `add_actor`, `select_actor`, `remove_actor`, `clear_extra_actors`, `spawn_prop`, `transform_prop`, `remove_prop`, `clear_props`, `sit_on_prop`, `set_lighting`, `load_storyboard`, `clear_storyboard`, `set_transform` (`x`, `z`, `yaw_deg`), `set_pose`, `set_expression`, `set_tints`, `set_camera_preset`, `set_camera_orbit`, `place_camera`, `select_camera`, `clear_cameras`, `apply_profile`, `set_hud`, `set_playing`, `save_preset`, `load_preset`, `reset`, `capture_snapshot`.
 - **Outil Gladys** : `control_avatar_studio_3d` (skill [`gladys-avatar-studio-3d`](../cortex/skills/gladys-avatar-studio-3d/SKILL.md)) ou `gladys.studio_3d(...)` en Code Mode.
 
 ```bash

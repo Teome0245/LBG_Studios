@@ -1,0 +1,71 @@
+[
+  {
+    "label": "110",
+    "url": "http://192.168.0.110:8085/v1",
+    "online": true,
+    "model": "huihui_ai/qwen3-coder-abliterated:30b",
+    "speed_fr": {
+      "prompt_tok_s": 17.4,
+      "gen_tok_s": 13.0,
+      "latency_s": 19.36,
+      "tokens": 220
+    },
+    "code_exec": {
+      "score": 4,
+      "max": 4,
+      "note": "OK",
+      "gen_tok_s": 11.1
+    },
+    "json_tool": {
+      "ok": true,
+      "note": "OK",
+      "latency_s": 4.95
+    }
+  },
+  {
+    "label": "qwen4_110",
+    "url": "http://192.168.0.110:8086/v1",
+    "online": true,
+    "model": "qwen4-35b-a3b-uncensored:iq2_xs",
+    "speed_fr": {
+      "prompt_tok_s": 5.9,
+      "gen_tok_s": 8.2,
+      "latency_s": 36.01,
+      "tokens": 220
+    },
+    "code_exec": {
+      "score": 0,
+      "max": 4,
+      "note": "Fonction sort_semver absente",
+      "gen_tok_s": 8.7
+    },
+    "json_tool": {
+      "ok": true,
+      "note": "OK",
+      "latency_s": 8.37
+    }
+  },
+  {
+    "label": "10",
+    "url": "http://192.168.0.10:8085/v1",
+    "online": true,
+    "model": "gemma4-e4b-96k:latest",
+    "speed_fr": {
+      "prompt_tok_s": 522.6,
+      "gen_tok_s": 61.5,
+      "latency_s": 76.8,
+      "tokens": 220
+    },
+    "code_exec": {
+      "score": 0,
+      "max": 4,
+      "note": "Fonction sort_semver absente",
+      "gen_tok_s": 61.3
+    },
+    "json_tool": {
+      "ok": false,
+      "note": "JSON invalide: JSONDecodeError",
+      "latency_s": 2.02
+    }
+  }
+]

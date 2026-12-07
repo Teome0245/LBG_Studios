@@ -284,6 +284,15 @@ def main() -> int:
     p_snap.add_argument("--mode", default="cas")
     p_snap.add_argument("--time", type=float, default=0.0)
 
+    p_shoot = sub.add_parser("shoot", help="Lance un tournage storyboard multi-plans via studio3d_director")
+    p_shoot.add_argument("--preset", default="villa_showcase")
+    p_shoot.add_argument("--mode", choices=["dry_run", "live", "render"], default="dry_run")
+    p_shoot.add_argument("--stage", default=None)
+    p_shoot.add_argument("--avatar", default=None)
+    p_shoot.add_argument("--secondary-avatar", default=None)
+    p_shoot.add_argument("--horizontal", action="store_true")
+    p_shoot.add_argument("--fps", type=int, default=30)
+
     args = parser.parse_args()
     if args.cmd in ("status", "state"):
         res = get_studio_status(url=args.url)
@@ -311,6 +320,22 @@ def main() -> int:
             place_cam_name=args.place_cam,
             hud_visible=hud_val,
             snapshot_path=args.snapshot,
+            url=args.url,
+        )
+    elif args.cmd == "shoot":
+        eng_dir = str(REPO_ROOT / "tools" / "studio_content_engine")
+        if eng_dir not in sys.path:
+            sys.path.insert(0, eng_dir)
+        import studio3d_director as director  # noqa: PLC0415
+
+        res = director.shoot_storyboard(
+            args.preset,
+            mode=args.mode,
+            stage=args.stage,
+            avatar=args.avatar,
+            secondary_avatar=args.secondary_avatar,
+            vertical=not args.horizontal,
+            fps=args.fps,
             url=args.url,
         )
     else:

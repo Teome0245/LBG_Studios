@@ -27,3 +27,8 @@ python3 tools/gladys_devils_advocate.py "Refactorisation du service de réputati
   --desc "Modification des triggers de réputation joueur" \
   --files "packages/cortex/backend/api/v1/routes/pilot/reputation.py"
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_devils_advocate.py "Test audit" --desc "Smoke DoD"`
+- Critères de fin observables : verdict structuré retourné (`GO` / `WARN` / `NO-GO`) listant les risques AST, chemins critiques et mutations MMO interdites éventuelles.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/gladys_devils_advocate.py` (jamais le prompt système global).

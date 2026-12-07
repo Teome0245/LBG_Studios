@@ -40,3 +40,8 @@ python3 tools/gladys_cinematic_pipeline.py generate \
   --ref-image tools/studio_content_engine/output/vrm_factory/LBG_Nova_Valkyrie/reference_sheet_4views.png \
   --ref-video tools/studio_content_engine/output/vrm_factory/LBG_Nova_Valkyrie/turntable_360_split.mp4
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_cinematic_pipeline.py capabilities`
+- Critères de fin observables : `online: true`, `ready_backends` renseigné (`wan22_ti2v` / `wan_vace`), et MP4 final lisible (`ffprobe` > 0 s, audio conservé sur `v2v`).
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` (jamais le prompt système global).

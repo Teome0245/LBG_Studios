@@ -29,3 +29,8 @@ python3 tools/studio_content_engine/youtube_outliers_packaging.py plan --hours-p
 # 5. Produire un Micro-Sketch viral 25s sans dialogue (8 plans + 8 workflows Wan VACE/LTX-2)
 python3 tools/studio_content_engine/micro_sketch_builder.py --preset scrapaltai_campfire --backend wan_vace
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/studio_content_engine/youtube_outliers_packaging.py score-hook --hook "0 € cloud : voici la mesure réelle."`
+- Critères de fin observables : JSON valide avec score `/100`, grade et `storyboard_md` + 8 workflows JSON créés sur `micro_sketch_builder.py`.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` (jamais le prompt système global).

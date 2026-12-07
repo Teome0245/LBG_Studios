@@ -28,3 +28,8 @@ Le skill exécute la sonde complète des organes vitaux :
 ```bash
 python3 tools/nocturnal_gladys_auditor.py
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/nocturnal_gladys_auditor.py --dry-run`
+- Critères de fin observables : code retour `0`, sortie JSON/Markdown complète couvrant les cibles LAN (`.140`, `.100`, `.246`, `.110`, `.111`) et rapport daté écrit hors mode `--dry-run`.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/nocturnal_gladys_auditor.py` (jamais le prompt système global).

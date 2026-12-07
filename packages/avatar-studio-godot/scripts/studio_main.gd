@@ -42,6 +42,7 @@ const POSE_LIST := [
 	{"id": "idolPose", "label": "✨ Idol Pose"},
 	{"id": "idle", "label": "🧍 Idle Studio"},
 	{"id": "walk", "label": "🚶 Marche Plateau"},
+	{"id": "sit", "label": "🪑 Assis Studio"},
 ]
 
 const EXP_LIST := [
@@ -60,7 +61,9 @@ var _viewport_container: SubViewportContainer
 var _sub_viewport: SubViewport
 var _world_env: Environment
 var _stage_parent: Node3D
+var _actors_root: Node3D
 var _avatar_slot: Node3D
+var _props_root: Node3D
 var _cam_markers_root: Node3D
 var _cam: Camera3D
 var _audio_player: AudioStreamPlayer
@@ -98,6 +101,23 @@ var _slider_pos_z: HSlider
 var _slider_avatar_yaw: HSlider
 var _val_pos_lbl: Label
 var _placed_cams_box: VBoxContainer
+var _actors_box: VBoxContainer
+var _props_box: VBoxContainer
+var _prop_builtin_select: OptionButton
+var _prop_file_dialog: FileDialog
+var _slider_prop_x: HSlider
+var _slider_prop_y: HSlider
+var _slider_prop_z: HSlider
+var _slider_prop_yaw: HSlider
+var _slider_prop_scale: HSlider
+var _val_prop_lbl: Label
+var _syncing_prop_sliders: bool = false
+var _syncing_actor_ui: bool = false
+var _slider_key_energy: HSlider
+var _slider_amb_energy: HSlider
+var _picker_key_color: ColorPickerButton
+var _val_light_lbl: Label
+var _syncing_light_ui: bool = false
 
 # Choreo Controls
 var _slider_speed: HSlider
@@ -146,6 +166,26 @@ var _fixed_cam_pos: Vector3 = Vector3.ZERO
 var _fixed_cam_target: Vector3 = Vector3(0.0, 1.0, 0.0)
 var _cam_counter: int = 0
 
+# Multi-acteurs VRM & Props 3D (.glb / natifs)
+var _actors: Array[Dictionary] = []
+var _active_actor_idx: int = 0
+var _actor_counter: int = 0
+var _vrm_bytes_cache: Dictionary = {} # filename -> PackedByteArray
+var _pending_vrm_targets: Dictionary = {} # filename -> Array[int] (actor ids)
+
+var _placed_props: Array[Dictionary] = []
+var _active_prop_idx: int = -1
+var _prop_counter: int = 0
+
+# Éclairage plateau & Storyboard multi-plans (tournage auto / Movie Maker)
+var _light_key_energy: float = 1.25
+var _light_amb_energy: float = 0.50
+var _light_key_color: Color = Color(0.98, 0.98, 1.0)
+var _storyboard_shots: Array[Dictionary] = []
+var _storyboard_quit_at_end: bool = false
+var _cli_storyboard_path: String = ""
+var _last_sb_shot_idx: int = -1
+
 # Orbite Caméra 3D
 var _cam_yaw: float = 0.44
 var _cam_pitch: float = 0.05
@@ -159,8 +199,15 @@ var _dragging_pan: bool = false
 var _cli_snapshot_path: String = ""
 var _cli_forced_time: float = -1.0
 var _cli_forced_play: bool = false
+var _cli_no_hud: bool = false
+var _cli_capture_seq_dir: String = ""
+var _cli_capture_frames: int = 64
+var _cli_capture_fps: float = 16.0
 var _snapshot_frames_waited: int = 0
 var _snapshot_taken: bool = false
+var _capture_frames_waited: int = 0
+var _capture_index: int = 0
+var _capture_in_flight: bool = false
 
 const StudioRemoteServerScript := preload("res://scripts/studio_remote_server.gd")
 
@@ -172,6 +219,9 @@ var _remote_server: Node = null
 func _ready() -> void:
 	_parse_cli_args()
 	_build_ui()
+	_init_primary_actor()
+	_rebuild_actors_ui()
+	_rebuild_props_ui()
 	_rebuild_placed_cameras_ui()
 	_setup_api()
 	_rebuild_stage(_current_stage)
@@ -180,13 +230,19 @@ func _ready() -> void:
 
 	_api.fetch_models()
 	_api.fetch_sequence()
-	_api.fetch_vrm(_current_avatar_file)
+	_request_vrm_for_actor(_actors[0]["id"], _current_avatar_file)
 	_api.fetch_audio_aeysa()
 
+	if _cli_storyboard_path != "":
+		_load_storyboard_from_file(_cli_storyboard_path)
 	if _cli_forced_time >= 0.0:
 		_cur_time = _cli_forced_time
 	if _cli_forced_play:
 		_set_playing(true)
+	if _cli_no_hud:
+		_set_hud_visible(false)
+		if _toast_label != null:
+			_toast_label.visible = false
 
 	if _control_enabled:
 		_remote_server = StudioRemoteServerScript.new()
@@ -223,6 +279,24 @@ func _parse_cli_args() -> void:
 				if i + 1 < args.size():
 					_cli_snapshot_path = args[i + 1]
 					i += 1
+			"--storyboard":
+				if i + 1 < args.size():
+					_cli_storyboard_path = args[i + 1]
+					i += 1
+			"--no-hud":
+				_cli_no_hud = true
+			"--capture-seq-dir":
+				if i + 1 < args.size():
+					_cli_capture_seq_dir = args[i + 1]
+					i += 1
+			"--capture-frames":
+				if i + 1 < args.size():
+					_cli_capture_frames = maxi(1, int(args[i + 1]))
+					i += 1
+			"--capture-fps":
+				if i + 1 < args.size():
+					_cli_capture_fps = maxf(1.0, float(args[i + 1]))
+					i += 1
 			"--control-port":
 				if i + 1 < args.size():
 					_control_port = clampi(int(args[i + 1]), 1024, 65535)
@@ -255,10 +329,17 @@ func _process(delta: float) -> void:
 	if _is_playing:
 		_cur_time += delta * _animator.speed_scale
 		if _cur_time >= _duration:
+			if _storyboard_quit_at_end and not _storyboard_shots.is_empty():
+				print("[StudioMain] Storyboard terminé (%.2fs) — sortie propre" % _duration)
+				get_tree().quit(0)
+				return
 			_cur_time = fmod(_cur_time, maxf(0.1, _duration))
 			if _audio_enabled and _audio_player.stream != null:
 				_audio_player.play(_cur_time)
-		_evaluate_timeline_at(_cur_time)
+		if not _storyboard_shots.is_empty():
+			_evaluate_storyboard_at(_cur_time)
+		else:
+			_evaluate_timeline_at(_cur_time)
 	else:
 		if _cli_forced_time < 0.0 and _mode == "cas":
 			_cur_time += delta
@@ -278,10 +359,16 @@ func _process(delta: float) -> void:
 
 	_process_avatar_walk_input(delta)
 
-	# Audio RMS + enveloppe beat 95 BPM
+	# Audio RMS + enveloppe beat 95 BPM — animer TOUS les acteurs sur le plateau
 	var rms := _compute_audio_rms(_cur_time)
-	if _avatar != null:
-		_animator.apply(_avatar, _cur_time, rms, _exp_preset)
+	for i in range(_actors.size()):
+		var act: Dictionary = _actors[i]
+		var h: VrmRuntimeLoader.AvatarHandle = act.get("handle")
+		var an: GroundedIKAnimator = act.get("animator")
+		if h != null and an != null:
+			var t_act := _cur_time + float(i) * 0.27
+			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
+			an.apply(h, t_act, rms, exp_a)
 	if _stage_rig != null:
 		_stage_rig.update(_cur_time, clampf(rms * 1.1, 0.0, 1.0))
 
@@ -299,6 +386,48 @@ func _process(delta: float) -> void:
 			var err := img.save_png(_cli_snapshot_path)
 			print("[StudioMain] Snapshot PNG (%s) err=%d" % [_cli_snapshot_path, err])
 			get_tree().quit(0 if err == OK else 1)
+
+	# Mode capture séquence PNG déterministe sans HUD (Animatique -> Wan VACE)
+	if _cli_capture_seq_dir != "" and _avatar != null and not _capture_in_flight:
+		_capture_frames_waited += 1
+		if _capture_frames_waited >= 8:
+			_capture_next_seq_frame()
+
+func _capture_next_seq_frame() -> void:
+	_capture_in_flight = true
+	_is_playing = false
+	var dt := 1.0 / maxf(1.0, _cli_capture_fps)
+	var t_cap := float(_capture_index) * dt
+	_cur_time = t_cap
+	if not _storyboard_shots.is_empty():
+		_evaluate_storyboard_at(_cur_time)
+	else:
+		_evaluate_timeline_at(_cur_time)
+	var rms := _compute_audio_rms(_cur_time)
+	for i in range(_actors.size()):
+		var act: Dictionary = _actors[i]
+		var h: VrmRuntimeLoader.AvatarHandle = act.get("handle")
+		var an: GroundedIKAnimator = act.get("animator")
+		if h != null and an != null:
+			var t_act := _cur_time + float(i) * 0.27
+			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
+			an.apply(h, t_act, rms, exp_a)
+	if _stage_rig != null:
+		_stage_rig.update(_cur_time, clampf(rms * 1.1, 0.0, 1.0))
+	_update_camera_transform(dt)
+	await RenderingServer.frame_post_draw
+	if _capture_index == 0:
+		DirAccess.make_dir_recursive_absolute(_cli_capture_seq_dir)
+	var img := get_viewport().get_texture().get_image()
+	var frame_path := _cli_capture_seq_dir.path_join("frame_%04d.png" % _capture_index)
+	var err := img.save_png(frame_path)
+	if err != OK:
+		push_warning("[StudioMain] Échec écriture frame %s (err=%d)" % [frame_path, err])
+	_capture_index += 1
+	_capture_in_flight = false
+	if _capture_index >= _cli_capture_frames:
+		print("[StudioMain] Capture séquence terminée (%d frames -> %s)" % [_capture_index, _cli_capture_seq_dir])
+		get_tree().quit(0)
 
 func _compute_audio_rms(t: float) -> float:
 	if _is_playing and _audio_enabled and _audio_player != null and _audio_player.playing:
@@ -391,10 +520,11 @@ func _build_ui() -> void:
 	_avatar_select = OptionButton.new()
 	_avatar_select.custom_minimum_size = Vector2(180, 0)
 	_avatar_select.item_selected.connect(func(idx: int) -> void:
+		if _syncing_actor_ui:
+			return
 		var fn := _avatar_select.get_item_text(idx)
 		if fn != "":
-			_current_avatar_file = fn
-			_api.fetch_vrm(fn)
+			_select_avatar_by_name(fn)
 	)
 	top_hbox.add_child(_avatar_select)
 
@@ -707,6 +837,148 @@ func _build_cas_sidebar() -> PanelContainer:
 	_placed_cams_box.add_theme_constant_override("separation", 4)
 	vb.add_child(_placed_cams_box)
 
+	vb.add_child(_make_section_label("MULTI-ACTEURS PLATEAU"))
+	var act_btn_row := HBoxContainer.new()
+	act_btn_row.add_theme_constant_override("separation", 6)
+	vb.add_child(act_btn_row)
+	var btn_add_act := _make_btn("➕ Ajouter Acteur", true)
+	btn_add_act.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_add_act.pressed.connect(func() -> void:
+		var offset_x := 1.15 if (_actors.size() % 2 == 1) else -1.15 * float(int(_actors.size() / 2))
+		_add_actor(_current_avatar_file, clampf(offset_x, -3.5, 3.5), 0.0, 0.0, "idle", "neutral")
+	)
+	act_btn_row.add_child(btn_add_act)
+
+	_actors_box = VBoxContainer.new()
+	_actors_box.add_theme_constant_override("separation", 4)
+	vb.add_child(_actors_box)
+
+	vb.add_child(_make_section_label("PROPS & DÉCORS 3D (.GLB)"))
+	var prop_row1 := HBoxContainer.new()
+	prop_row1.add_theme_constant_override("separation", 6)
+	vb.add_child(prop_row1)
+	_prop_builtin_select = OptionButton.new()
+	_prop_builtin_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for bp in PropRuntimeLoader.BUILTIN_PROPS:
+		_prop_builtin_select.add_item(bp["label"])
+	prop_row1.add_child(_prop_builtin_select)
+	var btn_add_builtin := _make_btn("➕ Poser", true)
+	btn_add_builtin.pressed.connect(func() -> void:
+		var sel := maxi(0, _prop_builtin_select.selected)
+		var bp: Dictionary = PropRuntimeLoader.BUILTIN_PROPS[sel]
+		_spawn_stage_prop(String(bp["id"]), String(bp["label"]), _avatar_pos_x + 1.2, 0.0, _avatar_pos_z - 0.5, 0.0, 1.0)
+	)
+	prop_row1.add_child(btn_add_builtin)
+
+	var btn_load_glb := _make_btn("📦 Charger fichier .GLB…", false)
+	btn_load_glb.pressed.connect(func() -> void:
+		if _prop_file_dialog != null:
+			_prop_file_dialog.popup_centered_ratio(0.65)
+	)
+	vb.add_child(btn_load_glb)
+
+	var btn_sit_prop := _make_btn("🪑 Asseoir Acteur sur Prop", false)
+	btn_sit_prop.pressed.connect(func() -> void:
+		if _active_prop_idx >= 0:
+			_sit_actor_on_prop(_active_prop_idx, _active_actor_idx)
+		else:
+			_show_toast("Sélectionnez ou posez d'abord un prop")
+	)
+	vb.add_child(btn_sit_prop)
+
+	_props_box = VBoxContainer.new()
+	_props_box.add_theme_constant_override("separation", 4)
+	vb.add_child(_props_box)
+
+	_val_prop_lbl = Label.new()
+	_val_prop_lbl.text = "Prop : aucun sélectionné"
+	_val_prop_lbl.add_theme_font_size_override("font_size", 11)
+	vb.add_child(_val_prop_lbl)
+
+	_slider_prop_x = HSlider.new(); _slider_prop_x.min_value = -4.5; _slider_prop_x.max_value = 4.5; _slider_prop_x.step = 0.05; _slider_prop_x.value = 0.0
+	_slider_prop_x.value_changed.connect(func(v: float) -> void:
+		if not _syncing_prop_sliders and _active_prop_idx >= 0:
+			var pr: Dictionary = _placed_props[_active_prop_idx]
+			_transform_stage_prop(_active_prop_idx, v, float(pr["y"]), float(pr["z"]), float(pr["yaw_deg"]), float(pr["scale"]))
+	)
+	vb.add_child(_slider_prop_x)
+
+	_slider_prop_y = HSlider.new(); _slider_prop_y.min_value = 0.0; _slider_prop_y.max_value = 3.0; _slider_prop_y.step = 0.05; _slider_prop_y.value = 0.0
+	_slider_prop_y.value_changed.connect(func(v: float) -> void:
+		if not _syncing_prop_sliders and _active_prop_idx >= 0:
+			var pr: Dictionary = _placed_props[_active_prop_idx]
+			_transform_stage_prop(_active_prop_idx, float(pr["x"]), v, float(pr["z"]), float(pr["yaw_deg"]), float(pr["scale"]))
+	)
+	vb.add_child(_slider_prop_y)
+
+	_slider_prop_z = HSlider.new(); _slider_prop_z.min_value = -3.2; _slider_prop_z.max_value = 4.0; _slider_prop_z.step = 0.05; _slider_prop_z.value = 0.0
+	_slider_prop_z.value_changed.connect(func(v: float) -> void:
+		if not _syncing_prop_sliders and _active_prop_idx >= 0:
+			var pr: Dictionary = _placed_props[_active_prop_idx]
+			_transform_stage_prop(_active_prop_idx, float(pr["x"]), float(pr["y"]), v, float(pr["yaw_deg"]), float(pr["scale"]))
+	)
+	vb.add_child(_slider_prop_z)
+
+	_slider_prop_yaw = HSlider.new(); _slider_prop_yaw.min_value = -180.0; _slider_prop_yaw.max_value = 180.0; _slider_prop_yaw.step = 2.0; _slider_prop_yaw.value = 0.0
+	_slider_prop_yaw.value_changed.connect(func(v: float) -> void:
+		if not _syncing_prop_sliders and _active_prop_idx >= 0:
+			var pr: Dictionary = _placed_props[_active_prop_idx]
+			_transform_stage_prop(_active_prop_idx, float(pr["x"]), float(pr["y"]), float(pr["z"]), v, float(pr["scale"]))
+	)
+	vb.add_child(_slider_prop_yaw)
+
+	_slider_prop_scale = HSlider.new(); _slider_prop_scale.min_value = 0.2; _slider_prop_scale.max_value = 3.0; _slider_prop_scale.step = 0.05; _slider_prop_scale.value = 1.0
+	_slider_prop_scale.value_changed.connect(func(v: float) -> void:
+		if not _syncing_prop_sliders and _active_prop_idx >= 0:
+			var pr: Dictionary = _placed_props[_active_prop_idx]
+			_transform_stage_prop(_active_prop_idx, float(pr["x"]), float(pr["y"]), float(pr["z"]), float(pr["yaw_deg"]), v)
+	)
+	vb.add_child(_slider_prop_scale)
+
+	_prop_file_dialog = FileDialog.new()
+	_prop_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_prop_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_prop_file_dialog.filters = PackedStringArray(["*.glb, *.gltf ; Modèles 3D GLB/GLTF"])
+	_prop_file_dialog.file_selected.connect(func(fpath: String) -> void:
+		_spawn_stage_prop(fpath, fpath.get_file().get_basename(), _avatar_pos_x + 1.0, 0.0, _avatar_pos_z, 0.0, 1.0)
+	)
+	add_child(_prop_file_dialog)
+
+	vb.add_child(_make_section_label("ÉCLAIRAGE PLATEAU"))
+	_val_light_lbl = Label.new()
+	_val_light_lbl.text = "Clé: 1.25 | Ambiance: 0.50"
+	_val_light_lbl.add_theme_font_size_override("font_size", 11)
+	vb.add_child(_val_light_lbl)
+
+	var lcol_row := HBoxContainer.new()
+	lcol_row.add_theme_constant_override("separation", 8)
+	vb.add_child(lcol_row)
+	var lbl_lc := Label.new(); lbl_lc.text = "Teinte Clé:"; lcol_row.add_child(lbl_lc)
+	_picker_key_color = ColorPickerButton.new()
+	_picker_key_color.custom_minimum_size = Vector2(56, 26)
+	_picker_key_color.color = _light_key_color
+	_picker_key_color.color_changed.connect(func(c: Color) -> void:
+		if not _syncing_light_ui:
+			_apply_stage_lighting(_light_key_energy, _light_amb_energy, c)
+	)
+	lcol_row.add_child(_picker_key_color)
+
+	_slider_key_energy = HSlider.new()
+	_slider_key_energy.min_value = 0.1; _slider_key_energy.max_value = 2.8; _slider_key_energy.step = 0.05; _slider_key_energy.value = _light_key_energy
+	_slider_key_energy.value_changed.connect(func(v: float) -> void:
+		if not _syncing_light_ui:
+			_apply_stage_lighting(v, _light_amb_energy, _light_key_color)
+	)
+	vb.add_child(_slider_key_energy)
+
+	_slider_amb_energy = HSlider.new()
+	_slider_amb_energy.min_value = 0.05; _slider_amb_energy.max_value = 1.5; _slider_amb_energy.step = 0.05; _slider_amb_energy.value = _light_amb_energy
+	_slider_amb_energy.value_changed.connect(func(v: float) -> void:
+		if not _syncing_light_ui:
+			_apply_stage_lighting(_light_key_energy, v, _light_key_color)
+	)
+	vb.add_child(_slider_amb_energy)
+
 	return panel
 
 func _build_choreo_sidebar() -> PanelContainer:
@@ -908,9 +1180,17 @@ func _setup_3d_world() -> void:
 	_stage_parent.name = "StageParent"
 	_sub_viewport.add_child(_stage_parent)
 
+	_actors_root = Node3D.new()
+	_actors_root.name = "ActorsRoot"
+	_sub_viewport.add_child(_actors_root)
+
 	_avatar_slot = Node3D.new()
 	_avatar_slot.name = "AvatarSlot"
-	_sub_viewport.add_child(_avatar_slot)
+	_actors_root.add_child(_avatar_slot)
+
+	_props_root = Node3D.new()
+	_props_root.name = "StagePropsRoot"
+	_sub_viewport.add_child(_props_root)
 
 	_cam_markers_root = Node3D.new()
 	_cam_markers_root.name = "PlacedCameraMarkers"
@@ -929,6 +1209,11 @@ func _rebuild_stage(stage_id: String) -> void:
 	if _world_env != null and _stage_rig != null:
 		_world_env.background_color = _stage_rig.bg_color
 		_world_env.ambient_light_energy = _stage_rig.ambient_energy
+		_light_amb_energy = _stage_rig.ambient_energy
+	if _stage_rig != null and _stage_rig.key_light != null:
+		_light_key_energy = _stage_rig.key_light.light_energy
+		_light_key_color = _stage_rig.key_light.light_color
+	_sync_lighting_ui()
 
 func _on_viewport_gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
@@ -1029,18 +1314,51 @@ func _on_models_loaded(models: Array) -> void:
 		_avatar_select.select(sel_idx)
 
 func _on_vrm_bytes_loaded(filename: String, bytes: PackedByteArray) -> void:
-	for c in _avatar_slot.get_children():
+	_vrm_bytes_cache[filename] = bytes
+	var target_ids: Array = _pending_vrm_targets.get(filename, [])
+	_pending_vrm_targets.erase(filename)
+	if target_ids.is_empty() and _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		target_ids = [_actors[_active_actor_idx]["id"]]
+	for aid in target_ids:
+		_mount_vrm_bytes_on_actor(int(aid), filename, bytes)
+
+func _request_vrm_for_actor(actor_id: int, filename: String) -> void:
+	if filename == "":
+		return
+	if _vrm_bytes_cache.has(filename):
+		_mount_vrm_bytes_on_actor(actor_id, filename, _vrm_bytes_cache[filename])
+		return
+	if not _pending_vrm_targets.has(filename):
+		_pending_vrm_targets[filename] = []
+	var arr: Array = _pending_vrm_targets[filename]
+	if not arr.has(actor_id):
+		arr.append(actor_id)
+	_api.fetch_vrm(filename)
+
+func _mount_vrm_bytes_on_actor(actor_id: int, filename: String, bytes: PackedByteArray) -> void:
+	var a_idx := _find_actor_index_by_id(actor_id)
+	if a_idx < 0:
+		return
+	var act: Dictionary = _actors[a_idx]
+	var slot: Node3D = act["slot"]
+	for c in slot.get_children():
 		c.queue_free()
 	var loaded := VrmRuntimeLoader.load_from_bytes(bytes, filename)
 	if loaded == null:
 		_show_toast("Erreur chargement avatar : " + filename)
 		return
-	_avatar = loaded
-	_avatar_slot.add_child(_avatar.root)
-	_avatar.set_height_scale(_slider_height.value)
-	_avatar.set_head_scale(_slider_head.value)
-	_apply_avatar_tints()
-	_show_toast("Avatar chargé : " + filename)
+	act["handle"] = loaded
+	act["avatar_file"] = filename
+	slot.add_child(loaded.root)
+	loaded.set_height_scale(float(act["height"]))
+	loaded.set_head_scale(float(act["head"]))
+	loaded.set_hair_tint(act["hair_color"], float(act["hair_brightness"]))
+	loaded.set_outfit_tint(act["outfit_color"], float(act["outfit_brightness"]))
+	if a_idx == _active_actor_idx:
+		_avatar = loaded
+		_current_avatar_file = filename
+	_rebuild_actors_ui()
+	_show_toast("%s chargé : %s" % [String(act["name"]), filename])
 
 func _on_sequence_loaded(seq: Dictionary) -> void:
 	_sequence = seq
@@ -1137,10 +1455,18 @@ func _set_hud_visible(vis: bool) -> void:
 	_show_toast("HUD affiché" if vis else "Mode cinéma (H ou Échap pour réafficher le HUD)")
 
 func _apply_avatar_tints() -> void:
-	if _avatar == null:
-		return
 	var hb := _slider_hair_bright.value if _slider_hair_bright != null else 1.0
 	var ob := _slider_outfit_bright.value if _slider_outfit_bright != null else 1.0
+	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		var act: Dictionary = _actors[_active_actor_idx]
+		act["hair_color"] = _picker_hair.color
+		act["outfit_color"] = _picker_outfit.color
+		act["hair_brightness"] = hb
+		act["outfit_brightness"] = ob
+		if _slider_height != null: act["height"] = _slider_height.value
+		if _slider_head != null: act["head"] = _slider_head.value
+	if _avatar == null:
+		return
 	_avatar.set_hair_tint(_picker_hair.color, hb)
 	_avatar.set_outfit_tint(_picker_outfit.color, ob)
 
@@ -1168,11 +1494,17 @@ func _select_avatar_by_name(filename: String) -> void:
 		return
 	_current_avatar_file = filename
 	if _avatar_select != null:
+		_syncing_actor_ui = true
 		for i in range(_avatar_select.item_count):
 			if _avatar_select.get_item_text(i) == filename:
 				_avatar_select.select(i)
 				break
-	_api.fetch_vrm(filename)
+		_syncing_actor_ui = false
+	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		_actors[_active_actor_idx]["avatar_file"] = filename
+		_request_vrm_for_actor(int(_actors[_active_actor_idx]["id"]), filename)
+	else:
+		_api.fetch_vrm(filename)
 
 func _apply_scene_profile(idx: int) -> void:
 	var prof: Dictionary = SCENE_PROFILES[idx % SCENE_PROFILES.size()]
@@ -1201,6 +1533,35 @@ func _save_studio_preset() -> void:
 			"dist": float(pc["dist"]),
 			"look_y": float(pc["look_y"]),
 		})
+	var saved_actors: Array = []
+	for act in _actors:
+		var an: GroundedIKAnimator = act["animator"]
+		saved_actors.append({
+			"name": String(act["name"]),
+			"avatar_file": String(act["avatar_file"]),
+			"pose": an.active_pose if an != null else "idle",
+			"expression": String(act.get("expression", "neutral")),
+			"x": float(act["x"]),
+			"z": float(act["z"]),
+			"yaw_deg": float(act["yaw_deg"]),
+			"height": float(act["height"]),
+			"head": float(act["head"]),
+			"hair_color": (act["hair_color"] as Color).to_html(true),
+			"outfit_color": (act["outfit_color"] as Color).to_html(true),
+			"hair_brightness": float(act["hair_brightness"]),
+			"outfit_brightness": float(act["outfit_brightness"]),
+		})
+	var saved_props: Array = []
+	for pr in _placed_props:
+		saved_props.append({
+			"name": String(pr["name"]),
+			"source": String(pr["source"]),
+			"x": float(pr["x"]),
+			"y": float(pr["y"]),
+			"z": float(pr["z"]),
+			"yaw_deg": float(pr["yaw_deg"]),
+			"scale": float(pr["scale"]),
+		})
 	var data := {
 		"avatar": _current_avatar_file,
 		"stage": _current_stage,
@@ -1225,6 +1586,8 @@ func _save_studio_preset() -> void:
 		"cam_look_y": _cam_look_y,
 		"cam_fov": _cam_fov,
 		"placed_cameras": saved_cams,
+		"actors": saved_actors,
+		"props": saved_props,
 	}
 	var f := FileAccess.open(PRESET_SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1232,7 +1595,7 @@ func _save_studio_preset() -> void:
 		return
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
-	_show_toast("Preset Studio sauvegardé (%d caméras)" % saved_cams.size())
+	_show_toast("Preset sauvé (%d acteurs, %d props, %d cams)" % [saved_actors.size(), saved_props.size(), saved_cams.size()])
 
 func _load_studio_preset() -> void:
 	if not FileAccess.file_exists(PRESET_SAVE_PATH):
@@ -1302,8 +1665,48 @@ func _load_studio_preset() -> void:
 						float(item.get("dist", 3.2)),
 						float(item.get("look_y", 1.0))
 					)
-	if parsed.has("avatar") and String(parsed["avatar"]) != _current_avatar_file:
+	if parsed.has("actors") and parsed["actors"] is Array and (parsed["actors"] as Array).size() > 0:
+		_clear_extra_actors()
+		var raw_actors: Array = parsed["actors"]
+		for ai in range(raw_actors.size()):
+			var ra = raw_actors[ai]
+			if not (ra is Dictionary):
+				continue
+			if ai == 0:
+				_select_active_actor(0)
+				_set_avatar_stage_transform(float(ra.get("x", 0.0)), float(ra.get("z", 0.0)), float(ra.get("yaw_deg", 0.0)))
+				_animator.active_pose = String(ra.get("pose", _animator.active_pose))
+				_exp_preset = String(ra.get("expression", _exp_preset))
+				_actors[0]["expression"] = _exp_preset
+				var av0 := String(ra.get("avatar_file", _current_avatar_file))
+				if av0 != "":
+					_select_avatar_by_name(av0)
+			else:
+				_add_actor(
+					String(ra.get("avatar_file", _current_avatar_file)),
+					float(ra.get("x", 1.1)),
+					float(ra.get("z", 0.0)),
+					float(ra.get("yaw_deg", 0.0)),
+					String(ra.get("pose", "idle")),
+					String(ra.get("expression", "neutral")),
+					String(ra.get("name", ""))
+				)
+		_select_active_actor(0)
+	elif parsed.has("avatar") and String(parsed["avatar"]) != _current_avatar_file:
 		_select_avatar_by_name(String(parsed["avatar"]))
+	if parsed.has("props") and parsed["props"] is Array:
+		_clear_stage_props()
+		for rp in parsed["props"]:
+			if rp is Dictionary and rp.has("source"):
+				_spawn_stage_prop(
+					String(rp["source"]),
+					String(rp.get("name", "")),
+					float(rp.get("x", 0.0)),
+					float(rp.get("y", 0.0)),
+					float(rp.get("z", 0.0)),
+					float(rp.get("yaw_deg", 0.0)),
+					float(rp.get("scale", 1.0))
+				)
 	_show_toast("Preset Studio chargé")
 
 func _reset_studio_preset() -> void:
@@ -1333,6 +1736,10 @@ func _set_avatar_stage_transform(px: float, pz: float, yaw_deg: float) -> void:
 	if _avatar_slot != null:
 		_avatar_slot.position = Vector3(_avatar_pos_x, 0.0, _avatar_pos_z)
 		_avatar_slot.rotation_degrees.y = _avatar_yaw_deg
+	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		_actors[_active_actor_idx]["x"] = _avatar_pos_x
+		_actors[_active_actor_idx]["z"] = _avatar_pos_z
+		_actors[_active_actor_idx]["yaw_deg"] = _avatar_yaw_deg
 	_syncing_pos_sliders = true
 	if _slider_pos_x != null: _slider_pos_x.value = _avatar_pos_x
 	if _slider_pos_z != null: _slider_pos_z.value = _avatar_pos_z
@@ -1560,6 +1967,485 @@ func _update_placed_camera_markers_visibility() -> void:
 			# Cacher le boîtier de la caméra dans laquelle on regarde actuellement
 			node.visible = _show_stage_cams and (i != _active_placed_cam_idx)
 
+# =========================================================================
+# 4b. MULTI-ACTEURS VRM & PROPS 3D (.GLB / NATIFS)
+# =========================================================================
+func _init_primary_actor() -> void:
+	_actors.clear()
+	_actor_counter = 1
+	_actors.append({
+		"id": _actor_counter,
+		"name": "Acteur 1",
+		"avatar_file": _current_avatar_file,
+		"slot": _avatar_slot,
+		"handle": null,
+		"animator": _animator,
+		"expression": _exp_preset,
+		"x": 0.0,
+		"z": 0.0,
+		"yaw_deg": 0.0,
+		"height": 1.0,
+		"head": 1.0,
+		"hair_color": Color.WHITE,
+		"outfit_color": Color.WHITE,
+		"hair_brightness": 1.0,
+		"outfit_brightness": 1.0,
+	})
+	_active_actor_idx = 0
+
+func _find_actor_index_by_id(actor_id: int) -> int:
+	for i in range(_actors.size()):
+		if int(_actors[i]["id"]) == actor_id:
+			return i
+	return -1
+
+func _add_actor(filename: String, px: float = 1.15, pz: float = 0.0, yaw_deg: float = 0.0, pose_id: String = "idle", exp_id: String = "neutral", custom_name: String = "") -> int:
+	_actor_counter += 1
+	var aname := custom_name.strip_edges()
+	if aname == "":
+		aname = "Acteur %d" % _actor_counter
+	var slot := Node3D.new()
+	slot.name = "ActorSlot_%d" % _actor_counter
+	slot.position = Vector3(clampf(px, -4.0, 4.0), 0.0, clampf(pz, -2.2, 3.6))
+	slot.rotation_degrees.y = wrapf(yaw_deg, -180.0, 180.0)
+	_actors_root.add_child(slot)
+
+	var anim := GroundedIKAnimator.new()
+	anim.active_pose = pose_id
+	var target_file := filename if filename != "" else _current_avatar_file
+	var entry := {
+		"id": _actor_counter,
+		"name": aname,
+		"avatar_file": target_file,
+		"slot": slot,
+		"handle": null,
+		"animator": anim,
+		"expression": exp_id,
+		"x": slot.position.x,
+		"z": slot.position.z,
+		"yaw_deg": slot.rotation_degrees.y,
+		"height": 1.0,
+		"head": 1.0,
+		"hair_color": Color.WHITE,
+		"outfit_color": Color.WHITE,
+		"hair_brightness": 1.0,
+		"outfit_brightness": 1.0,
+	}
+	_actors.append(entry)
+	var new_idx := _actors.size() - 1
+	_select_active_actor(new_idx)
+	_request_vrm_for_actor(_actor_counter, target_file)
+	_rebuild_actors_ui()
+	return new_idx
+
+func _select_active_actor(idx: int) -> void:
+	if idx < 0 or idx >= _actors.size():
+		return
+	# Sauver l'expression courante sur l'ancien acteur actif
+	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		_actors[_active_actor_idx]["expression"] = _exp_preset
+	_active_actor_idx = idx
+	var act: Dictionary = _actors[idx]
+	_avatar_slot = act["slot"]
+	_avatar = act.get("handle")
+	_animator = act["animator"]
+	_current_avatar_file = String(act["avatar_file"])
+	_exp_preset = String(act.get("expression", "neutral"))
+	_is_walking = false
+
+	_syncing_actor_ui = true
+	if _avatar_select != null:
+		for i in range(_avatar_select.item_count):
+			if _avatar_select.get_item_text(i) == _current_avatar_file:
+				_avatar_select.select(i)
+				break
+	if _slider_height != null: _slider_height.value = float(act["height"])
+	if _slider_head != null: _slider_head.value = float(act["head"])
+	if _picker_hair != null: _picker_hair.color = act["hair_color"]
+	if _picker_outfit != null: _picker_outfit.color = act["outfit_color"]
+	if _slider_hair_bright != null: _slider_hair_bright.value = float(act["hair_brightness"])
+	if _slider_outfit_bright != null: _slider_outfit_bright.value = float(act["outfit_brightness"])
+	_syncing_actor_ui = false
+
+	_set_avatar_stage_transform(float(act["x"]), float(act["z"]), float(act["yaw_deg"]))
+	_rebuild_actors_ui()
+
+func _remove_actor(idx: int) -> bool:
+	if _actors.size() <= 1 or idx < 0 or idx >= _actors.size():
+		return false
+	var slot: Node3D = _actors[idx].get("slot")
+	if is_instance_valid(slot):
+		slot.queue_free()
+	_actors.remove_at(idx)
+	var next_idx := clampi(_active_actor_idx if idx > _active_actor_idx else _active_actor_idx - 1, 0, _actors.size() - 1)
+	_active_actor_idx = -1
+	_select_active_actor(next_idx)
+	return true
+
+func _clear_extra_actors() -> void:
+	while _actors.size() > 1:
+		_remove_actor(_actors.size() - 1)
+	_select_active_actor(0)
+
+func _rebuild_actors_ui() -> void:
+	if _actors_box == null:
+		return
+	for c in _actors_box.get_children():
+		c.queue_free()
+	for i in range(_actors.size()):
+		var act: Dictionary = _actors[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		_actors_box.add_child(row)
+		var idx := i
+		var short_av := String(act["avatar_file"]).get_basename()
+		var b_sel := _make_btn("👤 %s (%s)" % [String(act["name"]), short_av], i == _active_actor_idx)
+		b_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_sel.pressed.connect(func() -> void:
+			_select_active_actor(idx)
+			_show_toast("Acteur actif : " + String(_actors[idx]["name"]))
+		)
+		row.add_child(b_sel)
+		if _actors.size() > 1:
+			var b_del := _make_btn("✖", false)
+			b_del.pressed.connect(func() -> void: _remove_actor(idx))
+			row.add_child(b_del)
+
+func _spawn_stage_prop(source: String, prop_name: String = "", px: float = 1.0, py: float = 0.0, pz: float = 0.0, yaw_deg: float = 0.0, sc: float = 1.0) -> int:
+	var node := PropRuntimeLoader.load_prop(source, prop_name)
+	if node == null:
+		_show_toast("Prop introuvable : " + source)
+		return -1
+	_prop_counter += 1
+	var pname := prop_name.strip_edges()
+	if pname == "":
+		pname = "Prop %d" % _prop_counter
+	_props_root.add_child(node)
+	var entry := {
+		"id": _prop_counter,
+		"name": pname,
+		"source": source,
+		"node": node,
+		"x": clampf(px, -4.5, 4.5),
+		"y": clampf(py, 0.0, 3.0),
+		"z": clampf(pz, -3.2, 4.0),
+		"yaw_deg": wrapf(yaw_deg, -180.0, 180.0),
+		"scale": clampf(sc, 0.15, 4.0),
+	}
+	_placed_props.append(entry)
+	var idx := _placed_props.size() - 1
+	_transform_stage_prop(idx, entry["x"], entry["y"], entry["z"], entry["yaw_deg"], entry["scale"])
+	_select_stage_prop(idx)
+	_show_toast("Prop posé : " + pname)
+	return idx
+
+func _transform_stage_prop(idx: int, px: float, py: float, pz: float, yaw_deg: float, sc: float) -> bool:
+	if idx < 0 or idx >= _placed_props.size():
+		return false
+	var pr: Dictionary = _placed_props[idx]
+	pr["x"] = clampf(px, -4.5, 4.5)
+	pr["y"] = clampf(py, 0.0, 3.0)
+	pr["z"] = clampf(pz, -3.2, 4.0)
+	pr["yaw_deg"] = wrapf(yaw_deg, -180.0, 180.0)
+	pr["scale"] = clampf(sc, 0.15, 4.0)
+	var node: Node3D = pr.get("node")
+	if is_instance_valid(node):
+		node.position = Vector3(pr["x"], pr["y"], pr["z"])
+		node.rotation_degrees.y = pr["yaw_deg"]
+		var s := float(pr["scale"])
+		node.scale = Vector3(s, s, s)
+	if idx == _active_prop_idx:
+		_sync_prop_sliders_from_active()
+	return true
+
+func _select_stage_prop(idx: int) -> void:
+	_active_prop_idx = idx if (idx >= 0 and idx < _placed_props.size()) else -1
+	_sync_prop_sliders_from_active()
+	_rebuild_props_ui()
+
+func _sync_prop_sliders_from_active() -> void:
+	_syncing_prop_sliders = true
+	if _active_prop_idx >= 0 and _active_prop_idx < _placed_props.size():
+		var pr: Dictionary = _placed_props[_active_prop_idx]
+		if _slider_prop_x != null: _slider_prop_x.value = float(pr["x"])
+		if _slider_prop_y != null: _slider_prop_y.value = float(pr["y"])
+		if _slider_prop_z != null: _slider_prop_z.value = float(pr["z"])
+		if _slider_prop_yaw != null: _slider_prop_yaw.value = float(pr["yaw_deg"])
+		if _slider_prop_scale != null: _slider_prop_scale.value = float(pr["scale"])
+		if _val_prop_lbl != null:
+			_val_prop_lbl.text = "%s · X:%.2f Y:%.2f Z:%.2f | %d° | x%.2f" % [
+				String(pr["name"]), float(pr["x"]), float(pr["y"]), float(pr["z"]), int(round(float(pr["yaw_deg"]))), float(pr["scale"])
+			]
+	else:
+		if _val_prop_lbl != null:
+			_val_prop_lbl.text = "Prop : aucun sélectionné"
+	_syncing_prop_sliders = false
+
+func _remove_stage_prop(idx: int) -> bool:
+	if idx < 0 or idx >= _placed_props.size():
+		return false
+	var node: Node3D = _placed_props[idx].get("node")
+	if is_instance_valid(node):
+		node.queue_free()
+	_placed_props.remove_at(idx)
+	if _active_prop_idx == idx:
+		_active_prop_idx = _placed_props.size() - 1
+	elif _active_prop_idx > idx:
+		_active_prop_idx -= 1
+	_sync_prop_sliders_from_active()
+	_rebuild_props_ui()
+	return true
+
+func _clear_stage_props() -> void:
+	for pr in _placed_props:
+		var node: Node3D = pr.get("node")
+		if is_instance_valid(node):
+			node.queue_free()
+	_placed_props.clear()
+	_active_prop_idx = -1
+	_sync_prop_sliders_from_active()
+	_rebuild_props_ui()
+
+func _rebuild_props_ui() -> void:
+	if _props_box == null:
+		return
+	for c in _props_box.get_children():
+		c.queue_free()
+	if _placed_props.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "Aucun prop sur le plateau."
+		empty_lbl.add_theme_font_size_override("font_size", 11)
+		empty_lbl.modulate = Color(0.65, 0.72, 0.82)
+		_props_box.add_child(empty_lbl)
+		return
+	for i in range(_placed_props.size()):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		_props_box.add_child(row)
+		var idx := i
+		var b_sel := _make_btn("📦 " + String(_placed_props[i]["name"]), i == _active_prop_idx)
+		b_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_sel.pressed.connect(func() -> void: _select_stage_prop(idx))
+		row.add_child(b_sel)
+		var b_del := _make_btn("✖", false)
+		b_del.pressed.connect(func() -> void: _remove_stage_prop(idx))
+		row.add_child(b_del)
+
+func _sync_lighting_ui() -> void:
+	_syncing_light_ui = true
+	if _slider_key_energy != null: _slider_key_energy.value = _light_key_energy
+	if _slider_amb_energy != null: _slider_amb_energy.value = _light_amb_energy
+	if _picker_key_color != null: _picker_key_color.color = _light_key_color
+	if _val_light_lbl != null:
+		_val_light_lbl.text = "Clé: %.2f | Ambiance: %.2f" % [_light_key_energy, _light_amb_energy]
+	_syncing_light_ui = false
+
+func _apply_stage_lighting(key_energy: float, amb_energy: float, key_col: Color, bg_col: Variant = null) -> void:
+	_light_key_energy = clampf(key_energy, 0.05, 3.5)
+	_light_amb_energy = clampf(amb_energy, 0.02, 2.0)
+	_light_key_color = key_col
+	if _stage_rig != null and _stage_rig.key_light != null:
+		_stage_rig.key_light.light_energy = _light_key_energy
+		_stage_rig.key_light.light_color = _light_key_color
+	if _world_env != null:
+		_world_env.ambient_light_energy = _light_amb_energy
+		if bg_col is Color:
+			_world_env.background_color = bg_col
+	_sync_lighting_ui()
+
+func _sit_actor_on_prop(prop_idx: int, actor_idx: int = -1) -> bool:
+	if prop_idx < 0 or prop_idx >= _placed_props.size():
+		return false
+	var target_a := actor_idx if (actor_idx >= 0 and actor_idx < _actors.size()) else _active_actor_idx
+	if target_a < 0 or target_a >= _actors.size():
+		return false
+	var pr: Dictionary = _placed_props[prop_idx]
+	_select_active_actor(target_a)
+	var yaw_rad := deg_to_rad(float(pr["yaw_deg"]))
+	var fwd_offset := 0.06 * float(pr["scale"])
+	var sx := float(pr["x"]) + sin(yaw_rad) * fwd_offset
+	var sz := float(pr["z"]) + cos(yaw_rad) * fwd_offset
+	_set_avatar_stage_transform(sx, sz, float(pr["yaw_deg"]))
+	_animator.active_pose = "sit"
+	_show_toast("%s assis sur %s" % [String(_actors[target_a]["name"]), String(pr["name"])])
+	return true
+
+func _load_storyboard_from_file(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		push_warning("[StudioMain] Storyboard introuvable : " + path)
+		return false
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		push_warning("[StudioMain] Storyboard JSON invalide : " + path)
+		return false
+	return _load_storyboard_from_dict(parsed)
+
+func _load_storyboard_from_dict(sb: Dictionary) -> bool:
+	if sb.has("stage"):
+		_select_stage_by_id(String(sb["stage"]))
+	if sb.has("hud_visible"):
+		_set_hud_visible(bool(sb["hud_visible"]))
+	if sb.has("lighting") and sb["lighting"] is Dictionary:
+		var lg: Dictionary = sb["lighting"]
+		var kc := Color.html(String(lg["key_color"])) if lg.has("key_color") else _light_key_color
+		var bg: Variant = Color.html(String(lg["bg_color"])) if lg.has("bg_color") else null
+		_apply_stage_lighting(
+			float(lg.get("key_energy", _light_key_energy)),
+			float(lg.get("ambient_energy", _light_amb_energy)),
+			kc,
+			bg
+		)
+	if sb.has("props") and sb["props"] is Array:
+		_clear_stage_props()
+		for rp in sb["props"]:
+			if rp is Dictionary:
+				_spawn_stage_prop(
+					String(rp.get("source", "builtin:armchair")),
+					String(rp.get("name", "")),
+					float(rp.get("x", 0.0)),
+					float(rp.get("y", 0.0)),
+					float(rp.get("z", 0.0)),
+					float(rp.get("yaw_deg", 0.0)),
+					float(rp.get("scale", 1.0))
+				)
+	if sb.has("actors") and sb["actors"] is Array and (sb["actors"] as Array).size() > 0:
+		_clear_extra_actors()
+		var arr: Array = sb["actors"]
+		for i in range(arr.size()):
+			var ra = arr[i]
+			if not (ra is Dictionary):
+				continue
+			if i == 0:
+				_select_active_actor(0)
+				_set_avatar_stage_transform(float(ra.get("x", 0.0)), float(ra.get("z", 0.0)), float(ra.get("yaw_deg", 0.0)))
+				_animator.active_pose = String(ra.get("pose", "idle"))
+				_exp_preset = String(ra.get("expression", "neutral"))
+				_actors[0]["expression"] = _exp_preset
+				var av0 := String(ra.get("avatar", _current_avatar_file))
+				if av0 != "":
+					_select_avatar_by_name(av0)
+			else:
+				_add_actor(
+					String(ra.get("avatar", _current_avatar_file)),
+					float(ra.get("x", 1.1)),
+					float(ra.get("z", 0.0)),
+					float(ra.get("yaw_deg", 0.0)),
+					String(ra.get("pose", "idle")),
+					String(ra.get("expression", "neutral")),
+					String(ra.get("name", ""))
+				)
+		_select_active_actor(0)
+	if sb.has("placed_cameras") and sb["placed_cameras"] is Array:
+		_clear_placed_cameras()
+		for c in sb["placed_cameras"]:
+			if c is Dictionary and c.get("pos") is Array and c.get("target") is Array:
+				var pa: Array = c["pos"]
+				var ta: Array = c["target"]
+				if pa.size() == 3 and ta.size() == 3:
+					_add_placed_camera_entry(
+						String(c.get("name", "CAM")),
+						Vector3(float(pa[0]), float(pa[1]), float(pa[2])),
+						Vector3(float(ta[0]), float(ta[1]), float(ta[2])),
+						float(c.get("fov", 28.0)),
+						0.0, 0.0, 3.0, 1.0
+					)
+	_storyboard_shots.clear()
+	_last_sb_shot_idx = -1
+	var max_end := 0.0
+	if sb.has("shots") and sb["shots"] is Array:
+		for s in sb["shots"]:
+			if s is Dictionary:
+				_storyboard_shots.append(s)
+				max_end = maxf(max_end, float(s.get("end", 0.0)))
+	if max_end > 0.5:
+		_duration = max_end
+		if _slider_scrub != null:
+			_slider_scrub.max_value = _duration
+	_storyboard_quit_at_end = bool(sb.get("quit_at_end", false))
+	_cur_time = 0.0
+	if not _storyboard_shots.is_empty():
+		_evaluate_storyboard_at(0.0)
+	if bool(sb.get("auto_play", false)):
+		_set_playing(true)
+	_show_toast("Storyboard chargé (%d plans, %.1fs)" % [_storyboard_shots.size(), _duration])
+	return true
+
+func _evaluate_storyboard_at(t: float) -> void:
+	if _storyboard_shots.is_empty():
+		return
+	var shot_idx := -1
+	for i in range(_storyboard_shots.size()):
+		var sh: Dictionary = _storyboard_shots[i]
+		if t >= float(sh.get("start", 0.0)) and t <= float(sh.get("end", _duration)):
+			shot_idx = i
+			break
+	if shot_idx < 0:
+		return
+	var shot: Dictionary = _storyboard_shots[shot_idx]
+	var changed_shot := (shot_idx != _last_sb_shot_idx)
+	_last_sb_shot_idx = shot_idx
+
+	if changed_shot:
+		if shot.has("stage") and String(shot["stage"]) != "" and String(shot["stage"]) != _current_stage:
+			_select_stage_by_id(String(shot["stage"]))
+		if shot.has("placed_cam_idx"):
+			var cidx := int(shot["placed_cam_idx"])
+			if cidx >= 0 and cidx < _placed_cameras.size():
+				_active_placed_cam_idx = cidx
+				_follow_timeline_cam = false
+				_cam_follow_avatar = bool(shot.get("follow_avatar", false))
+				_update_placed_camera_markers_visibility()
+		elif shot.has("cam_preset") and CAM_PRESETS.has(String(shot["cam_preset"])):
+			_active_placed_cam_idx = -1
+			_follow_timeline_cam = false
+			_cam_follow_avatar = bool(shot.get("follow_avatar", true))
+			_update_placed_camera_markers_visibility()
+			_apply_camera_preset(String(shot["cam_preset"]), true)
+
+	var a_idx := clampi(int(shot.get("actor_idx", 0)), 0, maxi(0, _actors.size() - 1))
+	if a_idx < _actors.size():
+		var act: Dictionary = _actors[a_idx]
+		var an: GroundedIKAnimator = act["animator"]
+		if shot.has("expression"):
+			act["expression"] = String(shot["expression"])
+			if a_idx == _active_actor_idx:
+				_exp_preset = String(shot["expression"])
+		if shot.get("from_pos") is Array and shot.get("to_pos") is Array:
+			var fp: Array = shot["from_pos"]
+			var tp: Array = shot["to_pos"]
+			if fp.size() == 2 and tp.size() == 2:
+				var s_t := float(shot.get("start", 0.0))
+				var e_t := maxf(s_t + 0.1, float(shot.get("end", s_t + 1.0)))
+				var u := clampf((t - s_t) / (e_t - s_t), 0.0, 1.0)
+				var nx := lerpf(float(fp[0]), float(tp[0]), u)
+				var nz := lerpf(float(fp[1]), float(tp[1]), u)
+				var dx := float(tp[0]) - float(fp[0])
+				var dz := float(tp[1]) - float(fp[1])
+				var nyaw := float(shot.get("yaw_deg", rad_to_deg(atan2(dx, dz)) if (absf(dx) + absf(dz) > 0.01) else float(act["yaw_deg"])))
+				var slot: Node3D = act["slot"]
+				act["x"] = nx; act["z"] = nz; act["yaw_deg"] = nyaw
+				if slot != null:
+					slot.position = Vector3(nx, 0.0, nz)
+					slot.rotation_degrees.y = nyaw
+				if a_idx == _active_actor_idx:
+					_avatar_pos_x = nx; _avatar_pos_z = nz; _avatar_yaw_deg = nyaw
+				if an != null:
+					an.active_pose = String(shot.get("pose", "walk"))
+		elif changed_shot:
+			if shot.has("pose") and an != null:
+				an.active_pose = String(shot["pose"])
+			if shot.has("x") or shot.has("z") or shot.has("yaw_deg"):
+				var nx := float(shot.get("x", act["x"]))
+				var nz := float(shot.get("z", act["z"]))
+				var nyaw := float(shot.get("yaw_deg", act["yaw_deg"]))
+				var slot: Node3D = act["slot"]
+				act["x"] = nx; act["z"] = nz; act["yaw_deg"] = nyaw
+				if slot != null:
+					slot.position = Vector3(nx, 0.0, nz)
+					slot.rotation_degrees.y = nyaw
+				if a_idx == _active_actor_idx:
+					_avatar_pos_x = nx; _avatar_pos_z = nz; _avatar_yaw_deg = nyaw
+
 func _set_playing(playing: bool) -> void:
 	_is_playing = playing
 	if _btn_play_pause != null:
@@ -1622,7 +2508,7 @@ func _capture_png_to_path(out_path: String) -> void:
 		_cam_markers_root.visible = prev_markers
 
 func _show_toast(msg: String) -> void:
-	if _toast_label == null:
+	if _cli_no_hud or _toast_label == null:
 		return
 	_toast_label.text = msg
 	_toast_label.visible = true
@@ -1659,12 +2545,51 @@ func get_remote_state() -> Dictionary:
 	for e in EXP_LIST:
 		exp_ids.append(e["id"])
 
+	var actors_out: Array = []
+	for i in range(_actors.size()):
+		var act: Dictionary = _actors[i]
+		var an: GroundedIKAnimator = act.get("animator")
+		actors_out.append({
+			"index": i,
+			"name": String(act["name"]),
+			"avatar": String(act["avatar_file"]),
+			"loaded": act.get("handle") != null,
+			"pose": an.active_pose if an != null else "idle",
+			"expression": _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral")),
+			"x": snappedf(float(act["x"]), 0.001),
+			"z": snappedf(float(act["z"]), 0.001),
+			"yaw_deg": snappedf(float(act["yaw_deg"]), 0.1),
+		})
+	var props_out: Array = []
+	for i in range(_placed_props.size()):
+		var pr: Dictionary = _placed_props[i]
+		props_out.append({
+			"index": i,
+			"name": String(pr["name"]),
+			"source": String(pr["source"]),
+			"x": snappedf(float(pr["x"]), 0.001),
+			"y": snappedf(float(pr["y"]), 0.001),
+			"z": snappedf(float(pr["z"]), 0.001),
+			"yaw_deg": snappedf(float(pr["yaw_deg"]), 0.1),
+			"scale": snappedf(float(pr["scale"]), 0.01),
+		})
+
 	return {
 		"ok": true,
 		"mode": _mode,
 		"stage": _current_stage,
 		"avatar": _current_avatar_file,
 		"avatar_loaded": _avatar != null,
+		"active_actor_idx": _active_actor_idx,
+		"actors": actors_out,
+		"active_prop_idx": _active_prop_idx,
+		"props": props_out,
+		"lighting": {
+			"key_energy": snappedf(_light_key_energy, 0.01),
+			"ambient_energy": snappedf(_light_amb_energy, 0.01),
+			"key_color": _light_key_color.to_html(false),
+		},
+		"storyboard_shots_count": _storyboard_shots.size(),
 		"pose": _animator.active_pose,
 		"expression": _exp_preset,
 		"transform": {
@@ -1748,6 +2673,109 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 				return {"ok": false, "error": "Champ 'avatar' requis"}
 			_select_avatar_by_name(av)
 			return {"ok": true, "action": action, "avatar": _current_avatar_file}
+
+		"add_actor":
+			var av_new := String(cmd.get("avatar", _current_avatar_file)).strip_edges()
+			var ax := float(cmd.get("x", 1.15))
+			var az := float(cmd.get("z", 0.0))
+			var ayaw := float(cmd.get("yaw_deg", 0.0))
+			var apose := String(cmd.get("pose", "idle")).strip_edges()
+			var aexp := String(cmd.get("expression", "neutral")).strip_edges()
+			var aname := String(cmd.get("name", "")).strip_edges()
+			var a_idx := _add_actor(av_new, ax, az, ayaw, apose, aexp, aname)
+			return {"ok": true, "action": action, "index": a_idx, "actors_count": _actors.size()}
+
+		"select_actor":
+			var s_idx := int(cmd.get("index", 0))
+			if s_idx < 0 or s_idx >= _actors.size():
+				return {"ok": false, "error": "index acteur hors bornes: %d" % s_idx}
+			_select_active_actor(s_idx)
+			return {"ok": true, "action": action, "active_actor_idx": _active_actor_idx}
+
+		"remove_actor":
+			var r_idx := int(cmd.get("index", -1))
+			if not _remove_actor(r_idx):
+				return {"ok": false, "error": "impossible de supprimer l'acteur %d" % r_idx}
+			return {"ok": true, "action": action, "actors_count": _actors.size()}
+
+		"clear_extra_actors":
+			_clear_extra_actors()
+			return {"ok": true, "action": action, "actors_count": _actors.size()}
+
+		"spawn_prop":
+			var src := String(cmd.get("source", cmd.get("path", "builtin:armchair"))).strip_edges()
+			var pname := String(cmd.get("name", "")).strip_edges()
+			var p_idx := _spawn_stage_prop(
+				src,
+				pname,
+				float(cmd.get("x", 1.0)),
+				float(cmd.get("y", 0.0)),
+				float(cmd.get("z", 0.0)),
+				float(cmd.get("yaw_deg", 0.0)),
+				float(cmd.get("scale", 1.0))
+			)
+			if p_idx < 0:
+				return {"ok": false, "error": "échec chargement prop: " + src}
+			return {"ok": true, "action": action, "index": p_idx, "props_count": _placed_props.size()}
+
+		"transform_prop":
+			var tp_idx := int(cmd.get("index", _active_prop_idx))
+			if tp_idx < 0 or tp_idx >= _placed_props.size():
+				return {"ok": false, "error": "index prop hors bornes: %d" % tp_idx}
+			var cur_p: Dictionary = _placed_props[tp_idx]
+			_transform_stage_prop(
+				tp_idx,
+				float(cmd.get("x", cur_p["x"])),
+				float(cmd.get("y", cur_p["y"])),
+				float(cmd.get("z", cur_p["z"])),
+				float(cmd.get("yaw_deg", cur_p["yaw_deg"])),
+				float(cmd.get("scale", cur_p["scale"]))
+			)
+			return {"ok": true, "action": action, "index": tp_idx}
+
+		"remove_prop":
+			var rp_idx := int(cmd.get("index", _active_prop_idx))
+			if not _remove_stage_prop(rp_idx):
+				return {"ok": false, "error": "impossible de supprimer le prop %d" % rp_idx}
+			return {"ok": true, "action": action, "props_count": _placed_props.size()}
+
+		"clear_props":
+			_clear_stage_props()
+			return {"ok": true, "action": action, "props_count": 0}
+
+		"sit_on_prop":
+			var sp_idx := int(cmd.get("prop_index", _active_prop_idx))
+			var sa_idx := int(cmd.get("actor_index", _active_actor_idx))
+			if not _sit_actor_on_prop(sp_idx, sa_idx):
+				return {"ok": false, "error": "impossible d'asseoir acteur %d sur prop %d" % [sa_idx, sp_idx]}
+			return {"ok": true, "action": action, "prop_index": sp_idx, "actor_index": sa_idx, "pose": "sit"}
+
+		"set_lighting":
+			var kc := Color.html(String(cmd["key_color"])) if cmd.has("key_color") else _light_key_color
+			var bg: Variant = Color.html(String(cmd["bg_color"])) if cmd.has("bg_color") else null
+			_apply_stage_lighting(
+				float(cmd.get("key_energy", _light_key_energy)),
+				float(cmd.get("ambient_energy", _light_amb_energy)),
+				kc,
+				bg
+			)
+			return {"ok": true, "action": action, "key_energy": _light_key_energy, "ambient_energy": _light_amb_energy}
+
+		"load_storyboard":
+			var ok_sb := false
+			if cmd.has("path"):
+				ok_sb = _load_storyboard_from_file(String(cmd["path"]))
+			else:
+				ok_sb = _load_storyboard_from_dict(cmd)
+			if not ok_sb:
+				return {"ok": false, "error": "Échec chargement storyboard"}
+			return {"ok": true, "action": action, "shots_count": _storyboard_shots.size(), "duration": _duration}
+
+		"clear_storyboard":
+			_storyboard_shots.clear()
+			_last_sb_shot_idx = -1
+			_storyboard_quit_at_end = false
+			return {"ok": true, "action": action, "shots_count": 0}
 
 		"set_transform":
 			var nx := float(cmd.get("x", _avatar_pos_x))

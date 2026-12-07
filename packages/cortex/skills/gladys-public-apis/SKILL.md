@@ -28,3 +28,8 @@ python3 tools/gladys_public_apis.py weather --city paris
 # Veille technique Godot Engine
 python3 tools/gladys_public_apis.py godot --limit 3
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_public_apis.py weather --city paris`
+- Critères de fin observables : code retour `0`, payload exploitable (température/conditions ou flux RSS Godot non vide) sans clé API payante.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/gladys_public_apis.py` (jamais le prompt système global).

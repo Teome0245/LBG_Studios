@@ -23,3 +23,8 @@ python3 tools/gladys_cpu_sentinel.py status
 # Poser une question rapide à Gladys en mode CPU léger
 python3 tools/gladys_cpu_sentinel.py ask "Rapport d'état des organes vitaux" --light
 ```
+
+## Preuve & Critères de Validation (DoD)
+- Commande de vérification exécutable : `python3 tools/gladys_cpu_sentinel.py status`
+- Critères de fin observables : code retour `0`, réponse JSON/texte lisible indiquant l'état des nœuds CPU locaux (`.110` / `.111`) et l'absence de timeout silencieux.
+- Règle d'amélioration continue : en cas d'échec ou de dérive, corriger ce `SKILL.md` ou `tools/gladys_cpu_sentinel.py` (jamais le prompt système global).

@@ -530,11 +530,22 @@ def build_wan_vace_multiref_workflow(
     canny_high: float = 0.30,
     seed: int = 42,
     filename_prefix: str = "video/gladys_wan_vace",
+    prev_tail_video_name: str | None = None,
+    overlap_frames: int = 0,
 ) -> dict[str, Any]:
     """Workflow API ComfyUI 0.20+ Wan 2.1 VACE multi-références / v2v (avec TrimVideoLatent + SaveVideo MP4 natif)."""
     w16 = _align_multiple(width, 16, 256)
     h16 = _align_multiple(height, 16, 256)
-    length = _align_wan_frames(frames)
+    use_chaining = bool(ref_video_name and prev_tail_video_name and int(overlap_frames) > 0)
+    if use_chaining:
+        ov = max(5, ((int(overlap_frames) - 1) // 4) * 4 + 1)
+        raw_f = max(ov + 4, int(frames))
+        length = ((raw_f - 1) // 4) * 4 + 1
+        new_frames = max(4, length - ov)
+    else:
+        ov = 0
+        length = _align_wan_frames(frames)
+        new_frames = length
     safe_strength = max(0.0, min(float(strength), 2.0))
     mode_norm = (control_mode or "raw").strip().lower()
 
@@ -661,19 +672,108 @@ def build_wan_vace_multiref_workflow(
             },
             "_meta": {"title": "Resize Frames Contrôle"},
         }
+        if use_chaining:
+            graph["12b_trim"] = {
+                "class_type": "ImageFromBatch",
+                "inputs": {"image": ["12b", 0], "batch_index": 0, "length": new_frames},
+                "_meta": {"title": "Troncature Frames Contrôle"},
+            }
+            ctrl_src: list[Any] = ["12b_trim", 0]
+        else:
+            ctrl_src = ["12b", 0]
+
         if mode_norm == "canny":
             graph["12c"] = {
                 "class_type": "Canny",
                 "inputs": {
-                    "image": ["12b", 0],
+                    "image": ctrl_src,
                     "low_threshold": float(canny_low),
                     "high_threshold": float(canny_high),
                 },
                 "_meta": {"title": "Contours Canny V2V"},
             }
-            graph["7"]["inputs"]["control_video"] = ["12c", 0]
+            new_ctrl_ref: list[Any] = ["12c", 0]
         else:
-            graph["7"]["inputs"]["control_video"] = ["12b", 0]
+            new_ctrl_ref = ctrl_src
+
+        if use_chaining:
+            graph["13"] = {
+                "class_type": "LoadVideo",
+                "inputs": {"file": prev_tail_video_name},
+                "_meta": {"title": "Tail RGB Segment Précédent"},
+            }
+            graph["14"] = {
+                "class_type": "GetVideoComponents",
+                "inputs": {"video": ["13", 0]},
+                "_meta": {"title": "Extraction Frames Tail"},
+            }
+            graph["14b"] = {
+                "class_type": "ImageScale",
+                "inputs": {
+                    "image": ["14", 0],
+                    "upscale_method": "lanczos",
+                    "width": w16,
+                    "height": h16,
+                    "crop": "center",
+                },
+                "_meta": {"title": "Resize Tail RGB"},
+            }
+            graph["14c"] = {
+                "class_type": "ImageFromBatch",
+                "inputs": {"image": ["14b", 0], "batch_index": 0, "length": ov},
+                "_meta": {"title": "Sélection Frames Overlap"},
+            }
+            graph["15"] = {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["14c", 0], "image2": new_ctrl_ref},
+                "_meta": {"title": "Concat Tail RGB + Contrôle"},
+            }
+            graph["7"]["inputs"]["control_video"] = ["15", 0]
+
+            # Masque temporel VACE : 0.0 (inactive) préserve le tail RGB, 1.0 (reactive) génère le nouveau contrôle
+            graph["16a"] = {
+                "class_type": "SolidMask",
+                "inputs": {"value": 0.0, "width": w16, "height": h16},
+                "_meta": {"title": "Masque Préservation (0.0)"},
+            }
+            graph["16b"] = {
+                "class_type": "MaskToImage",
+                "inputs": {"mask": ["16a", 0]},
+                "_meta": {"title": "MaskToImage Tail"},
+            }
+            graph["16c"] = {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": ["16b", 0], "amount": ov},
+                "_meta": {"title": "Répétition Masque Tail"},
+            }
+            graph["17a"] = {
+                "class_type": "SolidMask",
+                "inputs": {"value": 1.0, "width": w16, "height": h16},
+                "_meta": {"title": "Masque Génération (1.0)"},
+            }
+            graph["17b"] = {
+                "class_type": "MaskToImage",
+                "inputs": {"mask": ["17a", 0]},
+                "_meta": {"title": "MaskToImage Nouveau"},
+            }
+            graph["17c"] = {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": ["17b", 0], "amount": new_frames},
+                "_meta": {"title": "Répétition Masque Nouveau"},
+            }
+            graph["18a"] = {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["16c", 0], "image2": ["17c", 0]},
+                "_meta": {"title": "Concat Séquence Masques"},
+            }
+            graph["18b"] = {
+                "class_type": "ImageToMask",
+                "inputs": {"image": ["18a", 0], "channel": "red"},
+                "_meta": {"title": "Masque Contrôle Wan VACE"},
+            }
+            graph["7"]["inputs"]["control_masks"] = ["18b", 0]
+        else:
+            graph["7"]["inputs"]["control_video"] = new_ctrl_ref
     return graph
 
 

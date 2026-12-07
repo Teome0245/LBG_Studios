@@ -963,22 +963,31 @@
     "topic": "Piloter Windows et Linux par IA sans jamais voler la souris grâce à l'accessibilité native #8",
     "category": "Pilier O1 Compagnon & Bureau",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-07T09:49:23.338906",
+    "youtube_url": "https://www.youtube.com/shorts/X3otJCXbCSk",
+    "tiktok_status": "success"
   },
   {
     "id": 107,
     "topic": "LIA — Cantina Lost Heaven (Danses SWG 3D) | Mocap VRM #8",
     "category": "Chorégraphie MMO & VRM",
     "format": "music3d",
-    "status": "pending",
-    "music_preset": "swg_cantina_groove"
+    "status": "published",
+    "music_preset": "swg_cantina_groove",
+    "published_at": "2026-12-07T12:24:18.006885",
+    "youtube_url": "https://www.youtube.com/shorts/5NtrxfLDMEY",
+    "tiktok_status": "success"
   },
   {
     "id": 108,
     "topic": "Artisanat Star Wars Galaxies : pourquoi des minerais notés de 1 à 1000 changent tout #8",
     "category": "Pilier O2 MMO Prime",
     "format": "stage3d",
-    "status": "pending"
+    "status": "published",
+    "published_at": "2026-12-07T15:54:53.955195",
+    "youtube_url": "https://www.youtube.com/shorts/NrqVBfqfnaQ",
+    "tiktok_status": "success"
   },
   {
     "id": 111,

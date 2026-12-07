@@ -102,6 +102,22 @@ PRESET_MICRO_SKETCHES: dict[str, dict[str, Any]] = {
             {"id": 8, "start_s": 22.0, "dur_s": 3.0, "beat": "Punchline Loop", "camera": "close-up face", "visual": "She winks playfully at the camera — right behind her, ONE tiny LED blinks yellow once as she freezes comically", "sfx": "single tiny yellow beep, comic vinyl stop"},
         ],
     },
+    "invisible_bug_duel": {
+        "title": "Lia affronte un BUG INVISIBLE dans le serveur... 🐛⚡",
+        "avatar_stem": "Compagnon",
+        "aesthetic": "Cyberpunk server studio 35mm cinema, expressive physical slapstick anime timing, crisp tech foley, no dialogue",
+        "hashtags": "#AnimationIA #Homelab #Comedy #Shorts #Avatar3D",
+        "shots": [
+            {"id": 1, "start_s": 0.0, "dur_s": 3.0, "beat": "Visual Hook (Freeze)", "camera": "dramatic push-in", "visual": "Lia stands ready to demo her 3D hologram, suddenly the hologram freezes mid-air with a loud red glitch spark", "sfx": "sudden digital glitch buzz, sharp stop"},
+            {"id": 2, "start_s": 3.0, "dur_s": 3.0, "beat": "Phantom Foe", "camera": "medium action shot", "visual": "She squints into empty air like facing an invisible martial arts opponent and takes a dramatic fighting stance", "sfx": "martial arts cloth whoosh, tense synth pulse"},
+            {"id": 3, "start_s": 6.0, "dur_s": 3.0, "beat": "Shadow Boxing", "camera": "orbiting dynamic shot", "visual": "Lia throws rapid stylized anime air-punches and dodges invisible laser beams around the server rack", "sfx": "fast anime punch whooshes, comedic miss pings"},
+            {"id": 4, "start_s": 9.0, "dur_s": 3.0, "beat": "Counterattack", "camera": "low angle hero shot", "visual": "An invisible force knocks her holographic visor sideways; she glares fiercely and charges a glowing cyan palm strike", "sfx": "visor clack, rising energy charge hum"},
+            {"id": 5, "start_s": 12.0, "dur_s": 3.0, "beat": "Finishing Move", "camera": "wide explosive shot", "visual": "She unleashes a dramatic anime energy wave straight toward the base of the rack, blowing papers everywhere", "sfx": "thunderous bass impact, fluttering papers"},
+            {"id": 6, "start_s": 15.0, "dur_s": 4.0, "beat": "Reveal Twist", "camera": "low floor close-up", "visual": "Smoke clears — she looks down and spots an unplugged glowing Ethernet cable lying innocently beside her boot", "sfx": "record scratch, gentle comedic cricket chirp"},
+            {"id": 7, "start_s": 19.0, "dur_s": 3.0, "beat": "Deadpan Fix", "camera": "tight close-up", "visual": "Without breaking eye contact with the camera, Lia casually clicks the Ethernet cable back into the switch", "sfx": "crisp RJ45 click, instant happy boot chime"},
+            {"id": 8, "start_s": 22.0, "dur_s": 3.0, "beat": "Punchline Loop", "camera": "portrait close-up", "visual": "Everything lights up calm emerald green as Lia gives a triumphant peace sign with a sheepish grin", "sfx": "warm synth chord, playful ding"},
+        ],
+    },
 }
 
 

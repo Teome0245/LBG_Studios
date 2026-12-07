@@ -12,6 +12,7 @@ extends RefCounted
 
 class StageRig:
 	var root: Node3D
+	var key_light: DirectionalLight3D = null
 	var rune_disc: MeshInstance3D = null
 	var flames: Array[MeshInstance3D] = []
 	var dynamic_lights: Array[OmniLight3D] = []
@@ -44,6 +45,7 @@ static func build_stage(parent: Node3D, set_name: String) -> StageRig:
 	key.shadow_enabled = true
 	key.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
 	rig.root.add_child(key)
+	rig.key_light = key
 
 	match set_name:
 		"cyber_viking":
