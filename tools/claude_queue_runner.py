@@ -25,7 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_QUEUE_PATH = REPO_ROOT / "docs" / "claude_queue.json"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs" / "claude_queue"
 SLOTS_URL = os.environ.get("LBG_CLAUDE_SLOTS_URL", "http://192.168.0.110:8085/slots")
+WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_OLLAMA_URL", "http://192.168.0.10:11434/api/tags")
 CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
+CLAUDE_SETTINGS_WIN10 = os.path.expanduser("~/.claude/settings-win10.json")
 
 
 def _now_iso() -> str:
@@ -81,13 +83,29 @@ def wait_for_free_slot(poll_seconds: int = 15, max_wait_seconds: int = 0) -> boo
         waited += poll_seconds
 
 
-def build_claude_cmd(prompt: str, allowed_tools: str = "Read,Edit,Write,Glob,Grep,Bash") -> list[str]:
+def check_win10_gpu(timeout_s: float = 2.0) -> dict[str, Any]:
+    """Vérifie si Ollama GPU (.10:11434) est joignable."""
+    try:
+        with urllib.request.urlopen(WIN10_OLLAMA_URL, timeout=timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        models = [m.get("name", "") for m in data.get("models", [])]
+        return {"reachable": True, "busy": False, "backend": "win10", "models_count": len(models)}
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+        return {"reachable": False, "busy": True, "backend": "win10", "error": str(exc)}
+
+
+def build_claude_cmd(
+    prompt: str,
+    allowed_tools: str = "Read,Edit,Write,Glob,Grep,Bash",
+    backend: str = "110",
+) -> list[str]:
+    settings_path = CLAUDE_SETTINGS_WIN10 if backend == "win10" else CLAUDE_SETTINGS
     return [
         "claude",
         "--bare",
         "--strict-mcp-config",
         "--settings",
-        CLAUDE_SETTINGS,
+        settings_path,
         "--permission-mode",
         "acceptEdits",
         "--permission-prompts",
@@ -107,12 +125,13 @@ def run_task(
     queue_data: dict[str, Any],
     queue_path: Path,
     dry_run: bool = False,
+    backend: str = "110",
 ) -> bool:
     tid = str(task["id"])
     DEFAULT_LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_file = DEFAULT_LOG_DIR / f"{tid}.log"
 
-    cmd = build_claude_cmd(str(task["prompt"]))
+    cmd = build_claude_cmd(str(task["prompt"]), backend=backend)
     if dry_run:
         print(f"[DRY-RUN] {tid} -> {' '.join(cmd[:8])} ... -p <{len(task['prompt'])} chars>")
         return True
@@ -223,11 +242,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("Aucune tâche pending dans la file.")
             return 0
         if not args.dry_run:
-            free = wait_for_free_slot(poll_seconds=args.poll, max_wait_seconds=args.max_wait)
-            if not free:
-                print("Timeout d'attente du slot .110:8085.", file=sys.stderr)
-                return 3
-        ok = run_task(pending[0], q, qpath, dry_run=args.dry_run)
+            if args.backend == "win10":
+                st = check_win10_gpu()
+                if not st.get("reachable"):
+                    print(f"Backend win10 indisponible ({st}).", file=sys.stderr)
+                    return 3
+            else:
+                free = wait_for_free_slot(poll_seconds=args.poll, max_wait_seconds=args.max_wait)
+                if not free:
+                    print("Timeout d'attente du slot .110:8085.", file=sys.stderr)
+                    return 3
+        ok = run_task(pending[0], q, qpath, dry_run=args.dry_run, backend=args.backend)
         if not args.all:
             return 0 if ok else 1
         if not ok and args.stop_on_error:
@@ -259,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     p_set.set_defaults(func=cmd_set_status)
 
     p_run = sub.add_parser("run", help="Exécute la prochaine tâche (ou toute la file avec --all)")
+    p_run.add_argument("--backend", choices=["110", "win10"], default="110", help="Backend LLM (.110 CPU H24 ou win10 RTX 3060 GPU)")
     p_run.add_argument("--all", action="store_true", help="Enchaîne toutes les tâches pending")
     p_run.add_argument("--poll", type=int, default=15, help="Intervalle (s) de vérification du slot .110")
     p_run.add_argument("--max-wait", type=int, default=0, help="Attente max (s) avant abandon (0=infini)")

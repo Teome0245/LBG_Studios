@@ -3,7 +3,9 @@
 **Cible** : `packages/prime-hub/` (runtime Godot 4.6 headless `.246:8787`, **O2 MMO**).  
 **Référence design** : `docs/design/DEMOGRAPHIE_URBANISME_EMERGENT_SCRAPALTAI.md` + `packages/prime-hub/data/life/generative_cohorts.json`.  
 **Règles strictes** :
-- **Budget contexte 32k** (`.110:8085`) : ne **jamais** lire `hub_http.gd` (82 Ko) ni `hub_sim.gd` (36 Ko) en entier — utiliser `Grep` + `Read` ciblé (`offset`/`limit`).
+- **Budget contexte 32k** (`.110:8085`) : ne **jamais** lire `hub_http.gd` (82 Ko), `npc_registry.json` (60 Ko) ni `hub_sim.gd` (36 Ko) en entier — utiliser `Grep` + `Read` ciblé (`offset`/`limit`, max 80 lignes par lecture).
+  - Schéma déjà connu de `data/npc_registry.json` (ne pas le lire !) : `{"schema_version": 1, "npcs": [{"id": "npc:...", "name": "...", "role": "guard|...", "race_id": "race:...", "zone": "Lost Heaven — ...", "faction": "..."}]}` (71 entrées).
+  - Schéma déjà connu de `data/life/generative_cohorts.json` : `active_phase`, `demographic_target: 300`, `growth_rate_game_days: 7`, `growth_rate_npcs_per_period: 10`, `phases["4"].settlements` (8 colonies : `lost_heaven`, `mos_eisley`, `outpost_zalem`, `outpost_ksar`, `anchor_ridge`, `moisture_farm`, `canyon_camp`, `nomad_red_wind`), `life_cycle_milestone` (`anchor_npcs_exempt_from_random_death`: 4 ancres), `urbanism_and_construction_rules` (`ephemeral`: `camp_fire`, `nomad_tent`, `trail_marker`; `permanent`: `adobe_house`, `craft_workshop`, `merchant_stall`, `harvester_outpost`; `maintenance_decay_hours_in_game: 72`).
 - **Zéro mutation LLM libre** sur économie / constructions / inventaire (`OBJECTIVES.md`) : toute construction passe par une vérification déterministe (ressources/crédits/blueprint) + SQLite.
 - **Uniquement `packages/prime-hub/`** (pas Core3, pas de spike Python, pas de legacy).
 - **Exécuter la CI après chaque lot** : `bash tools/ci_godot_headless.sh`.

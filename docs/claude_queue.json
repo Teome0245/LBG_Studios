@@ -6,9 +6,15 @@
       "id": "prime_hub_lot1_demographics",
       "title": "prime-hub Lot 1 : Démographie 71->300 PNJ + Tick LOD + Cycle de vie",
       "handoff": "docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md",
-      "prompt": "Lis uniquement docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md et exécute STRICTEMENT le Lot 1 (Démographie 71->300 PNJ + Tick LOD + Cycle de vie + selftest). Ne lis jamais hub_sim.gd ni hub_http.gd en entier (utilise Grep + Read ciblé avec offset/limit). Valide avec `bash tools/ci_godot_headless.sh` avant de conclure. Ne déploie pas sur .246.",
+      "prompt": "Lis uniquement docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md et exécute STRICTEMENT le Lot 1 (Démographie 71->300 PNJ + Tick LOD + Cycle de vie + selftest). INTERDIT de lire npc_registry.json, hub_sim.gd ou hub_http.gd en entier (utilise Grep + Read avec offset/limit <= 80 lignes ; les schémas JSON sont déjà dans le handoff). Valide avec `bash tools/ci_godot_headless.sh` avant de conclure. Ne déploie pas sur .246.",
       "verify_cmd": "bash tools/ci_godot_headless.sh",
-      "status": "pending"
+      "status": "pending",
+      "started_at": "2026-12-07T22:15:44Z",
+      "log_file": "logs/claude_queue/prime_hub_lot1_demographics.log",
+      "finished_at": "2026-12-07T23:48:29Z",
+      "exit_code": 1,
+      "verify_ok": true,
+      "updated_at": "2026-12-08T10:04:40Z"
     },
     {
       "id": "prime_hub_lot2_urbanism",
@@ -16,7 +22,13 @@
       "handoff": "docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md",
       "prompt": "Lis uniquement docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md et exécute STRICTEMENT le Lot 2 (Urbanisme émergent PNJ + persistance SQLite + GET /v1/world/urbanism + selftest). Ne lis jamais hub_sim.gd ni hub_http.gd en entier (utilise Grep + Read ciblé). Valide avec `bash tools/ci_godot_headless.sh`. Ne déploie pas sur .246.",
       "verify_cmd": "bash tools/ci_godot_headless.sh",
-      "status": "pending"
+      "status": "pending",
+      "started_at": "2026-12-07T23:48:29Z",
+      "log_file": "logs/claude_queue/prime_hub_lot2_urbanism.log",
+      "finished_at": "2026-12-08T01:08:23Z",
+      "exit_code": 1,
+      "verify_ok": true,
+      "updated_at": "2026-12-08T10:04:41Z"
     },
     {
       "id": "prime_hub_lot3_trails",
@@ -24,7 +36,13 @@
       "handoff": "docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md",
       "prompt": "Lis uniquement docs/handoff_claude_prime_hub_demographie_urbanisme_routes.md et exécute STRICTEMENT le Lot 3 (Routes & Pistes procédurales + persistance SQLite + GET /v1/world/trails + GET /v1/world/demographics + selftest + mise à jour docs/SESSION_EN_COURS.md). Ne lis jamais hub_sim.gd ni hub_http.gd en entier (utilise Grep + Read ciblé). Valide avec `bash tools/ci_godot_headless.sh`. Ne déploie pas sur .246.",
       "verify_cmd": "bash tools/ci_godot_headless.sh",
-      "status": "pending"
+      "status": "pending",
+      "started_at": "2026-12-08T01:08:23Z",
+      "log_file": "logs/claude_queue/prime_hub_lot3_trails.log",
+      "finished_at": "2026-12-08T02:36:36Z",
+      "exit_code": 1,
+      "verify_ok": true,
+      "updated_at": "2026-12-08T10:04:41Z"
     },
     {
       "id": "gladys_win10_exec_and_queue",
@@ -32,7 +50,13 @@
       "handoff": "docs/handoff_claude_gladys_win10_exec_and_queue.md",
       "prompt": "Lis uniquement docs/handoff_claude_gladys_win10_exec_and_queue.md et exécute les 3 briques demandées (fallback slot .110 occupé, outil win10_run_lbg_script allowlisté, outil manage_claude_queue + 3 tests unitaires). Ne lis jamais gladys_dev_tools.py ni core.py en entier (Grep + Read ciblé). Valide avec ruff check + pytest test_gladys_agent.py. Ne déploie pas .100.",
       "verify_cmd": "ruff check packages/cortex/compagnon_ui/server_overlay/ tools/claude_queue_runner.py && PYTHONPATH=/home/lbg/projects/LBG_Studios packages/cortex/.venv/bin/python -m pytest packages/cortex/compagnon_ui/server_overlay/tests/test_gladys_agent.py",
-      "status": "pending"
+      "status": "pending",
+      "started_at": "2026-12-08T02:36:36Z",
+      "log_file": "logs/claude_queue/gladys_win10_exec_and_queue.log",
+      "finished_at": "2026-12-08T03:22:57Z",
+      "exit_code": 1,
+      "verify_ok": true,
+      "updated_at": "2026-12-08T10:04:42Z"
     }
   ]
 }
