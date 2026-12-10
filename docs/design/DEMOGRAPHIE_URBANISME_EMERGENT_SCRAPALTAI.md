@@ -88,7 +88,10 @@ Dès que la population atteint son seuil d'équilibre démographique planétaire
 
 ### 4.1. Espérance de Vie Moyenne & Stades Circadiens
 - **Espérance de Vie Moyenne** : **1440 jours in-game** (~90 jours réels / ~3 mois IRL).
-- **Règle des PNJ Piliers (Tier 1)** : Jax Moro, Capitaine Vael, Soren et l'Ancien Nadir disposent du statut d'« Ancre » (immunisés aux décès aléatoires du désert).
+- **Titulaires des fonctions d'ancrage** : Jax Moro, Capitaine Vael, Soren et Nadir ont une longévité de **11 520 jours in-game** (8 × 1 440, soit ~720 jours réels à ×16). Cette longévité suit la fonction : l'élu qui prend la relève en bénéficie à son tour.
+- **Dernier quart de fonction** : à **8 640 jours** (75 % de la durée), le système désigne déterministement un élu parmi les PNJ actifs de sa colonie, en privilégiant le rôle correspondant. L'élu porte le titre « élu — mentorat » pendant la période partagée. À 11 520 jours, il devient titulaire, reçoit l'âge de départ d'un nouveau cycle de fonction et le prédécesseur devient ancien titulaire.
+- **Titres canoniques** : Jax Moro — **Le Barman** ; Vael — **Commandant de la Milice** ; Soren — **Maître Mécanicien** ; Nadir conserve **Ancien**.
+- Les quatre fonctions sont persistées dans SQLite (`anchor_offices`), y compris le titulaire, l'élu, le mentorat et les jours de transition. Au redémarrage, les titres et l'âge de fonction sont réappliqués aux entités.
 - **Les 3 Stades de Vie** :
   1. *Apprenti & Formé (`apprentice`)* : Jours 0 à 240 in-game (~15 jours réels). Le jeune citoyen suit un mentor, apprend les métiers et les blueprints SWG.
   2. *Maturité & Maîtrise (`maturity`)* : Jours 240 à 1120 in-game (~55 jours réels). Exploitation active d'ateliers, fermes d'humidité, comptoirs ou patrouilles.
@@ -124,3 +127,11 @@ L'évolution de la population et des bâtisses sera visible directement depuis l
 - **Compteur Démographique Live** : nombre de résidents actifs par colonie (Lost Heaven, Mos Eisley, Zalem, Ksar, Anchor-Ridge).
 - **Cartographie des Chantiers** : nouvelles tentes, ateliers et routes en cours d'érection.
 - **Journal des Réflexions Stanford** : les 10 dernières pensées d'ordre supérieur ayant déclenché un projet de construction ou une alliance.
+
+## 6. Implémentation prime-hub
+
+Le runtime Godot expose les compteurs démographiques dans `GET /healthz` et `GET /v1/world/demographics`. Les réponses incluent la population active et cible, la répartition par colonie, l'état du cycle de vie, les fonctions d'ancrage et les indicateurs urbanisme/pistes. `GET /v1/world/urbanism` et `GET /v1/world/trails` donnent les détails dédiés.
+
+Les élus sont persistés avec leur fonction afin que le mentorat et la succession survivent aux redémarrages. La migration SQLite ajoute les colonnes manquantes aux bases existantes. Selftests ciblés : `demographics_selftest.gd`, `urbanism_selftest.gd` et `trails_selftest.gd`.
+
+État vérifié après déploiement du 10 décembre 2026 : 300 résidents actifs, répartis sur huit colonies, cycle de vie actif et quatre fonctions d'ancrage configurées. La rotation des titulaires reste future : elle ne commence qu'au jour 8 640 de leur cycle de fonction.

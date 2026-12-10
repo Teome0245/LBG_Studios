@@ -66,6 +66,55 @@ CREATE TABLE IF NOT EXISTS npc_lifecycle(
 );
 CREATE INDEX IF NOT EXISTS idx_npc_lifecycle_lineage ON npc_lifecycle(lineage_id);
 CREATE INDEX IF NOT EXISTS idx_npc_lifecycle_stage ON npc_lifecycle(stage);
+CREATE TABLE IF NOT EXISTS anchor_offices(
+	office_id TEXT PRIMARY KEY,
+	title TEXT NOT NULL,
+	anchor_npc_id TEXT NOT NULL,
+	settlement TEXT NOT NULL,
+	holder_npc_id TEXT NOT NULL,
+	mentor_npc_id TEXT NOT NULL DEFAULT '',
+	successor_npc_id TEXT NOT NULL DEFAULT '',
+	succession_stage TEXT NOT NULL DEFAULT 'incumbent',
+	incumbent_birth_game_day INTEGER NOT NULL DEFAULT 1,
+	last_transition_game_day INTEGER NOT NULL DEFAULT 1,
+	meta_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS world_colonists(
+	npc_id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	role TEXT NOT NULL DEFAULT 'colonist',
+	settlement TEXT NOT NULL DEFAULT 'lost_heaven',
+	pos_x REAL NOT NULL DEFAULT 5150.0,
+	pos_y REAL NOT NULL DEFAULT 0.15,
+	pos_z REAL NOT NULL DEFAULT -850.0,
+	birth_game_day INTEGER NOT NULL DEFAULT 1,
+	active INTEGER NOT NULL DEFAULT 1,
+	credits INTEGER NOT NULL DEFAULT 40,
+	materials_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_world_colonists_settlement ON world_colonists(settlement);
+CREATE TABLE IF NOT EXISTS world_structures(
+	struct_id TEXT PRIMARY KEY,
+	struct_type TEXT NOT NULL,
+	settlement TEXT NOT NULL DEFAULT 'lost_heaven',
+	owner_npc_id TEXT NOT NULL DEFAULT '',
+	pos_x REAL NOT NULL DEFAULT 5150.0,
+	pos_y REAL NOT NULL DEFAULT 0.15,
+	pos_z REAL NOT NULL DEFAULT -850.0,
+	is_ephemeral INTEGER NOT NULL DEFAULT 0,
+	created_game_day INTEGER NOT NULL DEFAULT 1,
+	maintenance_hours REAL NOT NULL DEFAULT 72.0,
+	active INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_world_structures_settlement ON world_structures(settlement);
+CREATE TABLE IF NOT EXISTS world_trails(
+	cell_key TEXT PRIMARY KEY,
+	grid_x INTEGER NOT NULL,
+	grid_z INTEGER NOT NULL,
+	wear REAL NOT NULL DEFAULT 0.0,
+	trail_type TEXT NOT NULL DEFAULT 'unmarked',
+	last_game_day INTEGER NOT NULL DEFAULT 1
+);
 """
 
 static var _shared = null
@@ -130,6 +179,10 @@ func setup_at(path: String) -> bool:
 		available = false
 		push_warning("[prime-hub][db] schema init failed: %s" % last_error)
 		return false
+	if not _ensure_anchor_offices_schema():
+		available = false
+		push_warning("[prime-hub][db] anchor offices migration failed: %s" % last_error)
+		return false
 	available = true
 	_stop = false
 	_thread = Thread.new()
@@ -138,6 +191,25 @@ func setup_at(path: String) -> bool:
 	_writes = 0
 	_errors = 0
 	return true
+
+
+func _ensure_anchor_offices_schema() -> bool:
+	var out: Array = []
+	var rc := OS.execute(binary, ["-json", db_path, "PRAGMA table_info(anchor_offices);"], out, true)
+	if rc != 0:
+		last_error = String(out.back()) if not out.is_empty() else "sqlite rc=%d" % rc
+		return false
+	var text := ""
+	for line in out:
+		text += str(line)
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_ARRAY:
+		last_error = "invalid PRAGMA table_info response"
+		return false
+	for column in parsed:
+		if typeof(column) == TYPE_DICTIONARY and str(column.get("name", "")) == "successor_npc_id":
+			return true
+	return exec_sync("ALTER TABLE anchor_offices ADD COLUMN successor_npc_id TEXT NOT NULL DEFAULT '';")
 
 
 func shutdown() -> void:

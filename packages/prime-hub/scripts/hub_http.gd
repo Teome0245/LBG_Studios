@@ -271,6 +271,7 @@ func _dispatch(method: String, path: String, query: String, req_body: String) ->
 			"npc_count": int(sim.npc_count()) if sim else 0,
 			"beast_count": int(sim.beast_count()) if sim and sim.has_method("beast_count") else 0,
 			"life": life,
+			"demographics": sim.demographics.snapshot(sim.entities, sim.world_clock.game_day if sim.world_clock != null else 1) if sim and sim.demographics != null else {},
 			"ai_seats": seats,
 			"active_event": ev,
 			"world_stream": wstream,
@@ -384,6 +385,23 @@ func _dispatch(method: String, path: String, query: String, req_body: String) ->
 		if wsvc2 == null or not wsvc2.has_method("snapshot"):
 			return _ok({"ok": false, "error": "stream_unavailable"}, 501)
 		return _ok(wsvc2.snapshot())
+	if method == "GET" and path == "/v1/world/demographics":
+		if sim == null or sim.demographics == null:
+			return _ok({"ok": false, "error": "demographics_unavailable"}, 501)
+		var gday: int = sim.world_clock.game_day if sim.world_clock != null else 1
+		var demo: Dictionary = sim.demographics.snapshot(sim.entities, gday)
+		demo["urbanism"] = sim.urbanism.snapshot() if sim.urbanism != null else {}
+		demo["trails"] = sim.trails.summary() if sim.trails != null else {}
+		return _ok(demo)
+	if method == "GET" and path == "/v1/world/urbanism":
+		if sim == null or sim.urbanism == null:
+			return _ok({"ok": false, "error": "urbanism_unavailable"}, 501)
+		return _ok(sim.urbanism.snapshot())
+	if method == "GET" and path == "/v1/world/trails":
+		if sim == null or sim.trails == null:
+			return _ok({"ok": false, "error": "trails_unavailable"}, 501)
+		var lim_t := int(_query_param(query, "limit", "250"))
+		return _ok(sim.trails.snapshot(lim_t))
 	if method == "GET" and path == "/v1/quests/status":
 		var st_player := _query_param(query, "player", "Voyageur")
 		var st: Dictionary = economy.status(st_player)

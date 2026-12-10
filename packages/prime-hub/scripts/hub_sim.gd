@@ -42,6 +42,9 @@ const HubDroidEngineerScript = preload("res://scripts/hub_droid_engineer.gd")
 const HubThemeParksScript = preload("res://scripts/hub_theme_parks.gd")
 const HubGalaxyPlanetsScript = preload("res://scripts/hub_galaxy_planets.gd")
 const HubDefeatSystemScript = preload("res://scripts/hub_defeat_system.gd")
+const HubDemographicsScript = preload("res://scripts/hub_demographics.gd")
+const HubUrbanismScript = preload("res://scripts/hub_urbanism.gd")
+const HubTrailsScript = preload("res://scripts/hub_trails.gd")
 const _HubPaths = preload("res://scripts/hub_paths.gd")
 
 const HUMAN_OID := HubSimDefsScript.HUMAN_OID
@@ -94,6 +97,9 @@ var theme_parks = null
 var galaxy_planets = null
 var defeat_system = null
 var t4c = null
+var demographics = null
+var urbanism = null
+var trails = null
 
 var bot_defs: Array = []
 var tick: int = 0
@@ -293,6 +299,18 @@ func reset() -> void:
 		autonomy.setup_swg_services(creatures, vendors_factories, housing_cities, swg_combat, ham_medical, harvesters, faction)
 	_ensure_fleet()
 	_ensure_hub_npcs()
+	if demographics == null:
+		demographics = HubDemographicsScript.new()
+		demographics.setup()
+	if urbanism == null:
+		urbanism = HubUrbanismScript.new()
+		urbanism.setup()
+	if trails == null:
+		trails = HubTrailsScript.new()
+		trails.setup(world_clock.game_day if world_clock != null else 1)
+	if demographics != null:
+		demographics.sync_population(entities, world_clock.game_day if world_clock != null else 1, gen_mem)
+		demographics.refresh_lod_flags(entities)
 	if combat != null:
 		combat.ensure_density_beasts()
 
@@ -920,6 +938,17 @@ func step(dt: float) -> void:
 			var gen_mem_tick = HubGenerativeMemoryScript.get_shared()
 			if gen_mem_tick != null and gen_mem_tick.has_method("advance_phase_by_day"):
 				gen_mem_tick.advance_phase_by_day(world_clock.game_day)
+			if demographics != null:
+				demographics.sync_population(entities, world_clock.game_day, gen_mem_tick)
+				demographics.tick_lifecycle_day(entities, world_clock.game_day, gen_mem_tick)
+			if urbanism != null:
+				urbanism.tick_day(entities, world_clock.game_day, housing_cities)
+			if trails != null:
+				if events != null and events.has_method("snapshot") and bool(events.snapshot().get("active", false)):
+					trails.apply_sandstorm_decay(world_clock.game_day, 0.08)
+				trails.flush_to_db()
+	if demographics != null and tick % (_life_tick_every * 5) == 0:
+		demographics.refresh_lod_flags(entities)
 	if events != null and tick % _life_tick_every == 0 and events.has_method("tick"):
 		events.tick(Time.get_unix_time_from_system())
 	if life != null and tick % _life_tick_every == 0:
@@ -946,11 +975,17 @@ func step(dt: float) -> void:
 		elif str(e.get("kind", "")) == "pet":
 			_step_pet(e, dt)
 		elif str(e.get("kind", "")) == "npc":
+			# Tick LOD : PNJ distants (>250 m d'un joueur) mis à jour en basse fréquence uniquement.
+			if bool(e.get("lod_remote", false)) and tick % _life_tick_every != 0:
+				continue
 			# Escorte / show : mouvement géré par modules dédiés.
 			var g := str(e.get("goal", ""))
 			if g.begins_with("escort_") or g.begins_with("show_") or g.begins_with("caravan_"):
 				continue
 			_step_npc(e, dt)
+			if trails != null and tick % (_life_tick_every * 5) == 0:
+				var np: Vector3 = e.get("pos", Vector3.ZERO)
+				trails.record_traversal(np.x, np.z, world_clock.game_day if world_clock != null else 1, 0.25)
 	if escort != null:
 		escort.tick(self, dt, economy)
 	if show != null:
