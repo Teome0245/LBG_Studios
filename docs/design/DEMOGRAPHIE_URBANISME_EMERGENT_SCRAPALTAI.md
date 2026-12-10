@@ -21,7 +21,7 @@ Une clarification essentielle régit l'écosystème de simulation :
 
 ---
 
-## 2. Démographie Cible & Faisabilité Technique (Cap à ~300 PNJ)
+## 2. Démographie Cible & Plafond Initial à 600 PNJ
 
 ### Calendrier en « Temps de Jeu » (Dilatation Circadienne $\times 16$)
 Le monde de Scrapaltaï tourne avec une accélération de simulation calibrée :  
@@ -34,17 +34,22 @@ Les étapes de croissance démographique sont indexées sur les **jours de jeu**
 | **Phase 1 (Pilote)** | **14 jours de jeu** (2 semaines in-game) | **21 heures réelles** | **10 PNJ** | Les 10 PNJ pilotes de Lost Heaven (La Perle, clinique, atelier, missions). |
 | **Phase 2** | **+7 jours de jeu** (1 semaine in-game) | **+10h 30 min réelles** | **20 PNJ** | Expansion vers l'Oasis du Ksar Nomade, les mines d'Anchor-Ridge et fermes d'humidité. |
 | **Phase 3** | **+7 jours de jeu** (1 semaine in-game) | **+10h 30 min réelles** | **30 PNJ** | Artisans, artistes de scène, ferrailleurs Jawas et milice de Mos Eisley. |
-| **Phase 4 (Continue)** | **+7 jours / palier de 10 PNJ** | **+10h 30 min / palier** | **Jusqu'à 300 PNJ** | Répartition planétaire équilibrée sur tous les biomes, villages et camps nomades. |
-| **Jalon Équilibre** | **Jour 189 de jeu** (~27 semaines in-game) | **~11 jours et demi réels** | **300 PNJ** | **Déclenchement du Cycle de Vie Complet (Vieillissement, Morts, Naissances).** |
+| **Phase 4 (Continue)** | **+112 jours de jeu / semaine réelle** | **7 jours réels** | **+50 PNJ/semaine** | Croissance graduelle après le palier initial de 300. |
+| **Plafond démographique** | Jusqu'à 6 semaines de croissance après le palier 300 | 6 semaines réelles | **600 PNJ actifs maximum** | Pas de nouvelle génération lorsque la population cible est pleine ; une place libérée peut être remplacée. |
+| **Jalon Cycle de Vie** | **Jour 189 de jeu** | ~11,8 jours réels depuis J1 | **300 PNJ** | Activation du cycle de vie, indépendante de la croissance ultérieure vers 600. |
 
-### Pourquoi 300 PNJ tournent à l'aise sur notre serveur (`.246:8787`)
-1. **Spatial Hashing & Tick LOD (Level of Detail)** :
+Le calendrier de croissance commence au premier sync après le déploiement de cette règle et son jour de départ est persisté dans `meta` SQLite. Le plafond de 600 porte sur les PNJ résidents, pas les joueurs IA ; les PNJ au repos restent comptés. Un décès — y compris la vieillesse naturelle des résidents persistés au-delà de 1 200 jours de jeu — ou un départ explicite libère un slot et désactive la ligne dans `world_colonists` ; la génération peut ensuite produire un remplaçant, sans dépasser la cible hebdomadaire ni le plafond. Les quatre titulaires d'ancrage et leurs successeurs élus restent protégés.
+
+`GET /healthz` et `GET /v1/world/demographics` exposent `active_npcs`, `target_npcs`, `population_cap`, `growth_start_game_day`, `growth_rate_game_days` et `growth_rate_npcs_per_period`.
+
+### Mesure de charge requise pour monter au-delà de 300
+1. **Tick LOD (Level of Detail)** :
    - Un PNJ situé à l'autre bout de la planète (ex: mine d'Anchor-Ridge) sans joueur humain à proximité ne simule pas de physique 3D à 60 Hz.
-   - Il tourne sur un **tick basse fréquence** (ex: 1 tick par minute pour mettre à jour son emploi du temps et son stock).
+   - Les PNJ éloignés sont mis à jour à basse fréquence (environ une fois par seconde au tick actuel), tandis que les PNJ proches restent mis à jour à chaque tick.
    - Seuls les PNJ dans la sphère d'action immédiate des joueurs sont interpolés en temps réel.
 2. **Frugalité Mémoire** :
-   - 300 PNJ avec état SQLite représentent environ **15 à 20 Mo de RAM** supplémentaires sur un binaire Godot headless qui n'en consomme que 800 Mo.
-   - Coût serveur CPU : quasiment nul hors sollicitation directe.
+   - L'estimation historique de **15 à 20 Mo pour 300 PNJ** n'est pas un benchmark et ne permet pas de déduire le coût à 600.
+   - Le plafond logiciel de 600 est une limite de population, pas une garantie de capacité matérielle. Avant de le remplir, mesurer RAM, CPU et durée des ticks à 300, 400, 500 puis 600 PNJ.
 
 ---
 
@@ -134,4 +139,4 @@ Le runtime Godot expose les compteurs démographiques dans `GET /healthz` et `GE
 
 Les élus sont persistés avec leur fonction afin que le mentorat et la succession survivent aux redémarrages. La migration SQLite ajoute les colonnes manquantes aux bases existantes. Selftests ciblés : `demographics_selftest.gd`, `urbanism_selftest.gd` et `trails_selftest.gd`.
 
-État vérifié après déploiement du 10 décembre 2026 : 300 résidents actifs, répartis sur huit colonies, cycle de vie actif et quatre fonctions d'ancrage configurées. La rotation des titulaires reste future : elle ne commence qu'au jour 8 640 de leur cycle de fonction.
+État vérifié sur le hub live : 310 résidents recensés au jour de jeu 211, répartis sur huit colonies, cycle de vie actif et quatre fonctions d'ancrage configurées. La croissance est ancrée à 310 au jour 211 ; la première hausse de cible de 50 est attendue au jour 323. La rotation des titulaires ne commence qu'au jour 8 640 de leur cycle de fonction.

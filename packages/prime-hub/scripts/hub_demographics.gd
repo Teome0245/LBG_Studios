@@ -1,6 +1,6 @@
 extends RefCounted
 class_name HubDemographics
-## Démographie planétaire de Scrapaltaï (71 -> 300 PNJ sur 8 colonies),
+## Démographie planétaire de Scrapaltaï (croissance hebdomadaire, plafond 600),
 ## Tick LOD (> 250 m d'un joueur humain) et cycle de vie/dynasties dès J189.
 
 const _HubPaths = preload("res://scripts/hub_paths.gd")
@@ -9,7 +9,8 @@ const HubDbScript = preload("res://scripts/hub_db.gd")
 const COHORTS_PATH := "life/generative_cohorts.json"
 const NPC_REGISTRY_PATH := "npc_registry.json"
 
-const DEFAULT_TARGET_MAX := 300
+const DEFAULT_TARGET_MAX := 600
+const DEFAULT_BASE_POPULATION := 300
 const MIN_LIFECYCLE_DAY := 189
 const LOD_ACTIVE_RADIUS_M := 250.0
 const SHUTTLE_INTERVAL_GAME_DAYS := 112
@@ -64,6 +65,8 @@ var last_sync_day: int = 0
 var last_shuttle_day: int = 0
 var lifecycle_active: bool = false
 var _next_oid: int = 50000
+var growth_start_game_day: int = 0
+var growth_start_population: int = 0
 var anchor_offices: Dictionary = {}
 const ANCHOR_OFFICES: Dictionary = {
 	"npc:core3_barman_jax": {
@@ -139,23 +142,50 @@ func setup(custom_db = null) -> bool:
 
 	_load_colonists_from_db(custom_db)
 	_load_anchor_offices(custom_db)
+	var db = custom_db if custom_db != null else HubDbScript.get_shared()
+	if db != null and db.available:
+		growth_start_game_day = int(db.meta_get("demographics.growth_start_game_day", "0"))
+		growth_start_population = int(db.meta_get("demographics.growth_start_population", "0"))
 	return true
 
 
 func calculate_target_population(game_day: int) -> int:
 	var max_cap: int = int(config.get("demographic_target", DEFAULT_TARGET_MAX))
-	var step_days: int = max(1, int(config.get("growth_rate_game_days", 7)))
-	var step_npcs: int = max(1, int(config.get("growth_rate_npcs_per_period", 10)))
+	var configured_base: int = int(config.get("demographic_base_population", DEFAULT_BASE_POPULATION))
+	var base_population: int = clampi(max(configured_base, growth_start_population), 0, max_cap)
 	if game_day <= 14:
 		return min(max_cap, 10)
 	if game_day <= 21:
 		return min(max_cap, 20)
 	if game_day <= 28:
 		return min(max_cap, 30)
-	if game_day >= 189:
-		return max_cap
-	var extra_periods: int = int(floor(float(game_day - 28) / float(step_days)))
-	return min(max_cap, 30 + extra_periods * step_npcs)
+	if game_day < MIN_LIFECYCLE_DAY:
+		var initial_step_days: int = max(1, int(config.get("initial_growth_rate_game_days", 7)))
+		var initial_step_npcs: int = max(1, int(config.get("initial_growth_rate_npcs_per_period", 10)))
+		var initial_periods: int = int(floor(float(game_day - 28) / float(initial_step_days)))
+		return mini(base_population, 30 + initial_periods * initial_step_npcs)
+	if growth_start_game_day <= 0 or game_day <= growth_start_game_day:
+		return base_population
+	var step_days: int = max(1, int(config.get("growth_rate_game_days", 112)))
+	var step_npcs: int = max(1, int(config.get("growth_rate_npcs_per_period", 50)))
+	var elapsed_periods: int = int(floor(float(game_day - growth_start_game_day) / float(step_days)))
+	return mini(max_cap, base_population + elapsed_periods * step_npcs)
+
+
+func _ensure_growth_schedule(game_day: int, active_population: int, db) -> void:
+	if growth_start_game_day > 0 and growth_start_population > 0:
+		return
+	var persisted_start := int(db.meta_get("demographics.growth_start_game_day", "0")) if db != null and db.available else 0
+	var persisted_population := int(db.meta_get("demographics.growth_start_population", "0")) if db != null and db.available else 0
+	growth_start_game_day = persisted_start if persisted_start > 0 else maxi(MIN_LIFECYCLE_DAY, game_day)
+	var configured_base: int = int(config.get("demographic_base_population", DEFAULT_BASE_POPULATION))
+	growth_start_population = persisted_population if persisted_population > 0 else maxi(configured_base, active_population)
+	growth_start_population = mini(growth_start_population, int(config.get("demographic_target", DEFAULT_TARGET_MAX)))
+	if db != null and db.available:
+		if persisted_start <= 0:
+			db.meta_set("demographics.growth_start_game_day", str(growth_start_game_day))
+		if persisted_population <= 0:
+			db.meta_set("demographics.growth_start_population", str(growth_start_population))
 
 
 func active_phase_for_day(game_day: int) -> int:
@@ -183,6 +213,29 @@ func is_npc_lod_remote(npc_pos: Vector3, human_positions: Array) -> bool:
 	for p in human_positions:
 		if p is Vector3 and npc_pos.distance_to(p) <= LOD_ACTIVE_RADIUS_M:
 			return false
+	return true
+
+
+func mark_resident_departed(
+	entities: Dictionary,
+	npc_id: String,
+	status: String = "departed",
+	custom_db = null,
+	queue_write: bool = true
+) -> bool:
+	if status not in ["deceased", "departed"] or not entities.has(npc_id):
+		return false
+	var entity: Dictionary = entities[npc_id].duplicate(true)
+	if str(entity.get("kind", "")) != "npc":
+		return false
+	entity["population_status"] = status
+	entities[npc_id] = entity
+	if colonists_by_id.has(npc_id):
+		var resident: Dictionary = colonists_by_id[npc_id]
+		resident["active"] = false
+		var db = custom_db if custom_db != null else HubDbScript.get_shared()
+		if queue_write and db != null and db.available:
+			db.enqueue([_upsert_colonist_sql(resident)])
 	return true
 
 
@@ -244,6 +297,7 @@ func _make_npc_entity(
 		"eid": eid,
 		"oid": _next_oid,
 		"kind": "npc",
+		"population_status": "alive",
 		"name": display_name,
 		"role": role,
 		"settlement_id": settlement,
@@ -279,24 +333,42 @@ func _stage_for_age(age_days: int) -> String:
 	return "elder"
 
 
-func _count_active_npcs(entities: Dictionary) -> int:
+func _count_resident_npcs(entities: Dictionary) -> int:
 	var n := 0
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
-		if str(e.get("kind", "")) == "npc" and bool(e.get("active", true)):
-			n += 1
+		if str(e.get("kind", "")) != "npc":
+			continue
+		if str(e.get("population_status", "alive")) in ["deceased", "departed"]:
+			continue
+		n += 1
 	return n
 
 
 func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom_db = null) -> Dictionary:
 	last_sync_day = max(1, game_day)
-	var target: int = calculate_target_population(last_sync_day)
-	var spawned_now := 0
 	var db = custom_db if custom_db != null else HubDbScript.get_shared()
+	var max_cap: int = max(0, int(config.get("demographic_target", DEFAULT_TARGET_MAX)))
+	var spawned_now := 0
 	var sql_batch: Array = []
 
-	# 1. Restaurer les colons déjà persistés en SQLite
+	# Persist explicit departures so vacated resident slots can be refilled.
 	for cid in colonists_by_id.keys():
+		if not entities.has(cid):
+			continue
+		var current_entity: Dictionary = entities[cid]
+		if str(current_entity.get("population_status", "alive")) not in ["deceased", "departed"]:
+			continue
+		var departed: Dictionary = colonists_by_id[cid]
+		if bool(departed.get("active", true)):
+			departed["active"] = false
+			sql_batch.append(_upsert_colonist_sql(departed))
+
+	# 1. Restaurer les colons déjà persistés en SQLite
+	var current := _count_resident_npcs(entities)
+	for cid in colonists_by_id.keys():
+		if current >= max_cap:
+			break
 		var c: Dictionary = colonists_by_id[cid]
 		if not bool(c.get("active", true)):
 			continue
@@ -315,13 +387,16 @@ func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom
 				ent["materials"] = (c["materials"] as Dictionary).duplicate(true)
 			entities[cid] = ent
 			spawned_now += 1
+			current += 1
 
-	var current := _count_active_npcs(entities)
+	current = _count_resident_npcs(entities)
+	_ensure_growth_schedule(last_sync_day, current, db)
+	var target: int = calculate_target_population(last_sync_day)
 
 	# 2. Spawner d'abord les PNJ nommés de npc_registry.json manquants
 	var reg_idx := 0
 	for item in registry_npcs:
-		if current >= target:
+		if current >= target or current >= max_cap:
 			break
 		reg_idx += 1
 		if typeof(item) != TYPE_DICTIONARY:
@@ -341,10 +416,10 @@ func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom
 		current += 1
 		spawned_now += 1
 
-	# 3. Compléter jusqu'à la cible démographique (jusqu'à 300) sur les 8 colonies
+	# 3. Compléter jusqu'à la cible démographique, sans dépasser le plafond
 	var col_idx := 1
-	var max_attempts := target + 64
-	while current < target and col_idx <= max_attempts:
+	var max_attempts := target + entities.size() + 64
+	while current < target and current < max_cap and col_idx <= max_attempts:
 		var settlement: String = settlements[(col_idx - 1) % settlements.size()]
 		var prefix: String = str(SETTLEMENT_PREFIXES.get(settlement, "sc"))
 		var cid := "npc:colonist_%s_%03d" % [prefix, col_idx]
@@ -375,6 +450,9 @@ func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom
 		"ok": true,
 		"game_day": last_sync_day,
 		"target_npcs": target,
+		"population_cap": max_cap,
+		"growth_start_game_day": growth_start_game_day,
+		"growth_start_population": growth_start_population,
 		"active_npcs": current,
 		"spawned_now": spawned_now,
 		"lifecycle_active": lifecycle_active,
@@ -407,7 +485,9 @@ func _choose_anchor_successor(entities: Dictionary, office: Dictionary) -> Strin
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
 		var npc_id: String = str(eid)
-		if str(e.get("kind", "")) != "npc" or not bool(e.get("active", true)):
+		if str(e.get("kind", "")) != "npc":
+			continue
+		if str(e.get("population_status", "alive")) in ["deceased", "departed"]:
 			continue
 		if is_anchor_npc(npc_id) or str(e.get("office_title", "")) != "":
 			continue
@@ -546,7 +626,7 @@ func _apply_anchor_offices(entities: Dictionary) -> void:
 
 func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, custom_db = null) -> Dictionary:
 	last_sync_day = max(1, game_day)
-	var current := _count_active_npcs(entities)
+	var current := _count_resident_npcs(entities)
 	if last_sync_day >= MIN_LIFECYCLE_DAY or current >= int(config.get("demographic_target", DEFAULT_TARGET_MAX)):
 		lifecycle_active = true
 	if not lifecycle_active:
@@ -554,12 +634,15 @@ func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, cus
 
 	var aged := 0
 	var retired := 0
+	var deceased := 0
 	var db = custom_db if custom_db != null else HubDbScript.get_shared()
 	var sql_batch: Array = []
 
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
-		if str(e.get("kind", "")) != "npc" or not bool(e.get("active", true)):
+		if str(e.get("kind", "")) != "npc":
+			continue
+		if str(e.get("population_status", "alive")) in ["deceased", "departed"]:
 			continue
 		var birth_d: int = int(e.get("birth_game_day", 1))
 		var age: int = max(0, last_sync_day - birth_d)
@@ -568,15 +651,20 @@ func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, cus
 			e["lifecycle_stage"] = new_stage
 			aged += 1
 		if age > NATURAL_OLD_AGE_DAYS and not is_anchor_npc(str(eid)):
-			# Renouvellement dynastique déterministe (héritier prend le relais)
-			e["birth_game_day"] = last_sync_day
-			e["lifecycle_stage"] = "apprentice"
-			retired += 1
-			if gen_mem != null and gen_mem.has_method("register_npc_lifecycle"):
-				gen_mem.register_npc_lifecycle(str(eid), "apprentice", last_sync_day, "", "heir_" + str(eid))
 			if colonists_by_id.has(eid):
-				colonists_by_id[eid]["birth_game_day"] = last_sync_day
+				mark_resident_departed(entities, str(eid), "deceased", db, false)
 				sql_batch.append(_upsert_colonist_sql(colonists_by_id[eid]))
+				deceased += 1
+				if gen_mem != null and gen_mem.has_method("record_death"):
+					gen_mem.record_death(str(eid), last_sync_day, "natural_old_age")
+			else:
+				var renewed: Dictionary = e.duplicate(true)
+				renewed["birth_game_day"] = last_sync_day
+				renewed["lifecycle_stage"] = "apprentice"
+				entities[eid] = renewed
+				retired += 1
+				if gen_mem != null and gen_mem.has_method("register_npc_lifecycle"):
+					gen_mem.register_npc_lifecycle(str(eid), "apprentice", last_sync_day, "", "heir_" + str(eid))
 
 	var shuttle_arrivals := 0
 	if last_sync_day - last_shuttle_day >= SHUTTLE_INTERVAL_GAME_DAYS:
@@ -592,6 +680,7 @@ func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, cus
 		"lifecycle_active": true,
 		"aged": aged,
 		"retired": retired,
+		"deceased": deceased,
 		"shuttle_arrivals": shuttle_arrivals,
 		"mentorings": int(anchor_office_changes["mentoring"]),
 		"office_transitions": int(anchor_office_changes["transitioned"]),
@@ -606,7 +695,9 @@ func snapshot(entities: Dictionary, game_day: int) -> Dictionary:
 	var lod_remote_count := 0
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
-		if str(e.get("kind", "")) != "npc" or not bool(e.get("active", true)):
+		if str(e.get("kind", "")) != "npc":
+			continue
+		if str(e.get("population_status", "alive")) in ["deceased", "departed"]:
 			continue
 		active_npcs += 1
 		if bool(e.get("lod_remote", false)):
@@ -619,6 +710,11 @@ func snapshot(entities: Dictionary, game_day: int) -> Dictionary:
 		"phase": active_phase_for_day(game_day),
 		"target_npcs": calculate_target_population(game_day),
 		"active_npcs": active_npcs,
+		"population_cap": max(0, int(config.get("demographic_target", DEFAULT_TARGET_MAX))),
+		"growth_start_game_day": growth_start_game_day,
+		"growth_start_population": growth_start_population,
+		"growth_rate_game_days": max(1, int(config.get("growth_rate_game_days", 112))),
+		"growth_rate_npcs_per_period": max(1, int(config.get("growth_rate_npcs_per_period", 50))),
 		"lod_remote_npcs": lod_remote_count,
 		"lifecycle_active": lifecycle_active,
 		"anchor_count": anchor_npcs.size(),
@@ -640,7 +736,7 @@ func _serialize_colonist(ent: Dictionary) -> Dictionary:
 		"pos_y": pos.y,
 		"pos_z": pos.z,
 		"birth_game_day": int(ent.get("birth_game_day", 1)),
-		"active": bool(ent.get("active", true)),
+		"active": str(ent.get("population_status", "alive")) not in ["deceased", "departed"],
 		"credits": int(ent.get("credits", 40)),
 		"materials": ent.get("materials", {}),
 	}

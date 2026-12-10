@@ -147,7 +147,7 @@ else
   run_test "Attributs Libres (FOR/DEX/END/INT/SAG) & Karma (T4C / La 4ème Prophétie)" "res://tools/t4c_attributes_selftest.gd"
   run_test "Dialogue par Mots-Clés (T4C) & Extension Territoriale Scrapaltai" "res://tools/t4c_dialogue_selftest.gd"
   run_test "Mémoire Stanford Generative Agents & Réflexion PNJ (O2/O3 Smallville)" "res://tools/generative_memory_selftest.gd"
-  run_test "Démographie Planétaire 300 PNJ, Tick LOD & Cycle de Vie (O2)" "res://tools/demographics_selftest.gd"
+  run_test "Démographie hebdomadaire jusqu'à 600 PNJ, Tick LOD & Cycle de Vie (O2)" "res://tools/demographics_selftest.gd"
   run_test "Urbanisme Émergent PNJ & Maintenance Déterministe (O2)" "res://tools/urbanism_selftest.gd"
   run_test "Pistes & Routes Procédurales & Érosion Tempête (O2)" "res://tools/trails_selftest.gd"
   run_client_test "Client Prime modulaire & Inventaire DnD" "res://tools/client_modular_selftest.gd"

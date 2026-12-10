@@ -1,10 +1,13 @@
 {
   "active_phase": 3,
-  "demographic_target": 300,
+  "demographic_target": 600,
+  "demographic_base_population": 300,
   "time_mode": "game_time",
   "time_dilation": 16.0,
-  "growth_rate_game_days": 7,
-  "growth_rate_npcs_per_period": 10,
+  "growth_rate_game_days": 112,
+  "growth_rate_npcs_per_period": 50,
+  "initial_growth_rate_game_days": 7,
+  "initial_growth_rate_npcs_per_period": 10,
   "player_bots_excluded_from_resident_census": true,
   "phases": {
     "1": {
@@ -65,7 +68,7 @@
       ]
     },
     "4": {
-      "name": "Phase 4+ : Croissance Démographique Continue (Objectif 300 PNJ)",
+      "name": "Phase 4+ : Croissance Démographique Continue (300 à 600 PNJ)",
       "duration_game_days": 189,
       "irl_duration_days": 11.8,
       "target_population": 300,
