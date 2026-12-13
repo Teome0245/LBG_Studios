@@ -131,3 +131,17 @@ packages/swg-client/usage.json
 packages/swg-client/inbox/
 packages/swg-client/capture/
 packages/swg-client/investigation.cany/
+
+# Runtime, logs, médias lourds & bruit auto-généré Godot 4.6
+logs/
+transfert_temp/
+docs/AUDIT_NOCTURNE_*.md
+packages/prime-hub/**/*.uid
+packages/prime-hub/icon.svg.import
+packages/avatar-studio-godot-v2/
+packages/compagnon-desktop/overlay/audio/orig_*_master.wav
+tools/studio_content_engine/assets/avatars/
+tools/studio_content_engine/assets/cmu_bvh/
+tools/studio_content_engine/assets/vmd/
+.vscode/extensions.json
+
