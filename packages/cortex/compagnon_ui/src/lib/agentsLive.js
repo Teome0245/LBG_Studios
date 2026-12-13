@@ -32,6 +32,7 @@ const STATUS_RANK = {
  *   metrics: Record<string, unknown>,
  *   jobs: Record<string, unknown>,
  *   campus: Record<string, unknown>,
+ *   opsHealth: Record<string, unknown>,
  *   l2PendingCount: number,
  *   ts?: number,
  * }}
@@ -73,6 +74,14 @@ export function normalizeFleet(data) {
   const metrics = body.metrics && typeof body.metrics === 'object' ? body.metrics : {}
   const jobs = body.jobs && typeof body.jobs === 'object' ? body.jobs : {}
   const campus = body.campus && typeof body.campus === 'object' ? body.campus : {}
+  const opsHealthBlock =
+    body.ops_health_pilot && typeof body.ops_health_pilot === 'object'
+      ? body.ops_health_pilot
+      : {}
+  const opsHealth =
+    opsHealthBlock.last_run && typeof opsHealthBlock.last_run === 'object'
+      ? opsHealthBlock.last_run
+      : {}
   const l2PendingCount = Number(
     team.l2_pending_count ?? metrics.team_l2_pending ?? jobs.waiting_approval_count ?? 0,
   )
@@ -83,6 +92,7 @@ export function normalizeFleet(data) {
     metrics,
     jobs,
     campus,
+    opsHealth,
     l2PendingCount: Number.isFinite(l2PendingCount) ? l2PendingCount : 0,
     ts: typeof body.ts === 'number' ? body.ts : undefined,
   }

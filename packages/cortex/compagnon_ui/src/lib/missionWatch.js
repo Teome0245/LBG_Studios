@@ -118,16 +118,28 @@ export function unwrapPilot(data) {
   return data
 }
 
-export async function fetchCampusSnapshot() {
-  const [stRes, clRes] = await Promise.all([
-    fetch('/api/pilot/team/campus/status', { headers: { Accept: 'application/json' } }),
+export async function fetchCampusStatus({ signal } = {}) {
+  const response = await fetch('/api/pilot/team/campus/status', {
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  return {
+    status: unwrapPilot(response.ok ? await response.json() : {}),
+    ok: response.ok,
+    statusCode: response.status,
+  }
+}
+
+export async function fetchCampusSnapshot({ signal } = {}) {
+  const [campus, clRes] = await Promise.all([
+    fetchCampusStatus({ signal }),
     fetch('/api/pilot/team/campus/mission/closure', {
       headers: { Accept: 'application/json' },
+      signal,
     }),
   ])
-  const status = unwrapPilot(stRes.ok ? await stRes.json() : {})
   const closure = unwrapPilot(clRes.ok ? await clRes.json() : {})
-  return { status, closure, ok: stRes.ok }
+  return { ...campus, closure }
 }
 
 /** Tokens significatifs pour détecter un respawn « même sujet ». */

@@ -6,7 +6,6 @@ import ChatFlow from '../components/ChatFlow.vue'
 import ChatInput from '../components/ChatInput.vue'
 import CompagnonBentoCockpit from '../components/CompagnonBentoCockpit.vue'
 import InfraColumn from '../components/InfraColumn.vue'
-import AgentsLivePanel from '../components/AgentsLivePanel.vue'
 import CharacterDialsPanel from '../components/CharacterDialsPanel.vue'
 import VisioCallOverlay from '../components/VisioCallOverlay.vue'
 import { useLayout } from '../composables/useLayout'
@@ -16,7 +15,6 @@ const {
   histCollapsed,
   cockpitOpen,
   infraCollapsed,
-  agentsLiveCollapsed,
   characterPanelOpen,
   closeCharacterPanel,
   visioCallOpen,
@@ -30,7 +28,7 @@ const hasConversation = computed(() => Boolean(messages.value && messages.value.
 <template>
   <!-- Layout 3 colonnes IDE Compagnon : Sidebar gauche | Centre Chat/Cards | Cockpit Bento Droit + Status Bar -->
   <div class="flex flex-col h-full w-full overflow-hidden bg-[#121316] text-slate-200">
-    <div class="flex-1 flex min-h-0 w-full overflow-hidden">
+    <div class="relative flex-1 flex min-h-0 w-full overflow-hidden">
       <!-- 1. Colonne Gauche : Compagnon DEV + New Agent / Search + Historique + Mini Topologie + Profil -->
       <LeftSidebarIde v-if="!histCollapsed" />
 
@@ -49,14 +47,6 @@ const hasConversation = computed(() => Boolean(messages.value && messages.value.
       </div>
 
       <!-- Tiroirs secondaires optionnels (ouverts depuis le menu ⋯) -->
-      <aside
-        v-if="!agentsLiveCollapsed"
-        class="hidden lg:flex w-64 glass-panel border-l border-white/6 flex-col h-full z-10 shrink-0"
-        aria-label="Agents live"
-      >
-        <AgentsLivePanel />
-      </aside>
-
       <aside
         v-if="!infraCollapsed"
         class="hidden lg:flex w-64 glass-panel border-l border-white/6 flex-col h-full z-10 shrink-0"

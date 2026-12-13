@@ -3,6 +3,7 @@
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { fetchAgentsLive } from '../lib/agentsLive.js'
+import { fetchCampusStatus } from '../lib/missionWatch.js'
 import { COMPAGNON_BUS_AGENT, listMessages } from '../lib/teamBus.js'
 import { useLayout } from './useLayout'
 
@@ -14,6 +15,9 @@ const agents = ref([])
 const metrics = ref({})
 const jobs = ref({})
 const campus = ref({})
+const campusReport = ref({})
+const campusStatusError = ref('')
+const opsHealth = ref({})
 const l2PendingCount = ref(0)
 const busMessages = ref([])
 const lastFetchAt = ref(0)
@@ -27,12 +31,16 @@ async function refresh() {
   abortCtrl = new AbortController()
   loading.value = true
   try {
-    const [snap, bus] = await Promise.all([
+    const [snap, bus, campusSnapshot] = await Promise.all([
       fetchAgentsLive({ signal: abortCtrl.signal }),
       listMessages({ limit: 12, signal: abortCtrl.signal }).catch(() => ({
         ok: false,
         messages: [],
       })),
+      fetchCampusStatus({ signal: abortCtrl.signal }).catch((e) => {
+        if (e?.name === 'AbortError') throw e
+        return { ok: false, error: e?.message || 'état Campus indisponible' }
+      }),
     ])
     if (snap.error && !snap.agents?.length) {
       error.value = snap.error
@@ -42,7 +50,17 @@ async function refresh() {
     agents.value = snap.agents || []
     metrics.value = snap.metrics || {}
     jobs.value = snap.jobs || {}
-    campus.value = snap.campus || {}
+    opsHealth.value = snap.opsHealth || {}
+    if (campusSnapshot.ok) {
+      campus.value = campusSnapshot.status || snap.campus || {}
+      campusReport.value = campus.value.last_report || {}
+      campusStatusError.value = ''
+    } else {
+      campus.value = snap.campus || {}
+      campusReport.value = {}
+      campusStatusError.value =
+        campusSnapshot.error || `HTTP ${campusSnapshot.statusCode || 'inconnu'}`
+    }
     l2PendingCount.value = snap.l2PendingCount || 0
     busMessages.value = (bus.messages || []).slice(0, 12)
     lastFetchAt.value = Date.now()
@@ -112,6 +130,9 @@ export function useAgentsLive() {
     metrics,
     jobs,
     campus,
+    campusReport,
+    campusStatusError,
+    opsHealth,
     l2PendingCount,
     busMessages,
     lastFetchAt,

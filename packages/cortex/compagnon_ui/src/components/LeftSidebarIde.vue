@@ -406,7 +406,7 @@ watch(conversationId, () => {
         <button type="button" class="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg text-slate-300 hover:bg-white/8 hover:text-white cursor-pointer" @click="toggleInfra(); profileMenuOpen = false">
           <span>🖥️</span><span>Infra LAN</span>
         </button>
-        <button type="button" class="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg text-slate-300 hover:bg-white/8 hover:text-white cursor-pointer" @click="toggleAgentsLive(); profileMenuOpen = false">
+        <button type="button" class="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg text-slate-300 hover:bg-white/8 hover:text-white cursor-pointer" @click="$router.push('/agents'); profileMenuOpen = false">
           <span>🤖</span><span>Agents Live</span>
         </button>
 

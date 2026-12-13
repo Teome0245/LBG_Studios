@@ -21,6 +21,7 @@ test('normalizeFleet unwrap + sort busy first', () => {
       team: { l2_pending_count: 2 },
       jobs: { total: 5, waiting_approval_count: 1 },
       campus: { busy_agent_count: 1 },
+      ops_health_pilot: { last_run: { decision: 'healthy', dry_run: true } },
     },
   })
   assert.equal(snap.ok, true)
@@ -29,6 +30,7 @@ test('normalizeFleet unwrap + sort busy first', () => {
   assert.equal(snap.agents[0].currentAction, 'smoke LAN')
   assert.equal(snap.l2PendingCount, 2)
   assert.equal(snap.ts, 42)
+  assert.equal(snap.opsHealth.decision, 'healthy')
 })
 
 test('normalizeFleet OkEnvelope plat + ignore sans id', () => {

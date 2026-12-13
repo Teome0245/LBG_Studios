@@ -197,7 +197,7 @@ onUnmounted(() => {
               <span>Infra LAN</span>
               <span class="text-[10px] font-mono" :class="!infraCollapsed ? 'text-teal-400' : 'text-slate-500'">{{ !infraCollapsed ? 'ON' : 'OFF' }}</span>
             </button>
-            <button type="button" class="w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/8 cursor-pointer" @click="toggleAgentsLive(); moreOpen = false">
+            <button type="button" class="w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/8 cursor-pointer" @click="$router.push('/agents'); moreOpen = false">
               <span>Agents Live</span>
               <span class="text-[10px] font-mono" :class="!agentsLiveCollapsed ? 'text-teal-400' : 'text-slate-500'">{{ !agentsLiveCollapsed ? 'ON' : 'OFF' }}</span>
             </button>
