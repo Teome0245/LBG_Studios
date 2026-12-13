@@ -1,14 +1,22 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-07  
+**Mis à jour** : 2026-12-13  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
-**Fil** : canon O1/O2/O3 — **Usine de Contenu Studio 3D (TikTok / YouTube), Virtual Avatar Studio CAS & Mode Appel Visio Lia temps réel (Palier 1, 100 % local)**.
+**Fil** : canon O1/O2/O3 — **Gladys O1 (UI Agents Live, routage LLM local `:8085`, file FIFO Claude Code `.110`) · O2 `prime-hub` `.246` (démographie 310→600 PNJ, urbanisme, routes) · Studio 3D & Win `.10` (`Soup`, `ComfyUI-GGUF`, `Gemma 4 12B 96k`)**.
 
 ---
 
-## Dernières actions réalisées (2026-11-30 / 2026-12-07)
+## Dernières actions réalisées (2026-12-07 / 2026-12-13)
+- 156. **Bilan O2 `.246` (310→600 PNJ, 96 bâtiments, 927 pistes), Validation & Commit Cortex (`AgentsLive` + Routage `:8085`), Fix Audit Nocturne `.110:8085` & Délégation Lot 4 Gladys** :
+    - **O2 `prime-hub` `.246:8787` vérifié LIVE (`a59c119`, `88a9acd`)** : Jour `252`, **310 PNJ actifs** (montée régulée vers **600 PNJ** sur 8 colonies, Tick LOD + successions 4 ancres), **96 bâtiments** émergents (`/v1/world/urbanism`), **927 cellules de routes/pistes** (`/v1/world/trails`), selftests `sim`/`db`/`demographics`/`urbanism`/`trails` **5/5 PASS**.
+    - **O1 Compagnon UI « Agents Live » (`packages/cortex/compagnon_ui/src/`)** : `AgentsPage.vue`, refonte `AgentsLivePanel.vue`, `useAgentsLive.js`, `missionWatch.js`, `agentsLive.js` — `3/3` `agentsLive.test.js` PASS.
+    - **O1 Routage & Bench LLM local `:8085` (`packages/cortex/orchestrator/team/` + `infra/scripts/` + `docs/local_llm_*`)** : alignement `llama.cpp :8085` (`.110` et `.10`), `reason_llm.py`, `ollama_audit.py`, `campus_conductor.py`, `run_local_llm_bench.py` — `ruff check` **All checks passed!**, `35/35` pytest orchestrator PASS.
+    - **Fix sonde audit nocturne (`tools/nocturnal_gladys_auditor.py`)** : bascule `.110:11434/api/tags` → `.110:8085/v1/models` (`Llama.cpp Heavy`).
+    - **Win `.10` & File Claude Code `.110`** : `ComfyUI :8188` opérationnel avec `UnetLoaderGGUF` (`z_image_turbo-Q4_K_M.gguf`) + `Soup v0.71.3` ; `.110:8085` en `64k` (`API_TIMEOUT_MS=1800000`) avec **Lot 4** (`docs/handoff_claude_gladys_win10_exec_and_queue.md`) en cours d'exécution via `tools/claude_queue_runner.py`.
+    - **Prochaines actions** : (1) Revue & CI du Lot 4 Gladys + fix `t4c_dialogue_selftest.gd`, puis déploiement CT `.100` (`deploy_compagnon_100.sh --smoke`) ; (2) Conception/mise en œuvre Gladys « LLM-First borné » (10 méta-outils + validation 1-clic) + évolution QG `AgentsPage.vue` ; (3) Test Qwen4 (`Q3_K_XL` / `IQ3_XXS`) sur `.10:8086` (`BENCH_QWEN4_WIN10.cmd`).
+
 - 155. **Audit PNJ `.246`, Hygiène Contexte Cline/Claude (`.clineignore`), Loader `custom_poses/*.json` & Pont Casting Live `.246` → Studio 3D** :
     - **Hygiène contexte `.110:8085` (`.clineignore`)** : ajout de `.clineignore` à la racine du monorepo (exclusion `.godot/`, `output/`, `assets/`, `.vrm/.glb/.mp4/.gguf`, `packages/prime-hub/data/`, `packages/prime-client/`) ; audit confirmé de `~/.claude/settings.json` (`CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768`, `CLAUDE_CODE_DISABLE_THINKING=1`, `--bare --strict-mcp-config` prioritaire) et `~/.cline/data/globalState.json` (`contextWindow=32768` sur `.110:8085/v1`).
     - **Loader générique de poses JSON (`packages/avatar-studio-godot/scripts/custom_pose_loader.gd` + `custom_poses/studio_wave_example.json` + `README.md`)** : scan auto `res://custom_poses/*.json` & `user://custom_poses/*.json`, bouton `🔄` à chaud dans la sidebar + action `:8790` `reload_custom_poses`, compatibilité automatique VRM 0.x & 1.0 + IK pieds au sol optionnel.

@@ -64,7 +64,7 @@ def audit_round():
         ("Cockpit UI (.100:8093)", "http://192.168.0.100:8093/pilot/"),
         ("Prime Hub Godot G5+ (.246:8787)", "http://192.168.0.246:8787/healthz"),
         ("MCP Healthz (.100:8766)", "http://192.168.0.100:8766/healthz"),
-        ("Ollama Heavy (.110:11434)", "http://192.168.0.110:11434/api/tags"),
+        ("Llama.cpp Heavy (.110:8085)", "http://192.168.0.110:8085/v1/models"),
         ("Ollama Light (.111:11434)", "http://192.168.0.111:11434/api/tags"),
     ]
 
