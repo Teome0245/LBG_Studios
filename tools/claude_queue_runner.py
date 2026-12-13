@@ -175,12 +175,19 @@ def run_task(
     log_file.write_text(log_text, encoding="utf-8")
 
     ok = proc.returncode == 0 and verify_ok
-    task["status"] = "done" if ok else "failed"
-    task["finished_at"] = _now_iso()
-    task["exit_code"] = proc.returncode
-    task["verify_ok"] = verify_ok
-    save_queue(queue_data, queue_path)
-    print(f"[{_now_iso()}] Fin tâche {tid} -> {task['status']} (log: {log_file})", flush=True)
+    # Recharge la file depuis le disque pour ne jamais écraser une tâche ajoutée pendant le run.
+    latest_data = load_queue(queue_path)
+    target_task = next((t for t in latest_data.get("tasks", []) if t.get("id") == tid), None)
+    if target_task is None:
+        target_task = task
+        latest_data.setdefault("tasks", []).append(target_task)
+    target_task["status"] = "done" if ok else "failed"
+    target_task["finished_at"] = _now_iso()
+    target_task["exit_code"] = proc.returncode
+    target_task["verify_ok"] = verify_ok
+    target_task["log_file"] = str(log_file.relative_to(REPO_ROOT))
+    save_queue(latest_data, queue_path)
+    print(f"[{_now_iso()}] Fin tâche {tid} -> {target_task['status']} (log: {log_file})", flush=True)
     return ok
 
 

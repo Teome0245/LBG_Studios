@@ -77,6 +77,7 @@ Start-Sleep -Seconds 2
     "-ctk", "q4_0",
     "-ctv", "q4_0",
     "--cache-reuse", "256",
+    "--sleep-idle-seconds", "300",
     "--jinja"
 )
 
