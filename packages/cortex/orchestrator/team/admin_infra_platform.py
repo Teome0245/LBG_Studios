@@ -66,6 +66,15 @@ def platform_host_specs() -> list[dict[str, Any]]:
     ).rstrip("/")
     hub_health = f"{hub_base}/healthz"
     orch_url = os.environ.get("LBG_ORCHESTRATOR_URL", f"http://{ip140}:8010").strip().rstrip("/")
+    heavy_llm_base = (
+        os.environ.get("LBG_REASON_HEAVY_BASE_URL", "").strip()
+        or f"http://{ip110}:8085/v1"
+    ).rstrip("/")
+    heavy_llm_probe = (
+        {"kind": "llama_server", "url": f"{heavy_llm_base[:-3]}/health"}
+        if heavy_llm_base.endswith("/v1")
+        else {"kind": "ollama_tags", "url": f"{heavy_llm_base}/api/tags"}
+    )
 
     # .112 décommissionné — sonde uniquement si LBG_ATLAS_PROBE_FRONT_LEGACY=1 (rollback).
     probe_front_legacy = os.environ.get("LBG_ATLAS_PROBE_FRONT_LEGACY", "0").strip().lower() in (
@@ -78,16 +87,14 @@ def platform_host_specs() -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = [
         {
             "id": "llm_heavy_110",
-            "label": "Ollama heavy (CT 110 / .110)",
+            "label": "LLM heavy (CT 110 / .110)",
             "host": ip110,
             "perimeter_id": "110",
             "role": "llm_heavy",
             "required": True,
-            "ollama_primary": True,
+            "ollama_primary": False,
             "ollama_tier": "heavy",
-            "probes": [
-                {"kind": "ollama_tags", "url": f"http://{ip110}:11434/api/tags"},
-            ],
+            "probes": [heavy_llm_probe],
         },
         {
             "id": "llm_light_111",
@@ -482,7 +489,7 @@ def audit_admin_infra_platform() -> dict[str, Any]:
             "111 light KO — vérifier CT ollama-light sur Proxmox 200 ; router/json basculent en failover 110."
         )
     if not any(h.get("id") == "llm_heavy_110" and h.get("ok") for h in hosts):
-        recommendations.append("110 heavy KO — vérifier CT 110 ollama-110 sur Proxmox 201.")
+        recommendations.append("110 heavy KO — vérifier le service défini par LBG_REASON_HEAVY_BASE_URL.")
     if not any(h.get("id") == "executor_141" and h.get("ok") for h in hosts):
         recommendations.append(
             "141 executor : vérifier CT lbg-executor (SSH :22) et service lbg-lan-executor (poll Team WSL)."
@@ -504,14 +511,22 @@ def audit_admin_infra_platform() -> dict[str, Any]:
 
     ip140 = _host_ip("LBG_LAN_HOST_CORE", "192.168.0.140")
     orch_url = os.environ.get("LBG_ORCHESTRATOR_URL", f"http://{ip140}:8010").strip().rstrip("/")
+    heavy_model = os.environ.get(
+        "LBG_REASON_HEAVY_SINGLE_MODEL",
+        "huihui_ai/qwen3-coder-abliterated:30b",
+    ).strip()
+    heavy_url = (
+        os.environ.get("LBG_REASON_HEAVY_BASE_URL", "").strip()
+        or "http://192.168.0.110:8085/v1"
+    ).rstrip("/")
     topology = {
-        "llm_heavy": "192.168.0.110:11434 (CT ollama, code=qwen3-coder-abliterated:30b, pm/dialogue=gemma-4-abliterated:12b-qat, forge=E4b-qat)",
+        "llm_heavy": f"{heavy_url} (modèle lourd unique : {heavy_model})",
         "llm_light": "192.168.0.111:11434 (NUC CT, Clean qwen3.5:2B / Fast qwen3.5:0.8B)",
         "pilot": "192.168.0.140:8080 (Nginx Pilot canonique — proxy API locale)",
         "lan_executor": "192.168.0.141 (CT lbg-executor — poll /v1/team/wsl/poll, remplace WSL .10)",
         "lan_hands": "192.168.0.143 (VM lbg-omarchy — agent_ia_linux :5005, inbox /var/lib/lbg-hands/inbox)",
         "front_legacy": "décommissionné (.112 retiré — Pilot Nginx = .140:8080)",
-        "routing": "LBG_REASON_LIGHT_BASE_URL → 111 ; LBG_REASON_LOCAL_BASE_URL → 110",
+        "routing": "Profils heavy → LBG_REASON_HEAVY_BASE_URL / LBG_REASON_HEAVY_SINGLE_MODEL ; profils light → 111",
         "wsl_bridge": f"{orch_url}/v1/team/wsl/health",
     }
 

@@ -810,6 +810,9 @@ def _coffee_utility_ok(role: str, utility_key: str) -> tuple[bool, str]:
         if res.get("ok") is not True:
             continue
         ctx = t.context or {}
+        task_utility_key = str(ctx.get("utility_key") or res.get("utility_key") or "").strip()
+        if task_utility_key and task_utility_key != utility_key:
+            continue
         if ctx.get("_campus_coffee_fill") or ctx.get("_campus_mission_id"):
             return False, f"recent_success:{utility_key}"
         if role == "qa" and utility_key in ("qa_smoke", "qa_godot_owners"):
@@ -822,11 +825,34 @@ def _coffee_spawn_proposals(
     *,
     reserved_agents: set[str],
     slots_left: int,
+    skipped: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
+    def record_skip(
+        reason: str,
+        *,
+        playbook: dict[str, Any] | None = None,
+        score_info: dict[str, Any] | None = None,
+    ) -> None:
+        if skipped is None:
+            return
+        item: dict[str, Any] = {"reason": reason}
+        if playbook:
+            item["role"] = playbook.get("role")
+            item["utility_key"] = playbook.get("utility_key")
+        if score_info:
+            item["score"] = score_info.get("score")
+            item["score_why"] = score_info.get("why")
+        skipped.append(item)
+
     global _last_coffee_spawn_ts
-    if not coffee_fill_enabled() or slots_left <= 0 or coffee_max_spawn() <= 0:
+    if not coffee_fill_enabled():
+        record_skip("disabled")
+        return []
+    if slots_left <= 0 or coffee_max_spawn() <= 0:
+        record_skip("no_capacity")
         return []
     if _last_coffee_spawn_ts and (time.time() - _last_coffee_spawn_ts) < coffee_cooldown_s():
+        record_skip("global_cooldown")
         return []
     coffee_ids = {
         str(n.get("agent_id") or "")
@@ -834,6 +860,10 @@ def _coffee_spawn_proposals(
         if n.get("reason") == "coffee_available"
     }
     if len(coffee_ids) < coffee_min():
+        record_skip(
+            "not_enough_idle",
+            score_info={"score": len(coffee_ids), "why": f"min={coffee_min()}"},
+        )
         return []
 
     from team import playbook_scores
@@ -846,19 +876,24 @@ def _coffee_spawn_proposals(
         if len(proposals) >= min(coffee_max_spawn(), slots_left):
             break
         if not score_info.get("eligible", True):
+            record_skip("score_ineligible", playbook=pb, score_info=score_info)
             continue
         match_id = next((aid for aid in pb["agent_ids"] if aid in coffee_ids and aid not in reserved_agents), None)
         if not match_id:
+            record_skip("no_idle_agent", playbook=pb, score_info=score_info)
             continue
         role = str(pb["role"])
         allow = roles_allowlist()
         if allow is not None and role not in allow:
+            record_skip("role_not_allowlisted", playbook=pb, score_info=score_info)
             continue
         if _recent_coffee_fill_for_role(role):
+            record_skip("role_cooldown", playbook=pb, score_info=score_info)
             continue
         util_key = str(pb.get("utility_key") or role)
         util_ok, util_why = _coffee_utility_ok(role, util_key)
         if not util_ok:
+            record_skip(util_why, playbook=pb, score_info=score_info)
             continue
         ctx = dict(pb["context"])
         ctx["utility_key"] = util_key
@@ -995,12 +1030,16 @@ def conduct(*, dry_run: bool = False, max_starts_override: int | None = None) ->
         and not mission_snap.get("dry_run")
     )
     coffee_proposals: list[dict[str, Any]] = []
+    coffee_skipped: list[dict[str, Any]] = []
     if not mission_blocks_coffee:
         coffee_proposals = _coffee_spawn_proposals(
             idle_notes,
             reserved_agents=reserved_agents,
             slots_left=min(max(0, slots - len(candidates)), max(0, starts_budget - len(candidates))),
+            skipped=coffee_skipped,
         )
+    else:
+        coffee_skipped.append({"reason": "mission_open"})
 
     started: list[dict[str, Any]] = []
     spawned: list[dict[str, Any]] = []
@@ -1072,6 +1111,7 @@ def conduct(*, dry_run: bool = False, max_starts_override: int | None = None) ->
         "slots_free": slots,
         "candidates": candidates,
         "coffee_proposals": coffee_proposals if dry_run else spawned,
+        "coffee_skipped": coffee_skipped[:20],
         "coffee_fill": {
             "enabled": coffee_fill_enabled(),
             "min_coffee": coffee_min(),

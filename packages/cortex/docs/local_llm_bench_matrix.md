@@ -8,7 +8,39 @@ Comparer les modèles locaux LBG sur les usages prioritaires :
 - routage agentique
 - JSON / actions structurées
 
-Corpus courant : `docs/local_llm_bench_prompts.json` (`v2`, plus proche des cas réels LBG).
+Corpus courant : `docs/local_llm_bench_prompts.json` (`v1`, cas minimaux reproductibles LBG).
+
+Runner : `infra/scripts/run_local_llm_bench.py`.
+
+Exemple :
+
+```bash
+python infra/scripts/run_local_llm_bench.py \
+  --base-url http://192.168.0.111:11434 \
+  --model huihui_ai/qwen3.5-abliterated:2B \
+  --repeats 3 --pause-s 1 \
+  --output tmp/local_llm_bench/qwen2b.json
+```
+
+Le rapport contient la sonde `/v1/models`, la latence totale, les tokens
+d'entrée/sortie et le débit de sortie estimé. Les serveurs qui n'exposent pas
+`usage` gardent le débit à zéro plutôt que d'inventer une mesure.
+
+### Premier relevé `.111`
+
+Le 10/12/2026, `huihui_ai/qwen3.5-abliterated:2B` a répondu aux 4 prompts
+du corpus en mode séquentiel (`max_tokens=96`, une répétition) :
+
+| prompt | latence totale | débit sortie |
+|---|---:|---:|
+| router-001 | 12,750 s | 7,529 tok/s |
+| json-001 | 9,249 s | 10,380 tok/s |
+| reason-001 | 8,873 s | 10,819 tok/s |
+| code-001 | 9,211 s | 10,422 tok/s |
+
+Les réponses ont été reçues (`4/4`). Ce relevé mesure la performance, pas la
+qualité fonctionnelle; le plafond de 96 tokens tronque volontairement les
+réponses longues.
 
 ## Dimensions de score
 

@@ -247,6 +247,47 @@ def test_campus_utility_skips_recent_qa(monkeypatch: pytest.MonkeyPatch) -> None
     assert "recent" in why
 
 
+def test_campus_utility_cooldown_is_scoped_to_playbook(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LBG_TEAM_CAMPUS_CONDUCTOR_COFFEE_UTILITY_S", "21600")
+    task = team_store.create_task(
+        role="pm",
+        objective="Brief PM récent",
+        actor_id="test:utility",
+        approval_required=False,
+        context={"_campus_coffee_fill": True, "utility_key": "pm_brief"},
+    )
+    team_store.update_task(task.id, status="done", result={"ok": True})
+
+    assert campus_conductor._coffee_utility_ok("pm", "pm_brief") == (False, "recent_success:pm_brief")
+    assert campus_conductor._coffee_utility_ok("pm", "other_pm_playbook") == (True, "ok")
+
+
+def test_campus_report_explains_coffee_global_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LBG_TEAM_CAMPUS_CONDUCTOR_COFFEE_FILL", "1")
+    monkeypatch.setattr(campus_conductor, "last_mission", lambda: {})
+    monkeypatch.setattr(
+        campus_conductor,
+        "analyze_idle",
+        lambda _snap=None: [
+            {"agent_id": "studio_qa_argus", "reason": "coffee_available", "location": "zone_coffee"},
+            {"agent_id": "studio_ops_hephaistos", "reason": "coffee_available", "location": "zone_coffee"},
+            {"agent_id": "studio_pm_themis", "reason": "coffee_available", "location": "zone_coffee"},
+        ],
+    )
+    monkeypatch.setattr(campus_conductor, "_queued_tasks", lambda: [])
+    monkeypatch.setattr(campus_conductor, "_running_tasks", lambda: [])
+    monkeypatch.setattr(campus_conductor, "_busy_agent_ids", lambda _running: set())
+    campus_conductor._last_coffee_spawn_ts = 9_999_999_999.0
+
+    client = TestClient(app)
+    response = client.post("/v1/team/campus/conduct", json={"dry_run": True, "max_starts": 1})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["coffee_proposals"] == []
+    assert body["coffee_skipped"] == [{"reason": "global_cooldown"}]
+
+
 def test_campus_skips_waiting_plan_deps(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """depends_on non done dans plan_evolutions.json → pas d'autorun."""
     import json

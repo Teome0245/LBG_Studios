@@ -20,8 +20,12 @@ def test_perimeter_includes_111_light() -> None:
 
 def test_platform_specs_dual_llm_labels(monkeypatch) -> None:
     monkeypatch.delenv("LBG_ATLAS_PROBE_FRONT_LEGACY", raising=False)
+    monkeypatch.setenv("LBG_REASON_HEAVY_BASE_URL", "http://192.168.0.110:8085/v1")
     specs = {s["id"]: s for s in platform_host_specs()}
     assert specs["llm_heavy_110"]["ollama_tier"] == "heavy"
+    assert specs["llm_heavy_110"]["probes"] == [
+        {"kind": "llama_server", "url": "http://192.168.0.110:8085/health"}
+    ]
     assert specs["llm_light_111"]["ollama_tier"] == "light"
     assert "front_legacy_112" not in specs
     assert specs["hands_143"]["required"] is True

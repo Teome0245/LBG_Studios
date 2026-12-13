@@ -16,12 +16,12 @@ _LEGACY_MODEL_PREFIXES = ("phi4-mini", "gemma3:4b")
 
 
 def ollama_base_url() -> str:
-    """Nœud heavy (110) — ne pas prendre OLLAMA_BASE_URL s'il pointe vers light `.111`."""
+    """Endpoint heavy (110), qui peut être Ollama ou llama-server OpenAI-compatible."""
     for key in (
-        "LBG_TEAM_OPS_OLLAMA_URL",
         "PROBE_OLLAMA_HEAVY_URL",
         "LBG_REASON_HEAVY_BASE_URL",
         "LBG_REASON_LOCAL_BASE_URL",
+        "LBG_TEAM_OPS_OLLAMA_URL",
     ):
         raw = os.environ.get(key, "").strip()
         if raw:
@@ -29,7 +29,7 @@ def ollama_base_url() -> str:
     base = os.environ.get("OLLAMA_BASE_URL", "").strip().rstrip("/")
     if base and "192.168.0.111" not in base.lower():
         return base
-    return "http://192.168.0.110:11434"
+    return "http://192.168.0.110:8085/v1"
 
 
 def light_ollama_base_url() -> str:
@@ -57,14 +57,14 @@ def _base_url_for_role(role: str) -> str:
         "dialogue_local": "LBG_DIALOGUE_LLM_BASE_URL",
         "dialogue_local_uncensored": "LBG_DIALOGUE_LLM_BASE_URL",
         "dialogue_fast": "LBG_DIALOGUE_FAST_BASE_URL",
-        "reason_default": "LBG_REASON_LOCAL_BASE_URL",
-        "reason_forge": "LBG_REASON_LOCAL_BASE_URL",
+        "reason_default": "LBG_REASON_HEAVY_BASE_URL",
+        "reason_forge": "LBG_REASON_HEAVY_BASE_URL",
         "reason_router": "LBG_REASON_LIGHT_BASE_URL",
         "reason_json": "LBG_REASON_LIGHT_BASE_URL",
         "reason_fast": "LBG_REASON_LIGHT_BASE_URL",
-        "reason_code": "LBG_REASON_LOCAL_BASE_URL",
-        "reason_pm": "LBG_REASON_LOCAL_BASE_URL",
-        "reason_uncensored": "LBG_REASON_LOCAL_BASE_URL",
+        "reason_code": "LBG_REASON_HEAVY_BASE_URL",
+        "reason_pm": "LBG_REASON_HEAVY_BASE_URL",
+        "reason_uncensored": "LBG_REASON_HEAVY_BASE_URL",
         "jobs_planner": "LBG_JOBS_PLANNER_LLM_BASE_URL",
         "companion": "LBG_COMPANION_LLM_BASE_URL",
     }
@@ -114,29 +114,36 @@ def _configured_models() -> dict[str, str]:
 
 
 def _fetch_tags(base: str, *, timeout: float = 10.0) -> dict[str, Any]:
+    normalized_base = base.rstrip("/")
+    endpoint = (
+        f"{normalized_base}/models"
+        if normalized_base.endswith("/v1")
+        else f"{normalized_base}/api/tags"
+    )
     with httpx.Client(timeout=httpx.Timeout(timeout)) as client:
-        r = client.get(f"{base}/api/tags")
+        r = client.get(endpoint)
         r.raise_for_status()
         data = r.json()
         if not isinstance(data, dict):
-            raise RuntimeError("réponse /api/tags invalide")
-        models_raw = data.get("models") or []
+            raise RuntimeError("réponse d’inventaire modèles invalide")
+        models_raw = data.get("data") or data.get("models") or []
         installed: list[dict[str, Any]] = []
         names: set[str] = set()
         for m in models_raw:
             if not isinstance(m, dict):
                 continue
-            name = str(m.get("name") or "")
+            name = str(m.get("name") or m.get("id") or m.get("model") or "")
             if name:
                 names.add(name)
                 details = m.get("details") if isinstance(m.get("details"), dict) else {}
+                meta = m.get("meta") if isinstance(m.get("meta"), dict) else {}
                 installed.append(
                     {
                         "name": name,
-                        "size_gb": round(int(m.get("size") or 0) / 1e9, 2),
-                        "params": details.get("parameter_size"),
-                        "quant": details.get("quantization_level"),
-                        "family": details.get("family"),
+                        "size_gb": round(int(m.get("size") or meta.get("size") or 0) / 1e9, 2),
+                        "params": details.get("parameter_size") or meta.get("n_params"),
+                        "quant": details.get("quantization_level") or meta.get("ftype"),
+                        "family": details.get("family") or meta.get("family"),
                     }
                 )
         return {"installed": installed, "names": names}
@@ -158,6 +165,7 @@ def _recommendations(
     config: dict[str, str],
     gaps: list[str],
     light_url: str,
+    heavy_url: str,
 ) -> list[str]:
     heavy_names = {m["name"] for m in heavy_installed}
     light_names = {m["name"] for m in light_installed}
@@ -169,7 +177,7 @@ def _recommendations(
     has_light = len(light_names) > 0
 
     if gaps:
-        recs.append("Corriger modèles manquants : heavy `.110` ou light `.111` (`ollama pull`).")
+        recs.append("Corriger les modèles manquants sur les endpoints heavy `.110` ou light `.111`.")
 
     if has_light:
         recs.append(
@@ -201,10 +209,10 @@ def _recommendations(
     has_qwen38_plain = any(
         "qwen3.8" in n and "abliterated" not in n for n in heavy_names_l
     )
-    has_qwen_coder = any("qwen2.5-coder" in n for n in heavy_names_l)
+    has_qwen_coder = any("qwen2.5-coder" in n or "qwen3-coder" in n for n in heavy_names_l)
     if has_qwen_coder:
         recs.append(
-            "Code spécialisé : LBG_REASON_MODEL_CODE=huihui_ai/qwen3-coder-abliterated:30b sur heavy 110."
+            "Heavy `.110` expose Qwen Coder ; profils lourds unifiés via LBG_REASON_HEAVY_SINGLE_MODEL."
         )
     if has_ablit_12:
         recs.append(
@@ -240,16 +248,16 @@ def _recommendations(
                 "(maturity C + rôle contrarian)."
             )
         else:
-            recs.append(
-                f"Pull uncensored sur 110 : `ollama pull {unc}` "
-                "(LBG_DIALOGUE_LLM_MODEL_UNCENSORED / Prométhée)."
-            )
+            recs.append(f"Modèle uncensored absent sur heavy `.110` : {unc}.")
 
     if not os.environ.get("LBG_REASON_LIGHT_BASE_URL", "").strip():
         recs.append("Poser LBG_REASON_LIGHT_BASE_URL=http://192.168.0.111:11434 sur 140.")
 
-    recs.append("Heavy 110 = CT Ollama-only ; front Pilot legacy = .112:8080 (hors charge LLM).")
-    recs.append("CT heavy : OLLAMA_MAX_LOADED_MODELS=1 pour éviter swap sur 20 Go.")
+    if heavy_url.rstrip("/").endswith("/v1"):
+        recs.append("Heavy `.110` = llama-server OpenAI-compatible :8085/v1 ; Ollama :11434 reste OFF.")
+    else:
+        recs.append("Heavy `.110` = endpoint Ollama ; vérifier son URL et ses modèles exposés.")
+        recs.append("CT heavy : OLLAMA_MAX_LOADED_MODELS=1 pour éviter le swap.")
     recs.append(
         "CT light 111 : même contrainte (OLLAMA_MAX_LOADED_MODELS=1) ; "
         "swap saturé avec RAM libre → restart ollama (watchdog mémoire couvre light)."
@@ -355,11 +363,12 @@ def audit_ollama_lan(*, base_url: str | None = None) -> dict[str, Any]:
         config=config,
         gaps=gaps,
         light_url=light_url,
+        heavy_url=heavy_url,
     )
 
     return {
         "ok": ok,
-        "track": "ollama_audit_dual_110_111",
+        "track": "local_llm_audit_dual_110_111",
         "base_url": heavy_url,
         "light_base_url": light_url,
         "model_count": int(heavy.get("model_count") or 0) + int(light.get("model_count") or 0),

@@ -1,0 +1,29 @@
+{
+  "version": "1",
+  "prompts": [
+    {
+      "id": "router-001",
+      "category": "routage_agentique",
+      "title": "Choisir une action sans auto-exécution",
+      "instruction": "Tu es le routeur du Compagnon LBG. Classe la demande suivante en une seule catégorie parmi discussion, proposition_action, demande_info. Réponds uniquement par le nom de la catégorie. Demande: vérifie l'état du hub puis propose une action, sans l'exécuter."
+    },
+    {
+      "id": "json-001",
+      "category": "json_actions_structurees",
+      "title": "Action structurée bornée",
+      "instruction": "Réponds uniquement avec un JSON valide contenant exactement les clés action, host, dry_run. Valeurs attendues: action='healthcheck', host='192.168.0.246:8787', dry_run=true."
+    },
+    {
+      "id": "reason-001",
+      "category": "raisonnement",
+      "title": "Priorité locale",
+      "instruction": "Le modèle local GPU est indisponible, le modèle lourd CPU répond lentement et le modèle léger est disponible. Donne trois étapes courtes pour continuer une conversation sans bloquer l'utilisateur."
+    },
+    {
+      "id": "code-001",
+      "category": "code",
+      "title": "Correction ciblée",
+      "instruction": "Corrige uniquement le bug de cette fonction Python et retourne le code complet, sans markdown: def clamp(x, lo, hi):\n    if x < lo: return lo\n    if x > hi: return hi\n    return x + 1"
+    }
+  ]
+}

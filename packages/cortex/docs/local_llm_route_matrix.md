@@ -19,8 +19,10 @@ Une seule matrice pour **Cursor**, **Cline**, **Team (Atlas, Thémis, …)** et 
 
 **Ne pas réintroduire `gemma3:4b` sur 111.**
 
-**Heavy code/PM/dialogue** : `huihui_ai/gemma-4-abliterated:12b` (plafond ≤12B, qualité code).  
-Garde-fous présentation = maturité **A/B/C** (prompts).  
+**Team REASON heavy `.110`** : `llama-server :8085/v1`, Ollama `:11434` OFF. Le service expose actuellement
+`huihui_ai/qwen3-coder-abliterated:30b`; `LBG_REASON_HEAVY_SINGLE_MODEL` unifie les profils lourds sur ce modèle.
+Cette configuration privilégie la disponibilité au détriment de la spécialisation PM/dialogue/forge.
+Garde-fous de présentation = maturité **A/B/C** (prompts).
 Legacy disque OK : `huihui_ai/qwen3.5-abliterated:9b`, `huihui_ai/Qwen3.8-abliterated:27b`, `qwen2.5:3b`, `llama3.2:3b` — **plus routés**.  
 `gemma4:e2b` (censuré) : **retiré** de `.111` (2026-10-01) — remplacé par `huihui_ai/gemma-4-abliterated:e2b`.
 
@@ -40,14 +42,14 @@ Tags **Ollama natifs `huihui_ai/*`** préférés aux pulls `hf.co/HauhauCS/...` 
 Pull :
 
 ```bash
-# .110
-ollama pull huihui_ai/gemma-4-abliterated:12b
-ollama pull huihui_ai/gemma-4-abliterated:e2b
 # .111
 ollama pull huihui_ai/qwen3.5-abliterated:2B
 ollama pull huihui_ai/qwen3.5-abliterated:0.8B
 ollama pull huihui_ai/gemma-4-abliterated:e2b
 ```
+
+Sur `.110`, ne pas lancer `ollama pull` : Ollama est volontairement arrêté; le modèle heavy actif est servi par
+`llama-server`. Pour changer ce modèle, ajuster la configuration du serveur et `LBG_REASON_HEAVY_SINGLE_MODEL`.
 
 ---
 
@@ -56,7 +58,7 @@ ollama pull huihui_ai/gemma-4-abliterated:e2b
 | Hôte | Rôle | Modèles routés |
 |------|------|----------------|
 | **`.10` Turbo GPU** *(opportuniste — RTX 3060 12 Go)* | Accélération Compagnon, Visio & Gladys quand le poste Windows `.10` est allumé (`llama-server :8085/v1` CUDA, Ollama OFF sur `.10`, `--sleep-idle-seconds 300`, circuit-breaker 120 s ; installeur `tools/llama_win10/INSTALL_LLAMA_SERVER_WIN10.cmd`) | `huihui_ai/gemma-4-abliterated:E4b-qat` (`gemma4-e4b-96k:latest`, ~74,8 tok/s, 0 bug manifeste Ollama) |
-| **110** heavy | code (`llama-server` natif **`:8085`**, 32k ctx — Ollama `.110` OFF pour sanctuariser 29,6 Go RAM) — **CPU only** | `huihui_ai/qwen3-coder-abliterated:30b` (code MoE, ~14,7 t/s en `llama-server`), `huihui_ai/gemma-4-abliterated:12b-qat` (PM/dialogue) |
+| **110** heavy | Team REASON via `llama-server :8085/v1` (CPU only; Ollama `:11434` OFF) | Modèle unique actif `huihui_ai/qwen3-coder-abliterated:30b`, partagé entre tous les profils REASON heavy |
 | **111** light (NUC) | H24 délestage latence / **Compagnon LAB** / PNJ (`:11434`) | **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill & fallback H24 de `.10` via `LBG_OLLAMA_E4B_HOST=111`), **`prime-npc:custom`** (PNJ Tier 1), **`lfm3`** (1.7B), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
 
 ### Mode Turbo GPU opportuniste (`.10` RTX 3060) & Circuit-Breaker (`local_llm_provider.py` + `gladys_agent_loop.py`)
@@ -77,14 +79,9 @@ Déployé sur CT `.100` (`/opt/orchestrateur/.env`), validé par `packages/corte
 | `router` / Clean | `LBG_REASON_MODEL_ROUTER` | `huihui_ai/qwen3.5-abliterated:2B` | 111 |
 | `json` / Clean | `LBG_REASON_MODEL_JSON` | `huihui_ai/qwen3.5-abliterated:2B` | 111 |
 | `fast` | `LBG_REASON_MODEL_FAST` | `huihui_ai/qwen3.5-abliterated:0.8B` | 111 |
-| `forge` | `LBG_REASON_MODEL_FORGE` | `huihui_ai/gemma-4-abliterated:E4b-qat` | 110 |
-| `default` | `LBG_REASON_LOCAL_MODEL` | `huihui_ai/gemma-4-abliterated:E4b-qat` | 110 |
-| `chill` | `LBG_REASON_MODEL_CHILL` | `huihui_ai/gemma-4-abliterated:E4b-qat` | 110 |
-| `code` | `LBG_REASON_MODEL_CODE` | `huihui_ai/qwen3-coder-abliterated:30b` | 110 |
-| `pm` | `LBG_REASON_MODEL_PM` | `huihui_ai/gemma-4-abliterated:12b-qat` | 110 |
-| `dialogue` | `LBG_REASON_MODEL_DIALOGUE` | `huihui_ai/gemma-4-abliterated:12b-qat` | 110 |
-| `uncensored` | `LBG_REASON_MODEL_UNCENSORED` | même tag heavy (`:12b-qat`) | 110 |
-| `chill` / Philo | `LBG_REASON_MODEL_CHILL` | `huihui_ai/gemma-4-abliterated:E4b-qat` | 110 |
+| Profils heavy (`default`, `forge`, `code`, `pm`, `dialogue`, `uncensored`, `chill`) | `LBG_REASON_HEAVY_SINGLE_MODEL` | `huihui_ai/qwen3-coder-abliterated:30b` | 110 · `llama-server :8085/v1` |
+
+`LBG_REASON_HEAVY_SINGLE_MODEL` remplace les variables de modèle individuelles pour ces profils; les profils light restent sur `.111`.
 
 ### Dialogue maturité + Prométhée
 
@@ -95,7 +92,7 @@ Déployé sur CT `.100` (`/opt/orchestrateur/.env`), validé par `packages/corte
 | Dual-modèle (legacy) | si `LBG_DIALOGUE_LLM_MODEL_UNCENSORED` posé → option B (C → 2e tag) |
 | Agent Team **Prométhée** | rôle `contrarian` → profil REASON `uncensored` |
 
-Failover light → heavy : `LBG_REASON_LIGHT_FAILOVER_HEAVY=1` + `LBG_REASON_LIGHT_FAILOVER_MODEL=huihui_ai/gemma-4-abliterated:e2b`.
+Failover light → heavy : `LBG_REASON_LIGHT_FAILOVER_HEAVY=1`; si `LBG_REASON_HEAVY_SINGLE_MODEL` est défini, il s’applique aussi au failover.
 
 Ollama thinking (Qwen) : `LBG_REASON_OLLAMA_THINK=false` (défaut) et `LBG_DIALOGUE_LLM_OLLAMA_THINK=false`.
 

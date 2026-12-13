@@ -7,6 +7,45 @@ import pytest
 from team import ollama_audit as oa
 
 
+def test_fetch_tags_reads_openai_compatible_model_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    requested: list[str] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "data": [
+                    {
+                        "id": "huihui_ai/qwen3-coder-abliterated:30b",
+                        "meta": {"n_params": 30532122624, "ftype": "Q4_K - Medium"},
+                    }
+                ]
+            }
+
+    class FakeClient:
+        def __init__(self, **_kwargs) -> None:
+            return None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args) -> None:
+            return None
+
+        def get(self, url: str) -> FakeResponse:
+            requested.append(url)
+            return FakeResponse()
+
+    monkeypatch.setattr(oa.httpx, "Client", FakeClient)
+    inventory = oa._fetch_tags("http://192.168.0.110:8085/v1")
+
+    assert requested == ["http://192.168.0.110:8085/v1/models"]
+    assert inventory["names"] == {"huihui_ai/qwen3-coder-abliterated:30b"}
+    assert inventory["installed"][0]["params"] == 30532122624
+
+
 def test_base_url_router_uses_light(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LBG_REASON_LIGHT_BASE_URL", "http://192.168.0.111:11434")
     monkeypatch.setenv("LBG_REASON_LOCAL_BASE_URL", "http://192.168.0.110:11434")
@@ -42,6 +81,7 @@ def test_audit_ollama_lan_dual(monkeypatch: pytest.MonkeyPatch) -> None:
             "installed": [
                 {"name": "huihui_ai/gemma-4-abliterated:E4b-qat", "size_gb": 4.0},
                 {"name": "huihui_ai/gemma-4-abliterated:12b-qat", "size_gb": 12.0},
+                {"name": "huihui_ai/qwen3-coder-abliterated:30b", "size_gb": 18.5},
                 {"name": "huihui_ai/qwen2.5-coder-abliterate:14b", "size_gb": 14.0},
                 {"name": "gemma4:e2b", "size_gb": 7.2},
                 {"name": "gemma4:26b", "size_gb": 17.0},
@@ -50,6 +90,7 @@ def test_audit_ollama_lan_dual(monkeypatch: pytest.MonkeyPatch) -> None:
             "names": {
                 "huihui_ai/gemma-4-abliterated:E4b-qat",
                 "huihui_ai/gemma-4-abliterated:12b-qat",
+                "huihui_ai/qwen3-coder-abliterated:30b",
                 "huihui_ai/qwen2.5-coder-abliterate:14b",
                 "gemma4:e2b",
                 "gemma4:26b",
@@ -60,9 +101,51 @@ def test_audit_ollama_lan_dual(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(oa, "_fetch_tags", fake_fetch)
     out = oa.audit_ollama_lan()
     assert out["ok"] is True
-    assert out["track"] == "ollama_audit_dual_110_111"
+    assert out["track"] == "local_llm_audit_dual_110_111"
     assert out["light"]["ok"] is True
     assert out["heavy"]["ok"] is True
+    assert out["gaps"] == []
+
+
+def test_audit_accepts_single_model_llama_server_heavy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LBG_REASON_HEAVY_BASE_URL", "http://192.168.0.110:8085/v1")
+    monkeypatch.setenv("LBG_REASON_HEAVY_SINGLE_MODEL", "huihui_ai/qwen3-coder-abliterated:30b")
+    monkeypatch.setenv("LBG_REASON_LIGHT_BASE_URL", "http://192.168.0.111:11434")
+    for key in (
+        "LBG_REASON_LOCAL_BASE_URL",
+        "LBG_REASON_MODEL_ROUTER",
+        "LBG_REASON_MODEL_JSON",
+        "LBG_REASON_MODEL_FAST",
+        "LBG_REASON_MODEL_CODE",
+        "LBG_REASON_MODEL_FORGE",
+        "LBG_REASON_MODEL_PM",
+        "LBG_REASON_LOCAL_MODEL",
+        "LBG_DIALOGUE_LLM_MODEL",
+        "LBG_DIALOGUE_LLM_MODEL_UNCENSORED",
+        "LBG_REASON_MODEL_UNCENSORED",
+        "LBG_JOBS_PLANNER_LLM_MODEL",
+        "LBG_COMPANION_LLM_MODEL",
+        "OLLAMA_BASE_URL",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    def fake_fetch(base: str, *, timeout: float = 10.0) -> dict:
+        if "111" in base:
+            names = {"huihui_ai/qwen3.5-abliterated:2B", "huihui_ai/qwen3.5-abliterated:0.8B"}
+        else:
+            names = {"huihui_ai/qwen3-coder-abliterated:30b"}
+        return {
+            "installed": [{"name": name, "size_gb": 1.0} for name in names],
+            "names": names,
+        }
+
+    monkeypatch.setattr(oa, "_fetch_tags", fake_fetch)
+    out = oa.audit_ollama_lan()
+
+    assert out["ok"] is True
+    assert out["heavy"]["base_url"] == "http://192.168.0.110:8085/v1"
+    assert out["configured"]["reason_default"] == "huihui_ai/qwen3-coder-abliterated:30b"
+    assert out["configured"]["reason_pm"] == "huihui_ai/qwen3-coder-abliterated:30b"
     assert out["gaps"] == []
 
 
@@ -98,6 +181,7 @@ def test_audit_companion_legacy_is_advisory(monkeypatch: pytest.MonkeyPatch) -> 
             "installed": [
                 {"name": "huihui_ai/gemma-4-abliterated:E4b-qat", "size_gb": 4.0},
                 {"name": "huihui_ai/gemma-4-abliterated:12b-qat", "size_gb": 12.0},
+                {"name": "huihui_ai/qwen3-coder-abliterated:30b", "size_gb": 18.5},
                 {"name": "huihui_ai/qwen2.5-coder-abliterate:14b", "size_gb": 14.0},
                 {"name": "gemma4:e2b", "size_gb": 7.0},
                 {"name": "huihui_ai/Qwen3.8-abliterated:27b", "size_gb": 18.0},
@@ -105,6 +189,7 @@ def test_audit_companion_legacy_is_advisory(monkeypatch: pytest.MonkeyPatch) -> 
             "names": {
                 "huihui_ai/gemma-4-abliterated:E4b-qat",
                 "huihui_ai/gemma-4-abliterated:12b-qat",
+                "huihui_ai/qwen3-coder-abliterated:30b",
                 "huihui_ai/qwen2.5-coder-abliterate:14b",
                 "gemma4:e2b",
                 "huihui_ai/Qwen3.8-abliterated:27b",
@@ -144,6 +229,7 @@ def test_audit_detects_missing_light_model_failover_ok(monkeypatch: pytest.Monke
             "installed": [
                 {"name": "huihui_ai/gemma-4-abliterated:E4b-qat", "size_gb": 4.0},
                 {"name": "huihui_ai/gemma-4-abliterated:12b-qat", "size_gb": 12.0},
+                {"name": "huihui_ai/qwen3-coder-abliterated:30b", "size_gb": 18.5},
                 {"name": "huihui_ai/qwen2.5-coder-abliterate:14b", "size_gb": 14.0},
                 {"name": "qwen2.5:3b", "size_gb": 1.9},
                 {"name": "gemma4:e2b", "size_gb": 7.0},
@@ -152,6 +238,7 @@ def test_audit_detects_missing_light_model_failover_ok(monkeypatch: pytest.Monke
             "names": {
                 "huihui_ai/gemma-4-abliterated:E4b-qat",
                 "huihui_ai/gemma-4-abliterated:12b-qat",
+                "huihui_ai/qwen3-coder-abliterated:30b",
                 "huihui_ai/qwen2.5-coder-abliterate:14b",
                 "qwen2.5:3b",
                 "gemma4:e2b",

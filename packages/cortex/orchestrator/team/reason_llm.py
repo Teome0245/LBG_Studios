@@ -16,6 +16,7 @@ _LIGHT_PROFILES = frozenset({"router", "json", "fast"})
 # Canon : gemma-4-abliterated:12b-qat (pas d'alias :12b — un seul tag).
 HEAVY_REASON_DEFAULT = "huihui_ai/gemma-4-abliterated:12b-qat"
 CODE_REASON_DEFAULT = "huihui_ai/qwen3-coder-abliterated:30b"
+HEAVY_SINGLE_MODEL_ENV = "LBG_REASON_HEAVY_SINGLE_MODEL"
 FORGE_REASON_DEFAULT = "huihui_ai/gemma-4-abliterated:E4b-qat"
 LIGHT_CLEAN_DEFAULT = "huihui_ai/qwen3.5-abliterated:2B"
 LIGHT_FAST_DEFAULT = "huihui_ai/qwen3.5-abliterated:0.8B"
@@ -135,12 +136,13 @@ def _resolve_profile(profile: str) -> str:
 
 
 def reason_heavy_base_url() -> str:
-    """Nœud lourd (110) — code / PM / forge / défaut."""
+    """Nœud lourd (110) — serveur OpenAI-compatible ou Ollama."""
     return (
         os.environ.get("LBG_REASON_HEAVY_BASE_URL", "").strip()
         or os.environ.get("LBG_REASON_LOCAL_BASE_URL", "").strip()
         or os.environ.get("LBG_REASON_BASE_URL", "").strip()
-        or os.environ.get("OLLAMA_BASE_URL", "http://192.168.0.110:11434").strip()
+        or os.environ.get("OLLAMA_BASE_URL", "").strip()
+        or "http://192.168.0.110:8085/v1"
     ).rstrip("/")
 
 
@@ -171,6 +173,10 @@ def reason_local_model(*, profile: str = "default") -> str:
     matrix = reason_route_matrix()
     slot = matrix.get(resolved)
     if slot:
+        if slot.get("host_class") == "heavy":
+            single_model = os.environ.get(HEAVY_SINGLE_MODEL_ENV, "").strip()
+            if single_model:
+                return single_model
         configured = os.environ.get(slot["env"], "").strip()
         if configured:
             return configured
@@ -373,7 +379,8 @@ def reason_routes(*, prefer_cloud: bool = False, profile: str = "default") -> li
             and heavy.rstrip("/") != light.rstrip("/")
         ):
             fb_model = (
-                os.environ.get("LBG_REASON_LIGHT_FAILOVER_MODEL", "").strip()
+                os.environ.get(HEAVY_SINGLE_MODEL_ENV, "").strip()
+                or os.environ.get("LBG_REASON_LIGHT_FAILOVER_MODEL", "").strip()
                 or os.environ.get("LBG_REASON_MODEL_FORGE", "").strip()
                 or os.environ.get("LBG_REASON_LOCAL_MODEL", "").strip()
                 or FORGE_REASON_DEFAULT
@@ -426,9 +433,12 @@ def reason_routes(*, prefer_cloud: bool = False, profile: str = "default") -> li
     return routes
 
 def _looks_ollama_route(route: dict[str, str], base: str) -> bool:
+    normalized = base.rstrip("/").lower()
+    if normalized.endswith("/v1"):
+        return False
     return (
-        ":11434" in base
-        or "ollama" in base.lower()
+        ":11434" in normalized
+        or "ollama" in normalized
         or route.get("tier") in ("local", "ephemeral")
         or route.get("host", "").startswith(("light", "heavy", "colab"))
     )
@@ -600,19 +610,35 @@ def complete_reason(
 
 
 def probe_reason_local(*, profile: str = "default") -> dict[str, Any]:
-    """Sonde Ollama (110 heavy ou 111 light selon profil)."""
+    """Sonde le service local (Ollama ou API OpenAI-compatible)."""
     url = reason_local_base_url(profile=profile).rstrip("/")
-    if url.endswith("/v1"):
-        url = url[:-3]
-    tags = f"{url}/api/tags"
+    openai_compatible = url.endswith("/v1")
+    endpoint = f"{url}/models" if openai_compatible else f"{url}/api/tags"
     host_hint = "111" if "192.168.0.111" in url else ("110" if "192.168.0.110" in url else "local")
     try:
         with httpx.Client(timeout=httpx.Timeout(5.0)) as client:
-            r = client.get(tags)
+            r = client.get(endpoint)
             ok = r.status_code == 200
-            return {"ok": ok, "url": tags, "tier": "local", "host": host_hint, "profile": profile}
+            return {
+                "ok": ok,
+                "url": endpoint,
+                "tier": "local",
+                "host": host_hint,
+                "profile": profile,
+                "protocol": "openai_compatible" if openai_compatible else "ollama",
+                "model": reason_local_model(profile=profile),
+            }
     except Exception as exc:
-        return {"ok": False, "url": tags, "error": str(exc), "tier": "local", "host": host_hint, "profile": profile}
+        return {
+            "ok": False,
+            "url": endpoint,
+            "error": str(exc),
+            "tier": "local",
+            "host": host_hint,
+            "profile": profile,
+            "protocol": "openai_compatible" if openai_compatible else "ollama",
+            "model": reason_local_model(profile=profile),
+        }
 
 
 def extract_code_block(text: str, *, lang: str = "gdscript") -> str | None:
