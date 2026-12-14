@@ -1347,12 +1347,21 @@ async def manage_claude_queue(
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         tmp.replace(qfile)
 
-    try:
-        from .local_llm_provider import is_slot_110_busy
-    except ImportError:
-        from local_llm_provider import is_slot_110_busy  # type: ignore
+    def _probe_slot_110_busy() -> bool:
+        slots_url = (
+            os.getenv("LBG_CLAUDE_SLOTS_URL", "").strip()
+            or "http://192.168.0.110:8085/slots"
+        )
+        try:
+            r = httpx.get(slots_url, timeout=0.8)
+            if r.status_code != 200:
+                return False
+            data = r.json()
+            return isinstance(data, list) and bool(data) and bool(data[0].get("is_processing", False))
+        except Exception:
+            return False
 
-    slot_busy = is_slot_110_busy()
+    slot_busy = _probe_slot_110_busy()
 
     if act in ("list", "status"):
         q = _load()

@@ -68,7 +68,9 @@ def test_win10_run_lbg_script_allowlist_and_injection_guard() -> None:
 
 def test_manage_claude_queue_list_and_add(tmp_path: Path) -> None:
     qfile = tmp_path / "queue.json"
-    with patch.object(llp, "is_slot_110_busy", return_value=False):
+    resp_idle = MagicMock(status_code=200)
+    resp_idle.json.return_value = [{"id": 0, "is_processing": False}]
+    with patch.object(gdt.httpx, "get", return_value=resp_idle):
         added = asyncio.run(
             gdt.manage_claude_queue(
                 action="add",
@@ -86,7 +88,9 @@ def test_manage_claude_queue_list_and_add(tmp_path: Path) -> None:
         assert listed["slot_110_busy"] is False
         assert listed["tasks"][0]["id"] == "demo_task"
 
-    with patch.object(llp, "is_slot_110_busy", return_value=True):
+    resp_busy = MagicMock(status_code=200)
+    resp_busy.json.return_value = [{"id": 0, "is_processing": True}]
+    with patch.object(gdt.httpx, "get", return_value=resp_busy):
         blocked = asyncio.run(gdt.manage_claude_queue(action="run_next", backend="110", queue_path=str(qfile)))
         assert blocked["ok"] is False
         assert blocked["error"] == "slot_110_busy"
