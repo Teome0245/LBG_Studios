@@ -18,16 +18,30 @@ const NATURAL_OLD_AGE_DAYS := 1200
 const ANCHOR_LIFE_EXPECTANCY_DAYS := 11520
 const ANCHOR_SUCCESSION_START_DAY := 8640
 
+# Ancres alignées au mètre près sur packages/prime-client/assets/maps/scrapaltai_planet_map.json
 const SETTLEMENT_ANCHORS: Dictionary = {
-	"lost_heaven": Vector3(5150.0, 0.15, -850.0),
-	"mos_eisley": Vector3(3520.0, 0.15, -4800.0),
-	"outpost_zalem": Vector3(4400.0, 0.15, -2400.0),
-	"outpost_ksar": Vector3(6100.0, 0.15, -18150.0),
-	"anchor_ridge": Vector3(1850.0, 0.15, -1450.0),
-	"moisture_farm": Vector3(5600.0, 0.15, -1550.0),
-	"canyon_camp": Vector3(10950.0, 0.15, -15010.0),
-	"nomad_red_wind": Vector3(6350.0, 0.15, -620.0),
+	"lost_heaven": Vector3(4749.0, 0.15, -737.0),
+	"mos_eisley": Vector3(-14000.0, 0.15, -4000.0),
+	"outpost_zalem": Vector3(-7000.0, 0.15, -1000.0),
+	"outpost_ksar": Vector3(6000.0, 0.15, -18000.0),
+	"anchor_ridge": Vector3(7000.0, 0.15, 16000.0),
+	"moisture_farm": Vector3(4500.0, 0.15, -8000.0),
+	"canyon_camp": Vector3(11000.0, 0.15, -15000.0),
+	"nomad_red_wind": Vector3(18000.0, 0.15, -10000.0),
 }
+
+# Quartiers internes de Lost Heaven pour répartir naturellement les habitants (zéro grappe empilée)
+const LOST_HEAVEN_DISTRICTS: Array[Vector3] = [
+	Vector3(4749.0, 0.15, -737.0), # Plaza centrale
+	Vector3(4749.0, 0.15, -625.0), # Grand Marché
+	Vector3(4749.0, 0.15, -845.0), # Auberge Nord
+	Vector3(4910.0, 0.15, -737.0), # Cantina La Perle
+	Vector3(4600.0, 0.15, -737.0), # Banque de Scrapaltaï
+	Vector3(4495.0, 0.15, -737.0), # Port Spatial
+	Vector3(4615.0, 0.15, -830.0), # Centre Médical
+	Vector3(4895.0, 0.15, -830.0), # Hall d'Entraînement
+	Vector3(5015.0, 0.15, -737.0), # Atelier Méca
+]
 
 const SETTLEMENT_PREFIXES: Dictionary = {
 	"lost_heaven": "lh",
@@ -263,9 +277,17 @@ func _infer_settlement_from_zone(zone_label: String, fallback_idx: int) -> Strin
 
 
 func _deterministic_pos(settlement: String, idx: int) -> Vector3:
+	var angle: float = float(idx) * 2.399963229728653
+	if settlement == "lost_heaven":
+		var hub: Vector3 = LOST_HEAVEN_DISTRICTS[idx % LOST_HEAVEN_DISTRICTS.size()]
+		var lh_r: float = 14.0 + float((idx * 17) % 36)
+		return Vector3(
+			snappedf(hub.x + cos(angle) * lh_r, 0.1),
+			hub.y,
+			snappedf(hub.z + sin(angle) * lh_r, 0.1)
+		)
 	var base: Vector3 = SETTLEMENT_ANCHORS.get(settlement, SETTLEMENT_ANCHORS["lost_heaven"])
-	var angle: float = float((idx * 137) % 360) * PI / 180.0
-	var radius: float = 12.0 + float((idx * 19) % 48)
+	var radius: float = 24.0 + float((idx * 29) % 136)
 	return Vector3(
 		snappedf(base.x + cos(angle) * radius, 0.1),
 		base.y,
@@ -314,7 +336,7 @@ func _make_npc_entity(
 		"stuck_ticks": 0,
 		"home_x": pos.x,
 		"home_z": pos.z,
-		"wander_r": 25.0,
+		"wander_r": 55.0 if settlement == "lost_heaven" else 70.0,
 		"ambient": "",
 		"active": true,
 		"lod_remote": settlement != "lost_heaven",
@@ -463,7 +485,8 @@ func refresh_lod_flags(entities: Dictionary) -> int:
 	var humans: Array = []
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
-		if str(e.get("kind", "")) == "human":
+		var k_str := str(e.get("kind", ""))
+		if k_str == "human" or (k_str == "player" and not bool(e.get("is_bot", false))):
 			humans.append(e.get("pos", Vector3.ZERO))
 	var remote_count := 0
 	for eid in entities.keys():
