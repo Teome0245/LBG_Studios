@@ -4,11 +4,34 @@
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
-**Fil** : canon O1/O2/O3 — **Gladys O1 « LLM-First borné » (anti-contention `.110`, `win10_run_lbg_script`, `manage_claude_queue`, `Agent_IA/llama_lifecycle.py`) · O2 `prime-hub` `.246` (310→600 PNJ, 96 bâtiments, 927 pistes) · Win `.10` (`Gemma 4 12B 96k`, `ComfyUI-GGUF`, `Soup`)**.
+**Fil** : canon O1/O2/O3 — **Gladys O1 « LLM-First borné » + bascule auto GPU `.10` (`Qwen2.5-Coder-14B` / `Gemma 4 12B`) · CR Slack 100 % vert (`Chœur`/`Iris`/`Atlas`) · Topologie Pilot live `.140` · O2 `prime-hub` `.246` (AOI anti-lag, 8 colonies alignées `64×64 km`, 310 PNJ vivants, 96 bât., 1411 pistes) + `prime-client` 3D VRM animés (patch `.246:8080`)**.
 
 ---
 
 ## Dernières actions réalisées (2026-12-07 / 2026-12-14)
+- 161. **O2 Alignement 8 Colonies `64×64 km`, Locomotion PNJ (LOD 2 s), Avatars 3D VRM Animés + Bâtiments Émergents 3D & Patch Launchpad `.246:8080`** (`0790378`, `eacc628`, `b19793f`, `88af554`) :
+    - **Carte planétaire `Ctrl+M` (`packages/prime-client/scripts/planet_map_panel.gd`)** : garde-fou position joueur élargi `12000 → WORLD_MAX (32000)` pour afficher la position réelle sur tout le `64 × 64 km` (ex. Oasis d'Al-Khali `29539, -17652`).
+    - **Alignement canonique des 8 colonies & réveil LOD (`packages/prime-hub/scripts/hub_demographics.gd`, `hub_sim.gd`)** :
+      * `SETTLEMENT_ANCHORS` aligné au mètre près sur `scrapaltai_planet_map.json` (Lost Heaven `4749,-737`, Anchor-Ridge `7000,16000`, Ferme d'Humidité `4500,-8000`, Avant-poste Zalem `-7000,-1000`, Mos Espa `-14000,-4000`, Oasis d'Al-Khali `18000,-10000`, Canyon des Épaves `11000,-15000`, Ksar Nomade `6000,-18000`) + répartition de Lost Heaven dans ses **9 quartiers** (fin de la grappe Est).
+      * Ré-ancrage SQLite non destructif sur `.246:/opt/lbg-prime-hub/data/prime_hub.sqlite3` (sauvegardé `.bak` avant) : `263` colons, `161` structures et `287` cellules d'axes routiers canoniques (`1411` cellules de pistes live, `310` PNJ actifs, `96` bâtiments actifs).
+      * Fix `refresh_lod_flags` (`kind == "player" and not is_bot`) + rafraîchissement toutes les **2 s** (`tick % 40 == 0`) et à l'arrivée joueur (`ensure_human`) → tous les PNJ dans `< 250 m` marchent en continu.
+    - **Mode Full 3D `F10` (`packages/prime-client/scripts/world_ground_3d.gd`, `client_net_world.gd`, `main.gd`)** :
+      * Remplacement des gélules oranges par le **pool de modèles VRM déjà présents dans `assets/avatars/`** (`Greeny`, `Mia`, `Rebecca`, `Marie`, `NeonNeko`, `Saiyan4`, `Compagnon`), chargés en cache (max 1/frame), LOD 18 VRM `< 95 m` autour du joueur, portée centrée sur le joueur (`320 m`), orientation vers la marche + animation bras/jambes + `_compute_down_arm_sign()` (auto-détection du signe de rotation Z sur VRM 0.x et 1.0 → zéro bras levés).
+      * Rendu 3D des **96 bâtiments émergents PNJ** (`set_emergent_buildings_3d`).
+    - **Publication & Validation** : `5/5` selftests Godot PASS + `world_ground_3d.gd --check-only` 0 erreur ; patch canal `prime` publié LIVE sur `http://192.168.0.246:8080/patches/prime/manifest.json` (`version=2026-12-14T19:39:45Z`, `341` fichiers, vérifié en jeu par captures 3D & 2.5D).
+
+- 160. **Lots A + B + C Gladys : Inkling 2 Mini (Win `.10`), Optimisation Prefill/Secrets (`gladys_agent_loop.py`) & Spool Webhooks 0-LLM (`webhook_spool.py`)** :
+    - **Lot A — Inkling 2 Mini (`26,4B` MoE / `3,4B` actifs, texte + vision) sur Win `.10`** :
+      * Installeur `tools/windows_install_inkling2_win10.ps1` + `tools/INSTALL_INKLING2_WIN10.cmd` (`huihui-ai/Huihui-Inkling-2-Mini-abliterated-GGUF`, auto-upgrade `llama-server.exe` → `b13267` CUDA ≥ `b13129`, offload experts RAM, `mmproj-BF16.gguf`, ports `:8085` ou `:8086` côte à côte).
+      * Profil `"inkling2"` ajouté dans `packages/cortex/windows_agent/Agent_IA/llama_lifecycle.py` + cible `inkling2_10` dans `tools/bench_qwen4_vs_local.py`.
+    - **Lot B — Optimisation Prefill & Masquage Secrets (`packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py`)** :
+      * `redact_secrets` appliqué aux retours d’outils (prompt + timeline) ; `format_tool_result_for_llm` (6000 car. max) + `compact_messages_if_needed` (préfixe KV cache préservé sous `36000` car.) ; `"cache_prompt": True` activé vers `llama-server` (exclu sur Ollama `:11434`).
+    - **Lot C — Spool Webhooks 0-LLM (`packages/cortex/compagnon_ui/server_overlay/webhook_spool.py`, `core.py`, `overlay.map`)** :
+      * Ingestion déterministe 0-LLM `POST /webhooks/{source}` + consultation `GET /webhooks/events`, auth `LBG_WEBHOOK_TOKEN`/`verify_bridge_token`, garde anti-boucle `MAX_HOPS=3`, rotation JSONL `MAX_SPOOL_EVENTS=500`, notification Slack optionnelle.
+    - **Validation** : `docs/RELAY_HANDOFF.md` acquitté (`ack-handoff`), `ruff check` **All checks passed!**, `11/11` `test_llama_lifecycle.py` PASS, `32/32` (`test_gladys_agent.py` + `test_webhook_spool.py`) PASS, `154/154` `packages/cortex/backend/tests` PASS.
+    - **Déploiement LIVE CT `.100`** : `deploy_compagnon_100.sh --smoke` **PASS** (`54 fichiers appliqués`, `version=1.0.0+b19793f`, `package_sha=6a899c7ae6896861…`, `UI :5174` + `API :3000/health` + `character`/`tts` OK).
+    - **Suite Win `.10`** : `windows_install_inkling2_win10.ps1` corrigé (`ErrorActionPreference = "Continue"` sur `stderr` `llama-server --version` / `curl.exe` + arrêt `llama-server` avant extraction `b13267`) ; relancer `powershell -NoProfile -ExecutionPolicy Bypass -File A:\LBG_Studios\tools\windows_install_inkling2_win10.ps1 -Quant UD-Q3_K_XL -Port 8086 -LaunchNow`, puis `python3 tools/bench_qwen4_vs_local.py --targets 110,10,inkling2_10`.
+
 - 159. **O2 Anti-Lag AOI `prime-hub` `.246:8787` + Rendu Bâtiments Émergents & Pistes Procédurales dans `prime-client` + Lanceurs Win10 Cachés** :
     - **Fix lag MMO immédiat (`prime-hub`, déployé LIVE sur `.246:8787`)** :
       * `hub_sim_views.gd` (`entity_list_aoi`) + `hub_sim.gd` + `hub_ws_server.gd` : filtrage **AOI par proximité** (`220 m`, cap **42 PNJ** + **12 bots** + **18 créatures** les plus proches + humains 800 m) avec suivi `aoi_oids` par client WS et émission automatique de `removed_entity_ids` — évite d'envoyer et instancier 340+ entités à 20 Hz (divise la charge réseau/client par ~8 tout en conservant `npc_count: 310` dans le HUD).
