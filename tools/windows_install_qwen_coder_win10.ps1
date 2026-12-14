@@ -31,10 +31,12 @@ if ($Variant -eq "qwen25-coder-14b") {
     $modelFile = "Qwen2.5-Coder-14B-Instruct-IQ4_XS.gguf"
     $modelUrl = "https://huggingface.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/$modelFile"
     $aliases = "qwen-coder-win10:latest,qwen2.5-coder:14b"
+    $dedicatedLauncherName = "start_qwen25_coder_win10.ps1"
 } else {
     $modelFile = "Qwen3-14B-IQ4_XS.gguf"
     $modelUrl = "https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/main/$modelFile"
     $aliases = "qwen-coder-win10:latest,qwen3-14b:latest"
+    $dedicatedLauncherName = "start_qwen3_win10.ps1"
 }
 
 $modelDest = Join-Path $ModelDir $modelFile
@@ -56,6 +58,7 @@ if (-not $llamaExe) {
 }
 
 $launcherPath = Join-Path $LlamaDir "start_qwen_coder_win10.ps1"
+$dedicatedLauncherPath = Join-Path $LlamaDir $dedicatedLauncherName
 $launcherContent = @"
 # Lanceur Qwen Coder 14B GPU (RTX 3060 12 Go) sur :8085 avec liberation VRAM auto (300s)
 param([int]`$Ctx = $CtxSize)
@@ -89,7 +92,8 @@ Write-Host "[OK] llama-server $Variant demarre sur :8085 (liberation VRAM auto a
 "@
 
 Set-Content -Path $launcherPath -Value $launcherContent -Encoding ASCII
-Write-Host "  Lanceur cree : $launcherPath" -ForegroundColor Green
+Set-Content -Path $dedicatedLauncherPath -Value $launcherContent -Encoding ASCII
+Write-Host "  Lanceurs crees : $dedicatedLauncherPath + $launcherPath" -ForegroundColor Green
 
 if ($LaunchNow) {
     Write-Host "`n=== 4. Demarrage immediat sur :8085 ===" -ForegroundColor Cyan

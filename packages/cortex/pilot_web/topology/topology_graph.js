@@ -76,8 +76,8 @@
     const nodeKeys = Object.keys(rawNodes);
 
     const isDual = currentDomain === "all";
-    const northY = height / 2 - 420;
-    const southY = height / 2 + 420;
+    const northY = height / 2 - 270;
+    const southY = height / 2 + 270;
     const goldenAngle = 2.399963229728653;
 
     let gladysIdx = 0;
@@ -102,9 +102,9 @@
             initY = northY;
           } else {
             const angle = gladysIdx * goldenAngle;
-            const dist = 120 + Math.sqrt(gladysIdx + 1) * 74;
-            initX = width / 2 + Math.cos(angle) * dist * 1.15;
-            initY = northY + Math.sin(angle) * dist * 0.72;
+            const dist = 80 + Math.sqrt(gladysIdx + 1) * 42;
+            initX = width / 2 + Math.cos(angle) * dist * 1.3;
+            initY = northY + Math.sin(angle) * dist * 0.65;
           }
           gladysIdx++;
         } else {
@@ -113,9 +113,9 @@
             initY = southY;
           } else {
             const angle = mmoIdx * goldenAngle;
-            const dist = 140 + Math.sqrt(mmoIdx + 1) * 82;
-            initX = width / 2 + Math.cos(angle) * dist * 1.18;
-            initY = southY + Math.sin(angle) * dist * 0.8;
+            const dist = 90 + Math.sqrt(mmoIdx + 1) * 46;
+            initX = width / 2 + Math.cos(angle) * dist * 1.32;
+            initY = southY + Math.sin(angle) * dist * 0.7;
           }
           mmoIdx++;
         }
@@ -125,9 +125,9 @@
           initY = height / 2;
         } else {
           const angle = gladysIdx * goldenAngle;
-          const dist = 140 + Math.sqrt(gladysIdx + 1) * 84;
-          initX = width / 2 + Math.cos(angle) * dist * 1.15;
-          initY = height / 2 + Math.sin(angle) * dist * 0.85;
+          const dist = 90 + Math.sqrt(gladysIdx + 1) * 48;
+          initX = width / 2 + Math.cos(angle) * dist * 1.25;
+          initY = height / 2 + Math.sin(angle) * dist * 0.78;
         }
         gladysIdx++;
       }
@@ -222,8 +222,8 @@
     const rawEdges = data.edges || [];
 
     const isDual = currentDomain === "all";
-    const northY = (canvas.height || 800) / 2 - 420;
-    const southY = (canvas.height || 800) / 2 + 420;
+    const northY = (canvas.height || 800) / 2 - 270;
+    const southY = (canvas.height || 800) / 2 + 270;
 
     Object.keys(rawNodes).forEach((key) => {
       const n = rawNodes[key];
@@ -325,6 +325,27 @@
     const elEdges = document.getElementById("topo-stat-edges");
     const elBots = document.getElementById("topo-stat-bots");
     const elGladys = document.getElementById("topo-stat-gladys");
+
+    // Auto-injection des compteurs PNJ / Bâtiments / Pistes si index.html est en cache navigateur/Electron
+    const statsBar = elBots ? elBots.closest(".topology-stats") : null;
+    if (statsBar && !document.getElementById("topo-stat-npcs")) {
+      const anchor = document.getElementById("topo-domain-indicator");
+      const mkSpan = (label, id, color) => {
+        const sp = document.createElement("span");
+        sp.innerHTML = `${label} : <strong id="${id}" style="color:${color};">0</strong>`;
+        return sp;
+      };
+      const items = [
+        mkSpan("PNJ Live", "topo-stat-npcs", "#34d399"),
+        mkSpan("Bâtiments", "topo-stat-buildings", "#f472b6"),
+        mkSpan("Pistes", "topo-stat-trails", "#f59e0b"),
+      ];
+      items.forEach((el) => {
+        if (anchor && anchor.parentNode === statsBar) statsBar.insertBefore(el, anchor);
+        else statsBar.appendChild(el);
+      });
+    }
+
     const elNpcs = document.getElementById("topo-stat-npcs");
     const elBuildings = document.getElementById("topo-stat-buildings");
     const elTrails = document.getElementById("topo-stat-trails");
@@ -348,14 +369,14 @@
   }
 
   function simulate() {
-    const repulsion = 14500;
-    const springLen = 215;
-    const springK = 0.0085;
+    const repulsion = 4600;
+    const springLen = 135;
+    const springK = 0.011;
     const damping = 0.78;
-    const maxVelocity = 8.5;
+    const maxVelocity = 7.5;
     const isDualDomain = currentDomain === "all";
 
-    // 1. Répulsion Coulomb aérée + séparation positionnelle stricte (empêche l'effondrement en pelote)
+    // 1. Répulsion Coulomb équilibrée + séparation positionnelle stricte (lisible sans éparpillement excessif)
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
@@ -373,10 +394,10 @@
         const ny = dy / dist;
 
         // Séparation dure (projection directe) : garantit que les cercles + labels ne se chevauchent jamais
-        const minDistance = a.radius + b.radius + 46;
+        const minDistance = a.radius + b.radius + 26;
         if (dist < minDistance) {
           const overlap = minDistance - dist;
-          const push = overlap * 0.42;
+          const push = overlap * 0.4;
           if (a !== dragNode) {
             a.x -= nx * push;
             a.y -= ny * push;
@@ -387,12 +408,12 @@
           }
         }
 
-        // Répulsion globale forte pour aérer les clusters de 100+ nœuds
+        // Répulsion modérée pour garder les 2 galaxies lisibles à l'écran
         let repFactor = repulsion;
         if (isDualDomain && a.domain !== b.domain) {
-          repFactor = repulsion * 1.9;
+          repFactor = repulsion * 1.45;
         }
-        const force = Math.min(28, repFactor / (distSq * 0.03 + dist * 3.2 + 90));
+        const force = Math.min(14, repFactor / (distSq * 0.045 + dist * 4.5 + 120));
         const fx = nx * force;
         const fy = ny * force;
         const massA = Math.max(1, Math.min(a.mass || 1.0, 6));
@@ -416,15 +437,15 @@
       let sK = springK;
 
       if (isDualDomain && a.domain !== b.domain) {
-        sLen = 640;
-        sK = 0.002;
+        sLen = 400;
+        sK = 0.0025;
       } else if (e.relation === "trail_route") {
-        sLen = 270;
-        sK = 0.005;
+        sLen = 175;
+        sK = 0.006;
       }
 
       const rawForce = (dist - sLen) * sK;
-      const force = Math.max(-4.5, Math.min(4.5, rawForce));
+      const force = Math.max(-4.0, Math.min(4.0, rawForce));
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
       const massA = a.mass || 1.0;
@@ -438,8 +459,8 @@
     // 3. Gravité douce vers les pôles galactiques & stabilisation cinétique
     const cx = (canvas.width || 1200) / 2;
     const cy = (canvas.height || 800) / 2;
-    const northY = cy - 420;
-    const southY = cy + 420;
+    const northY = cy - 270;
+    const southY = cy + 270;
 
     nodes.forEach((n) => {
       if (n === dragNode) return;
@@ -457,7 +478,7 @@
       }
 
       const isAnchor = n.type === "planet" || n.type === "organism";
-      const centerFactor = isAnchor ? 0.0018 : 0.00035;
+      const centerFactor = isAnchor ? 0.004 : 0.0014;
 
       n.vx += (targetX - n.x) * centerFactor;
       n.vy += (targetY - n.y) * centerFactor;
@@ -786,10 +807,10 @@
     });
     const spanX = Math.max(200, maxX - minX);
     const spanY = Math.max(200, maxY - minY);
-    const pad = 48;
+    const pad = 36;
     const scaleX = (canvas.width - pad * 2) / spanX;
     const scaleY = (canvas.height - pad * 2) / spanY;
-    const k = Math.max(0.28, Math.min(1.05, Math.min(scaleX, scaleY)));
+    const k = Math.max(0.58, Math.min(1.15, Math.min(scaleX, scaleY)));
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
     transform = {

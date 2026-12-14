@@ -33,6 +33,11 @@ from mail_imap_preview import run_mail_imap_preview
 
 from face_parts_import_action import run_import_face_parts
 from comfyui_lifecycle import probe_comfyui, run_comfyui_lifecycle
+try:
+    from llama_lifecycle import llama_status, switch_llama_model
+except Exception:  # pragma: no cover - fallback si module absent
+    llama_status = None  # type: ignore[assignment]
+    switch_llama_model = None  # type: ignore[assignment]
 from document_access import list_dir_safe, read_document_safe, write_document_safe
 import agent_desktop
 
@@ -1801,6 +1806,23 @@ def _restart_admin_agent_peer(dry_run: bool = False) -> dict:
             "la tâche LBG-AgentIA-Admin-restart (droits sdesh)."
         ),
     }
+
+
+@app.get("/llama/status")
+async def get_llama_status():
+    if llama_status is None:
+        return {"ok": False, "error": "llama_lifecycle indisponible"}
+    return llama_status()
+
+
+@app.post("/llama/switch")
+async def post_llama_switch(body: dict[str, Any]):
+    if switch_llama_model is None:
+        return {"ok": False, "error": "llama_lifecycle indisponible"}
+    profile = str((body or {}).get("profile") or "coder").strip().lower()
+    wait_s = float((body or {}).get("wait_s") or 35.0)
+    wait_s = max(5.0, min(wait_s, 90.0))
+    return switch_llama_model(profile=profile, wait_s=wait_s)
 
 
 @app.get("/healthz")

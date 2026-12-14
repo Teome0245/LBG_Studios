@@ -26,6 +26,7 @@ DEFAULT_QUEUE_PATH = REPO_ROOT / "docs" / "claude_queue.json"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs" / "claude_queue"
 SLOTS_URL = os.environ.get("LBG_CLAUDE_SLOTS_URL", "http://192.168.0.110:8085/slots")
 WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_LLAMA_URL", "http://192.168.0.10:8085/v1/models")
+WIN10_AGENT_URL = os.environ.get("LBG_WIN10_AGENT_URL", "http://192.168.0.10:5005")
 CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
 CLAUDE_SETTINGS_WIN10 = os.path.expanduser("~/.claude/settings-win10.json")
 
@@ -84,14 +85,37 @@ def wait_for_free_slot(poll_seconds: int = 15, max_wait_seconds: int = 0) -> boo
 
 
 def check_win10_gpu(timeout_s: float = 2.0) -> dict[str, Any]:
-    """Vérifie si Ollama GPU (.10:11434) est joignable."""
+    """Vérifie si llama-server GPU (.10:8085) est joignable."""
     try:
         with urllib.request.urlopen(WIN10_OLLAMA_URL, timeout=timeout_s) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        models = [m.get("name", "") for m in data.get("models", [])]
-        return {"reachable": True, "busy": False, "backend": "win10", "models_count": len(models)}
+        models = [m.get("id") or m.get("name", "") for m in (data.get("data") or data.get("models") or [])]
+        return {"reachable": True, "busy": False, "backend": "win10", "models_count": len(models), "models": models}
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
         return {"reachable": False, "busy": True, "backend": "win10", "error": str(exc)}
+
+
+def switch_win10_profile(profile: str = "coder", timeout_s: float = 45.0) -> dict[str, Any]:
+    """Demande à Agent_IA (.10:5005) de basculer llama-server sur le profil souhaité (coder/qwen3/gemma4)."""
+    url = WIN10_AGENT_URL.rstrip("/") + "/llama/switch"
+    payload = json.dumps({"profile": profile, "wait_s": max(10.0, timeout_s - 5.0)}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+        return {"ok": False, "unreachable_agent": True, "error": str(exc)}
+
+
+def cmd_switch(args: argparse.Namespace) -> int:
+    res = switch_win10_profile(args.profile)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    return 0 if res.get("ok") else 1
 
 
 def build_claude_cmd(
@@ -250,6 +274,14 @@ def cmd_run(args: argparse.Namespace) -> int:
             return 0
         if not args.dry_run:
             if args.backend == "win10":
+                desired_profile = str(pending[0].get("model_profile") or getattr(args, "profile", "auto") or "auto").strip().lower()
+                if desired_profile in {"coder", "qwen3", "gemma4"}:
+                    sw = switch_win10_profile(desired_profile)
+                    if sw.get("busy_comfyui"):
+                        print(f"ComfyUI actif sur .10 — attente différée ({sw.get('detail')}).", file=sys.stderr)
+                        return 3
+                    if sw.get("ok"):
+                        print(f"[{_now_iso()}] Win10 GPU prêt (profil={desired_profile}, active={sw.get('active_profile') or desired_profile}).", flush=True)
                 st = check_win10_gpu()
                 if not st.get("reachable"):
                     print(f"Backend win10 indisponible ({st}).", file=sys.stderr)
@@ -292,12 +324,17 @@ def main(argv: list[str] | None = None) -> int:
 
     p_run = sub.add_parser("run", help="Exécute la prochaine tâche (ou toute la file avec --all)")
     p_run.add_argument("--backend", choices=["110", "win10"], default="110", help="Backend LLM (.110 CPU H24 ou win10 RTX 3060 GPU)")
+    p_run.add_argument("--profile", choices=["auto", "coder", "qwen3", "gemma4"], default="coder", help="Profil modèle Win10 GPU (bascule auto via Agent_IA :5005)")
     p_run.add_argument("--all", action="store_true", help="Enchaîne toutes les tâches pending")
     p_run.add_argument("--poll", type=int, default=15, help="Intervalle (s) de vérification du slot .110")
     p_run.add_argument("--max-wait", type=int, default=0, help="Attente max (s) avant abandon (0=infini)")
     p_run.add_argument("--stop-on-error", action="store_true", help="Arrête la file si une tâche échoue")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
+
+    p_sw = sub.add_parser("switch", help="Bascule automatiquement le modèle GPU actif sur Windows .10:8085")
+    p_sw.add_argument("--profile", required=True, choices=["coder", "qwen3", "gemma4"])
+    p_sw.set_defaults(func=cmd_switch)
 
     args = p.parse_args(argv)
     return int(args.func(args))

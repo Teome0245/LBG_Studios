@@ -70,3 +70,51 @@ def test_is_comfyui_busy_detects_running_and_empty_queue() -> None:
     resp_idle.read.return_value = b'{"queue_running": [], "queue_pending": []}'
     with patch.object(ll.urllib.request, "urlopen", return_value=resp_idle):
         assert ll.is_comfyui_busy() is False
+
+
+def test_switch_llama_model_rejects_unknown_profile() -> None:
+    res = ll.switch_llama_model("unknown_xyz")
+    assert res["ok"] is False
+    assert "coder" in res["allowed_profiles"]
+
+
+def test_switch_llama_model_noop_when_already_active() -> None:
+    active = {
+        "reachable": True,
+        "active_profile": "coder",
+        "model_path": r"E:\LLM_Models\qwen-coder-win10\Qwen2.5-Coder-14B-Instruct-IQ4_XS.gguf",
+        "aliases": ["qwen-coder-win10:latest", "qwen2.5-coder:14b"],
+    }
+    with patch.object(ll, "get_active_llama_info", return_value=active):
+        res = ll.switch_llama_model("coder")
+    assert res["ok"] is True
+    assert res["already_active"] is True
+
+
+def test_switch_llama_model_defers_when_comfyui_busy() -> None:
+    with (
+        patch.object(ll, "get_active_llama_info", return_value={"reachable": True, "active_profile": "qwen3"}),
+        patch.object(ll, "is_comfyui_busy", return_value=True),
+    ):
+        res = ll.switch_llama_model("coder")
+    assert res["ok"] is False
+    assert res["busy_comfyui"] is True
+
+
+def test_switch_llama_model_stops_old_and_starts_new() -> None:
+    fake_proc = MagicMock(pid=7777)
+    before = {"reachable": True, "active_profile": "qwen3", "model_path": "Qwen3-14B.gguf", "aliases": []}
+    after = {"reachable": True, "active_profile": "coder", "model_path": "Qwen2.5-Coder-14B.gguf", "aliases": ["qwen2.5-coder:14b"]}
+    with (
+        patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_qwen25_coder_win10.ps1", True)),
+        patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+    ):
+        res = ll.switch_llama_model("coder", wait_s=5.0, poll_s=0.1)
+    assert res["ok"] is True
+    assert res["switched"] is True
+    assert res["active_profile"] == "coder"
+    stop_mock.assert_called_once()
+    popen_mock.assert_called_once()
