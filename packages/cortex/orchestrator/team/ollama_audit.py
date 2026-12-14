@@ -317,7 +317,9 @@ def audit_ollama_lan(*, base_url: str | None = None) -> dict[str, Any]:
         role_url = _base_url_for_role(role)
         if not _is_local_ollama_base(role_url):
             continue
-        if role in _LIGHT_ROLES or role_url.rstrip("/") == light_url.rstrip("/"):
+        norm_role_url = role_url.rstrip("/").removesuffix("/v1")
+        norm_light_url = light_url.rstrip("/").removesuffix("/v1")
+        if role in _LIGHT_ROLES or (norm_light_url and norm_role_url == norm_light_url):
             pool, label = light_names, "111-light"
         else:
             pool, label = heavy_names, "110-heavy"

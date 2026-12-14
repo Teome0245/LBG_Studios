@@ -25,6 +25,10 @@ async def test_pilot_topology_endpoint():
         assert "lia_avatar" in nodes
         assert "scrapaltai" in nodes
         assert "live_gladys_count" in data
+        assert "live_npcs_count" in data
+        assert "live_buildings_count" in data
+        assert "live_trails_count" in data
+        assert "world_game_day" in data
 
         # Vérification des silos de connaissances et skills Gladys
         assert "domain_compagnon" in nodes

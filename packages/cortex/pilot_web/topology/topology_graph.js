@@ -76,22 +76,14 @@
     const nodeKeys = Object.keys(rawNodes);
 
     const isDual = currentDomain === "all";
-    const northY = height / 2 - 210;
-    const southY = height / 2 + 200;
+    const northY = height / 2 - 420;
+    const southY = height / 2 + 420;
+    const goldenAngle = 2.399963229728653;
 
     let gladysIdx = 0;
     let mmoIdx = 0;
-    const gladysKeys = nodeKeys.filter(
-      (k) =>
-        rawNodes[k].domain === "gladys" ||
-        rawNodes[k].type === "organism" ||
-        rawNodes[k].type === "machine" ||
-        rawNodes[k].type === "service"
-    );
-    const totalGladys = gladysKeys.length || 1;
-    const totalMmo = nodeKeys.length - totalGladys || 1;
 
-    // Positionnement bi-polaire harmonieux : Gladys au Nord, MMO Scrapaltai au Sud
+    // Positionnement bi-polaire aéré en spirale d'or : Gladys au Nord, MMO Scrapaltai au Sud
     nodeKeys.forEach((key) => {
       const n = rawNodes[key];
       const isGladys =
@@ -109,10 +101,10 @@
             initX = width / 2;
             initY = northY;
           } else {
-            const angle = (gladysIdx / totalGladys) * 2 * Math.PI;
-            const dist = 110 + (gladysIdx % 3) * 45;
-            initX = width / 2 + Math.cos(angle) * dist + (Math.random() - 0.5) * 20;
-            initY = northY + Math.sin(angle) * (dist * 0.75) + (Math.random() - 0.5) * 20;
+            const angle = gladysIdx * goldenAngle;
+            const dist = 120 + Math.sqrt(gladysIdx + 1) * 74;
+            initX = width / 2 + Math.cos(angle) * dist * 1.15;
+            initY = northY + Math.sin(angle) * dist * 0.72;
           }
           gladysIdx++;
         } else {
@@ -120,20 +112,23 @@
             initX = width / 2;
             initY = southY;
           } else {
-            const angle = (mmoIdx / totalMmo) * 2 * Math.PI;
-            const dist = 130 + (mmoIdx % 5) * 48;
-            initX = width / 2 + Math.cos(angle) * dist + (Math.random() - 0.5) * 20;
-            initY = southY + Math.sin(angle) * (dist * 0.85) + (Math.random() - 0.5) * 20;
+            const angle = mmoIdx * goldenAngle;
+            const dist = 140 + Math.sqrt(mmoIdx + 1) * 82;
+            initX = width / 2 + Math.cos(angle) * dist * 1.18;
+            initY = southY + Math.sin(angle) * dist * 0.8;
           }
           mmoIdx++;
         }
       } else {
-        const baseDist = isGladys
-          ? 150 + (gladysIdx % 4) * 45
-          : 220 + (gladysIdx % 5) * 55;
-        const angle = (gladysIdx / nodeKeys.length) * 2 * Math.PI;
-        initX = width / 2 + Math.cos(angle) * baseDist + (Math.random() - 0.5) * 25;
-        initY = height / 2 + Math.sin(angle) * baseDist + (Math.random() - 0.5) * 25;
+        if (n.type === "organism" || n.type === "planet") {
+          initX = width / 2;
+          initY = height / 2;
+        } else {
+          const angle = gladysIdx * goldenAngle;
+          const dist = 140 + Math.sqrt(gladysIdx + 1) * 84;
+          initX = width / 2 + Math.cos(angle) * dist * 1.15;
+          initY = height / 2 + Math.sin(angle) * dist * 0.85;
+        }
         gladysIdx++;
       }
 
@@ -144,6 +139,12 @@
         domain: n.domain || (isGladys ? "gladys" : "mmo"),
         path: n.path || "",
         desc: n.desc || "",
+        zone: n.zone || "",
+        phase: n.phase,
+        llm_model: n.llm_model,
+        llm_tier: n.llm_tier,
+        llm_host: n.llm_host,
+        memory_stream: n.memory_stream,
         host: n.host || "",
         probe_port: n.probe_port,
         role: n.role || "",
@@ -154,6 +155,15 @@
         quest_id: n.quest_id,
         pos: n.pos,
         linked_studio: n.linked_studio,
+        settlement_slug: n.settlement_slug,
+        npc_count: n.npc_count,
+        population_cap: n.population_cap,
+        building_count: n.building_count,
+        buildings_by_type: n.buildings_by_type,
+        trails_count: n.trails_count,
+        trails_by_type: n.trails_by_type,
+        world_game_day: n.world_game_day,
+        live_badge: n.live_badge || "",
         is_live: Boolean(n.is_live),
         x: initX,
         y: initY,
@@ -177,6 +187,12 @@
 
     // Calcul immédiat des masses et connectivités
     computeNodePhysics();
+
+    // Pré-stabilisation rapide (60 pas) + cadrage auto pour éviter l'effet pelote au chargement
+    for (let step = 0; step < 60; step++) {
+      simulate();
+    }
+    autoFitView();
 
     // Statistiques d'en-tête
     updateHeaderStats(data);
@@ -206,8 +222,8 @@
     const rawEdges = data.edges || [];
 
     const isDual = currentDomain === "all";
-    const northY = (canvas.height || 800) / 2 - 210;
-    const southY = (canvas.height || 800) / 2 + 200;
+    const northY = (canvas.height || 800) / 2 - 420;
+    const southY = (canvas.height || 800) / 2 + 420;
 
     Object.keys(rawNodes).forEach((key) => {
       const n = rawNodes[key];
@@ -218,6 +234,15 @@
           quest_id: n.quest_id,
           pos: n.pos,
           linked_studio: n.linked_studio,
+          settlement_slug: n.settlement_slug,
+          npc_count: n.npc_count,
+          population_cap: n.population_cap,
+          building_count: n.building_count,
+          buildings_by_type: n.buildings_by_type,
+          trails_count: n.trails_count,
+          trails_by_type: n.trails_by_type,
+          world_game_day: n.world_game_day,
+          live_badge: n.live_badge || nodeMap[key].live_badge || "",
           is_live: Boolean(n.is_live),
           status: n.status || (n.is_live ? "online" : "offline"),
           desc: n.desc || nodeMap[key].desc,
@@ -235,7 +260,7 @@
             : southY
           : (canvas.height || 800) / 2;
         const angle = Math.random() * 2 * Math.PI;
-        const dist = 130 + Math.random() * 80;
+        const dist = 220 + Math.random() * 160;
         const nodeObj = {
           id: n.id || key,
           title: n.title || key,
@@ -243,6 +268,7 @@
           domain: n.domain || (isGladys ? "gladys" : "mmo"),
           path: n.path || "",
           desc: n.desc || "",
+          zone: n.zone || "",
           host: n.host || "",
           probe_port: n.probe_port,
           role: n.role || "",
@@ -253,6 +279,15 @@
           quest_id: n.quest_id,
           pos: n.pos,
           linked_studio: n.linked_studio,
+          settlement_slug: n.settlement_slug,
+          npc_count: n.npc_count,
+          population_cap: n.population_cap,
+          building_count: n.building_count,
+          buildings_by_type: n.buildings_by_type,
+          trails_count: n.trails_count,
+          trails_by_type: n.trails_by_type,
+          world_game_day: n.world_game_day,
+          live_badge: n.live_badge || "",
           is_live: Boolean(n.is_live),
           x: (canvas.width || 1200) / 2 + Math.cos(angle) * dist,
           y: targetCenterY + Math.sin(angle) * dist,
@@ -290,6 +325,9 @@
     const elEdges = document.getElementById("topo-stat-edges");
     const elBots = document.getElementById("topo-stat-bots");
     const elGladys = document.getElementById("topo-stat-gladys");
+    const elNpcs = document.getElementById("topo-stat-npcs");
+    const elBuildings = document.getElementById("topo-stat-buildings");
+    const elTrails = document.getElementById("topo-stat-trails");
 
     if (elNodes) elNodes.textContent = nodes.length;
     if (elEdges) elEdges.textContent = edges.length;
@@ -299,51 +337,66 @@
       const totG = data.total_gladys_services !== undefined ? data.total_gladys_services : 7;
       elGladys.textContent = `${liveG}/${totG}`;
     }
+    if (elNpcs) {
+      const npcs = data.live_npcs_count || 0;
+      const cap = data.population_cap || 0;
+      const day = data.world_game_day || 0;
+      elNpcs.textContent = cap > 0 ? `${npcs}/${cap}${day ? ` (J${day})` : ""}` : String(npcs);
+    }
+    if (elBuildings) elBuildings.textContent = data.live_buildings_count || 0;
+    if (elTrails) elTrails.textContent = data.live_trails_count || 0;
   }
 
   function simulate() {
-    const repulsion = 2400;
-    const springLen = 135;
-    const springK = 0.028;
-    const damping = 0.82;
-    const maxVelocity = 7.5;
+    const repulsion = 14500;
+    const springLen = 215;
+    const springK = 0.0085;
+    const damping = 0.78;
+    const maxVelocity = 8.5;
     const isDualDomain = currentDomain === "all";
 
-    // 1. Répulsion & Anti-collision (Collision stricte + Coulomb aéré)
+    // 1. Répulsion Coulomb aérée + séparation positionnelle stricte (empêche l'effondrement en pelote)
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
         const b = nodes[j];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const distSq = dx * dx + dy * dy;
-        const dist = Math.sqrt(distSq) || 1;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let distSq = dx * dx + dy * dy;
+        if (distSq < 0.01) {
+          dx = (Math.random() - 0.5) * 2;
+          dy = (Math.random() - 0.5) * 2;
+          distSq = dx * dx + dy * dy;
+        }
+        const dist = Math.sqrt(distSq);
+        const nx = dx / dist;
+        const ny = dy / dist;
 
-        // Force de contact anti-chevauchement (stricte)
-        // Marge de confort pour que les pastilles et textes restent toujours lisibles
-        const minDistance = a.radius + b.radius + 22;
+        // Séparation dure (projection directe) : garantit que les cercles + labels ne se chevauchent jamais
+        const minDistance = a.radius + b.radius + 46;
         if (dist < minDistance) {
           const overlap = minDistance - dist;
-          const colForce = overlap * 0.32;
-          const cfx = (dx / dist) * colForce;
-          const cfy = (dy / dist) * colForce;
-          a.vx -= cfx;
-          a.vy -= cfy;
-          b.vx += cfx;
-          b.vy += cfy;
+          const push = overlap * 0.42;
+          if (a !== dragNode) {
+            a.x -= nx * push;
+            a.y -= ny * push;
+          }
+          if (b !== dragNode) {
+            b.x += nx * push;
+            b.y += ny * push;
+          }
         }
 
-        // Répulsion globale pour aérer le réseau
+        // Répulsion globale forte pour aérer les clusters de 100+ nœuds
         let repFactor = repulsion;
         if (isDualDomain && a.domain !== b.domain) {
-          // Répulsion renforcée entre les deux galaxies (Gladys vs MMO)
-          repFactor = repulsion * 1.6;
+          repFactor = repulsion * 1.9;
         }
-        const force = repFactor / (dist + 55);
-        const fx = (dx / dist) * force;
-        const fy = (dy / dist) * force;
-        const massA = Math.max(1, Math.min(a.mass || 1.0, 8));
-        const massB = Math.max(1, Math.min(b.mass || 1.0, 8));
+        const force = Math.min(28, repFactor / (distSq * 0.03 + dist * 3.2 + 90));
+        const fx = nx * force;
+        const fy = ny * force;
+        const massA = Math.max(1, Math.min(a.mass || 1.0, 6));
+        const massB = Math.max(1, Math.min(b.mass || 1.0, 6));
         a.vx -= fx / Math.sqrt(massA);
         a.vy -= fy / Math.sqrt(massA);
         b.vx += fx / Math.sqrt(massB);
@@ -351,7 +404,7 @@
       }
     }
 
-    // 2. Attraction des ressorts (différenciée : intra-domaine vs pont inter-domaine)
+    // 2. Attraction des ressorts (souple et bornée + signe Y corrigé sur b.vy)
     edges.forEach((e) => {
       const a = e.source;
       const b = e.target;
@@ -362,13 +415,16 @@
       let sLen = springLen;
       let sK = springK;
 
-      // Si l'arête relie deux domaines opposés (ex: .246 vers Scrapaltaï)
       if (isDualDomain && a.domain !== b.domain) {
-        sLen = 380; // Distance de repos large pour préserver les deux pôles
-        sK = 0.004; // Ressort souple pour ne pas comprimer les deux galaxies
+        sLen = 640;
+        sK = 0.002;
+      } else if (e.relation === "trail_route") {
+        sLen = 270;
+        sK = 0.005;
       }
 
-      const force = (dist - sLen) * sK;
+      const rawForce = (dist - sLen) * sK;
+      const force = Math.max(-4.5, Math.min(4.5, rawForce));
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
       const massA = a.mass || 1.0;
@@ -376,14 +432,14 @@
       a.vx += fx / massA;
       a.vy += fy / massA;
       b.vx -= fx / massB;
-      b.vy += fy / massB;
+      b.vy -= fy / massB;
     });
 
-    // 3. Gravité vers les centres galactiques & stabilisation cinétique
-    const cx = canvas.width / 2;
-    const cy = canvas.height / 2;
-    const northY = cy - 210;
-    const southY = cy + 200;
+    // 3. Gravité douce vers les pôles galactiques & stabilisation cinétique
+    const cx = (canvas.width || 1200) / 2;
+    const cy = (canvas.height || 800) / 2;
+    const northY = cy - 420;
+    const southY = cy + 420;
 
     nodes.forEach((n) => {
       if (n === dragNode) return;
@@ -401,7 +457,7 @@
       }
 
       const isAnchor = n.type === "planet" || n.type === "organism";
-      const centerFactor = isAnchor ? 0.0035 : 0.0012;
+      const centerFactor = isAnchor ? 0.0018 : 0.00035;
 
       n.vx += (targetX - n.x) * centerFactor;
       n.vy += (targetY - n.y) * centerFactor;
@@ -409,13 +465,11 @@
       n.vx *= damping;
       n.vy *= damping;
 
-      // Clamping vélocité max pour fluidité sans oscillation
       n.vx = Math.max(-maxVelocity, Math.min(maxVelocity, n.vx));
       n.vy = Math.max(-maxVelocity, Math.min(maxVelocity, n.vy));
 
-      // Seuil d'immobilité pour stopper le frétillement résiduel
-      if (Math.abs(n.vx) < 0.01) n.vx = 0;
-      if (Math.abs(n.vy) < 0.01) n.vy = 0;
+      if (Math.abs(n.vx) < 0.02) n.vx = 0;
+      if (Math.abs(n.vy) < 0.02) n.vy = 0;
 
       n.x += n.vx;
       n.y += n.vy;
@@ -439,16 +493,28 @@
 
     // 1. Draw Edges
     edges.forEach((e) => {
+      if (
+        activeFilter !== "all" &&
+        e.source.type !== activeFilter &&
+        e.target.type !== activeFilter
+      ) {
+        return;
+      }
       const isHighlighted =
         hoveredNode && (e.source === hoveredNode || e.target === hoveredNode);
+      const isTrail = e.relation === "trail_route";
       ctx.beginPath();
+      if (isTrail) ctx.setLineDash([6, 4]);
       ctx.moveTo(e.source.x, e.source.y);
       ctx.lineTo(e.target.x, e.target.y);
       ctx.strokeStyle = isHighlighted
-        ? "rgba(56, 189, 248, 0.85)"
-        : "rgba(56, 189, 248, 0.16)";
-      ctx.lineWidth = isHighlighted ? 2.5 : 1;
+        ? "rgba(56, 189, 248, 0.9)"
+        : isTrail
+          ? "rgba(245, 158, 11, 0.45)"
+          : "rgba(56, 189, 248, 0.16)";
+      ctx.lineWidth = isHighlighted ? 2.5 : isTrail ? 1.8 : 1;
       ctx.stroke();
+      if (isTrail) ctx.setLineDash([]);
     });
 
     // 2. Draw Packets (Spider pulse)
@@ -503,6 +569,13 @@
       ctx.fillStyle = isSel ? "#ffffff" : "#cbd5e1";
       ctx.textAlign = "center";
       ctx.fillText(n.title, n.x, n.y + n.radius + 15);
+
+      // Badge live (population PNJ / bâtiments / jour) pour les villes et Scrapaltaï
+      if (n.live_badge) {
+        ctx.font = "bold 10px system-ui";
+        ctx.fillStyle = n.type === "planet" ? "#fbbf24" : "#34d399";
+        ctx.fillText(n.live_badge, n.x, n.y + n.radius + 29);
+      }
     });
 
     ctx.restore();
@@ -634,6 +707,34 @@
         }
         npcHtml += `</div></div>`;
         pathEl.innerHTML = npcHtml;
+      } else if (node.type === "city" || node.type === "planet") {
+        let cityHtml = `<div style="background:rgba(236,72,153,0.12);border:1px solid ${node.type === "planet" ? "rgba(245,158,11,0.5)" : "rgba(236,72,153,0.45)"};border-radius:6px;padding:12px;margin-bottom:8px;">`;
+        if (node.desc) {
+          cityHtml += `<div style="font-size:0.84rem;color:#f1f5f9;line-height:1.45;margin-bottom:8px;">${node.desc}</div>`;
+        }
+        if (node.npc_count !== undefined && node.npc_count !== null) {
+          const capTxt = node.population_cap ? ` / ${node.population_cap}` : "";
+          const dayTxt = node.world_game_day ? ` · Jour ${node.world_game_day}` : "";
+          cityHtml += `<div style="background:rgba(15,23,42,0.75);border-left:3px solid #34d399;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:6px;">`;
+          cityHtml += `<div style="font-size:0.72rem;color:#94a3b8;font-weight:600;letter-spacing:0.5px;">SIMULATION LIVE (.246:8787)${dayTxt}</div>`;
+          cityHtml += `<div style="font-size:0.86rem;color:#34d399;font-weight:700;margin-top:3px;">👥 ${node.npc_count}${capTxt} PNJ actifs</div>`;
+          if (node.building_count !== undefined && node.building_count !== null) {
+            cityHtml += `<div style="font-size:0.82rem;color:#f472b6;font-weight:600;margin-top:2px;">🏗️ ${node.building_count} bâtiments émergents</div>`;
+          }
+          if (node.buildings_by_type && Object.keys(node.buildings_by_type).length) {
+            const parts = Object.entries(node.buildings_by_type).map(([k, v]) => `${k}: ${v}`).join(" · ");
+            cityHtml += `<div style="font-size:0.73rem;color:#cbd5e1;margin-top:3px;">${parts}</div>`;
+          }
+          if (node.trails_count) {
+            cityHtml += `<div style="font-size:0.82rem;color:#fbbf24;font-weight:600;margin-top:4px;">🛤️ ${node.trails_count} cellules de pistes & routes</div>`;
+          }
+          cityHtml += `</div>`;
+        }
+        cityHtml += `</div>`;
+        if (node.path) {
+          cityHtml += `<div style="font-size:0.75rem;color:#94a3b8;">Source : ${node.path}</div>`;
+        }
+        pathEl.innerHTML = cityHtml;
       } else if (node.desc) {
         pathEl.innerHTML = `<div style="background:rgba(30,41,59,0.5);border:1px solid rgba(148,163,184,0.2);border-radius:6px;padding:10px;margin-bottom:8px;"><div style="font-size:0.86rem;color:#f1f5f9;line-height:1.45;margin-bottom:6px;">${node.desc}</div>${node.zone ? `<div style="font-size:0.78rem;color:#38bdf8;"><strong>Zone :</strong> ${node.zone}</div>` : ''}</div><div style="font-size:0.75rem;color:#94a3b8;">Fiche : docs/lore/${node.path}</div>`;
       } else {
@@ -669,13 +770,40 @@
     transform.y = canvas.height / 2 - node.y * transform.k;
   }
 
-  function resetView() {
-    transform = { x: 0, y: 0, k: 1 };
-    // Réveil doux pour redéployer et stabiliser harmonieusement les deux galaxies
-    nodes.forEach((n) => {
-      n.vx += (Math.random() - 0.5) * 1.5;
-      n.vy += (Math.random() - 0.5) * 1.5;
+  function autoFitView() {
+    if (!canvas || !nodes.length) return;
+    const visible = activeFilter === "all" ? nodes : nodes.filter((n) => n.type === activeFilter);
+    const list = visible.length ? visible : nodes;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    list.forEach((n) => {
+      minX = Math.min(minX, n.x - n.radius - 60);
+      maxX = Math.max(maxX, n.x + n.radius + 60);
+      minY = Math.min(minY, n.y - n.radius - 40);
+      maxY = Math.max(maxY, n.y + n.radius + 50);
     });
+    const spanX = Math.max(200, maxX - minX);
+    const spanY = Math.max(200, maxY - minY);
+    const pad = 48;
+    const scaleX = (canvas.width - pad * 2) / spanX;
+    const scaleY = (canvas.height - pad * 2) / spanY;
+    const k = Math.max(0.28, Math.min(1.05, Math.min(scaleX, scaleY)));
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    transform = {
+      k,
+      x: canvas.width / 2 - midX * k,
+      y: canvas.height / 2 - midY * k,
+    };
+  }
+
+  function resetView() {
+    for (let step = 0; step < 25; step++) {
+      simulate();
+    }
+    autoFitView();
   }
 
   function resizeCanvas() {
@@ -687,9 +815,13 @@
     }
   }
 
+  let eventsBound = false;
+
   function bindEvents() {
+    if (eventsBound) return;
     const container = document.getElementById("topology-container");
     if (!container) return;
+    eventsBound = true;
 
     container.addEventListener("mousedown", (ev) => {
       const rect = canvas.getBoundingClientRect();

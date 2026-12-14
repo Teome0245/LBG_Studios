@@ -115,10 +115,11 @@ def _choeur_probe() -> dict[str, Any]:
     out = execute_player_ia(fake)
     gaps: list[str] = []
     checks = [c for c in (out.get("checks") or []) if isinstance(c, dict)]
-    health_ok = any(c.get("kind") == "sidecar_healthz" and c.get("ok") for c in checks)
+    health_ok = any(c.get("kind") in {"sidecar_healthz", "hub_healthz"} and c.get("ok") for c in checks)
+    is_hub = any(c.get("kind") == "hub_healthz" for c in checks)
     if not out.get("ok"):
         # Ne pas dire « sidecar KO » si healthz répond : souvent bots offline (409).
-        default_err = "bots offline (snapshots 409)" if health_ok else "sidecar KO"
+        default_err = "bots offline (snapshots 409)" if health_ok else ("prime-hub KO" if is_hub else "sidecar KO")
         err = out.get("error") or out.get("hint") or default_err
         if str(err) == "sidecar KO" and health_ok:
             err = default_err

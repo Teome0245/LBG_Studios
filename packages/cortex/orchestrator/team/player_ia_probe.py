@@ -212,6 +212,10 @@ def probe_player_ia(task: TeamTask | None = None) -> dict[str, object]:
     checks: list[dict[str, object]] = []
     health_ok = False
     required = required_bot_ids()
+    if not (task and isinstance(task.context.get("player_ia_bots"), list)):
+        for req in sorted(required):
+            if req not in bots:
+                bots.append(req)
 
     try:
         with httpx.Client(timeout=httpx.Timeout(12.0)) as client:

@@ -63,22 +63,28 @@ def audit_m9a_readiness() -> dict[str, Any]:
     if not checks["planet_texture"]:
         gaps.append("texture planète scrapaltai.svg/png absente")
 
-    export_py = root / "tools/map_export/export_scrapaltai_for_godot.py"
-    sync_sh = root / "infra/scripts/sync_scrapaltai_poi_godot.sh"
-    checks["export_pipeline"] = export_py.is_file()
-    checks["poi_sync_script"] = sync_sh.is_file()
-    if not checks["export_pipeline"]:
-        gaps.append("export_scrapaltai_for_godot.py à créer (M9a-2)")
-    if not checks["poi_sync_script"]:
-        gaps.append("sync_scrapaltai_poi_godot.sh à créer (M9a-3)")
-
     poi_json = prime / "assets/maps/scrapaltai_pois.json"
     checks["poi_layer_data"] = poi_json.is_file()
 
+    prime_hub_poi = prime.parent / "prime-hub/data/catalog_poi.json"
+    checks["prime_hub_poi"] = prime_hub_poi.is_file()
+
+    g5_native = bool(checks.get("map_config") and checks.get("planet_texture") and checks.get("poi_layer_data"))
+    checks["g5_native_map"] = g5_native
+
+    export_py = root / "tools/map_export/export_scrapaltai_for_godot.py"
+    sync_sh = root / "infra/scripts/sync_scrapaltai_poi_godot.sh"
     scrapaltai_srv = root / "content/core3/world_poi/scrapaltai.json"
+    checks["export_pipeline"] = export_py.is_file()
+    checks["poi_sync_script"] = sync_sh.is_file()
     checks["server_scrapaltai_poi"] = scrapaltai_srv.is_file()
-    if not checks["server_scrapaltai_poi"]:
-        gaps.append("content/core3/world_poi/scrapaltai.json absent côté serveur")
+    if not g5_native:
+        if not checks["export_pipeline"]:
+            gaps.append("export_scrapaltai_for_godot.py à créer (M9a-2)")
+        if not checks["poi_sync_script"]:
+            gaps.append("sync_scrapaltai_poi_godot.sh à créer (M9a-3)")
+        if not checks["server_scrapaltai_poi"]:
+            gaps.append("content/core3/world_poi/scrapaltai.json absent côté serveur")
 
     ok = len(gaps) == 0
     return {

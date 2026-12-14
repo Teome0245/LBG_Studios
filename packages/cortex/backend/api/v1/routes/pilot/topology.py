@@ -105,16 +105,47 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
                 node["is_live"] = False
                 node["status"] = "standby"
 
-    # 4. Interrogation temps réel du Hub Godot .246:8787 (MMO Bots)
+    # 4. Interrogation temps réel du Hub Godot .246:8787 (MMO Bots + Démographie/Urbanisme/Pistes)
     settings = get_settings()
     hub_url = settings.prime_hub_base()
     live_bots_count = 0
+    live_npcs_count = 0
+    population_cap = 0
+    live_buildings_count = 0
+    live_trails_count = 0
+    world_game_day = 0
+    live_settlements_count = 0
+
+    settlement_to_node = {
+        "lost_heaven": ("lost_heaven", "Lost Heaven (Cité Hub & Spatioport)"),
+        "anchor_ridge": ("anchor_ridge", "Bourgade Minière d'Anchor-Ridge"),
+        "moisture_farm": ("ferme_humidite", "Ferme d'Humidité Lars-Val"),
+        "canyon_camp": ("camp_ferrailleurs", "Camp des Maraudeurs Ferrailleurs"),
+        "nomad_red_wind": ("camp_vent_rouge", "Camp Fortifié du Vent Rouge"),
+        "mos_eisley": ("mos_espa_bazar", "Bazar de Mos Espa / Fort Al-Khali"),
+        "outpost_ksar": ("ksar_nomade", "Ksar Nomade (Oasis du Sud)"),
+        "outpost_zalem": ("avant_poste_zalem", "Avant-poste Zalem"),
+    }
+    colony_trail_pairs = [
+        ("lost_heaven", "anchor_ridge"),
+        ("lost_heaven", "avant_poste_zalem"),
+        ("lost_heaven", "ferme_humidite"),
+        ("ferme_humidite", "camp_vent_rouge"),
+        ("avant_poste_zalem", "mos_espa_bazar"),
+        ("mos_espa_bazar", "ksar_nomade"),
+        ("ksar_nomade", "camp_ferrailleurs"),
+    ]
 
     try:
-        async with httpx.AsyncClient(timeout=1.2) as client:
-            resp = await client.get(f"{hub_url}/v1/bots")
-            if resp.status_code == 200:
-                payload = resp.json()
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            bots_res, demo_res = await asyncio.gather(
+                client.get(f"{hub_url}/v1/bots"),
+                client.get(f"{hub_url}/v1/world/demographics"),
+                return_exceptions=True,
+            )
+
+            if isinstance(bots_res, httpx.Response) and bots_res.status_code == 200:
+                payload = bots_res.json()
                 bots = payload.get("bots", [])
                 for b in bots:
                     name = str(b.get("name") or b.get("entity_key") or "?").strip()
@@ -162,6 +193,97 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
                     elif goal == "train" or goal == "quest_accept":
                         all_nodes[bot_id]["links_to"].append("villes_politique")
                         all_edges.append({"source": bot_id, "target": "villes_politique", "relation": "engaged_in"})
+
+            if isinstance(demo_res, httpx.Response) and demo_res.status_code == 200:
+                demo = demo_res.json()
+                if isinstance(demo, dict):
+                    live_npcs_count = int(demo.get("active_npcs") or 0)
+                    population_cap = int(demo.get("population_cap") or 0)
+                    world_game_day = int(demo.get("game_day") or 0)
+
+                    by_settlement = demo.get("by_settlement") or {}
+                    urbanism = demo.get("urbanism") or {}
+                    urb_by_settlement = urbanism.get("by_settlement") or {}
+                    urb_structures = urbanism.get("structures") or []
+                    live_buildings_count = int(urbanism.get("total_active") or sum(int(v or 0) for v in urb_by_settlement.values()))
+                    trails = demo.get("trails") or {}
+                    live_trails_count = int(trails.get("total_cells") or 0)
+
+                    # Détail des types de bâtiments par colonie
+                    types_per_settlement: dict[str, dict[str, int]] = {}
+                    for st in urb_structures:
+                        if not isinstance(st, dict) or st.get("active") is False:
+                            continue
+                        s_key = str(st.get("settlement") or "").strip()
+                        s_type = str(st.get("struct_type") or "structure").strip()
+                        if s_key:
+                            bucket = types_per_settlement.setdefault(s_key, {})
+                            bucket[s_type] = bucket.get(s_type, 0) + 1
+
+                    existing_edges = {
+                        (str(e.get("source")), str(e.get("target"))) for e in all_edges
+                    }
+
+                    for slug, npc_cnt_raw in by_settlement.items():
+                        npc_cnt = int(npc_cnt_raw or 0)
+                        bldg_cnt = int(urb_by_settlement.get(slug, 0) or 0)
+                        live_settlements_count += 1
+                        node_id, default_title = settlement_to_node.get(
+                            slug, (f"settlement_{slug}", slug.replace("_", " ").title())
+                        )
+                        node = all_nodes.get(node_id)
+                        if node is None:
+                            node = {
+                                "id": node_id,
+                                "title": default_title,
+                                "type": "city",
+                                "domain": "mmo",
+                                "path": f"hub://246:8787/settlements/{slug}",
+                                "desc": f"Colonie vivante de Scrapaltaï ({slug}).",
+                                "links_to": ["scrapaltai"],
+                            }
+                            all_nodes[node_id] = node
+
+                        node["settlement_slug"] = slug
+                        node["npc_count"] = npc_cnt
+                        node["building_count"] = bldg_cnt
+                        node["buildings_by_type"] = types_per_settlement.get(slug, {})
+                        node["live_badge"] = f"{npc_cnt} PNJ · {bldg_cnt} bât."
+                        node["is_live"] = True
+                        node["status"] = "online"
+
+                        if "scrapaltai" in all_nodes and (node_id, "scrapaltai") not in existing_edges and ("scrapaltai", node_id) not in existing_edges:
+                            all_edges.append({"source": node_id, "target": "scrapaltai", "relation": "located_on"})
+                            existing_edges.add((node_id, "scrapaltai"))
+
+                    # Enrichir le nœud planète Scrapaltaï avec le résumé live monde
+                    if "scrapaltai" in all_nodes:
+                        all_nodes["scrapaltai"]["npc_count"] = live_npcs_count
+                        all_nodes["scrapaltai"]["population_cap"] = population_cap
+                        all_nodes["scrapaltai"]["building_count"] = live_buildings_count
+                        all_nodes["scrapaltai"]["trails_count"] = live_trails_count
+                        all_nodes["scrapaltai"]["trails_by_type"] = trails.get("by_type") or {}
+                        all_nodes["scrapaltai"]["buildings_by_type"] = urbanism.get("by_type") or {}
+                        all_nodes["scrapaltai"]["world_game_day"] = world_game_day
+                        all_nodes["scrapaltai"]["live_badge"] = f"{live_npcs_count}/{population_cap} PNJ · J{world_game_day}"
+                        all_nodes["scrapaltai"]["is_live"] = True
+                        all_nodes["scrapaltai"]["status"] = "online"
+
+                    # Routes/pistes inter-colonies issues de la simulation
+                    if live_trails_count > 0:
+                        for src_id, dst_id in colony_trail_pairs:
+                            if (
+                                src_id in all_nodes
+                                and dst_id in all_nodes
+                                and (src_id, dst_id) not in existing_edges
+                                and (dst_id, src_id) not in existing_edges
+                            ):
+                                all_edges.append({
+                                    "source": src_id,
+                                    "target": dst_id,
+                                    "relation": "trail_route",
+                                })
+                                existing_edges.add((src_id, dst_id))
     except Exception:
         # Dégradation propre si le hub est temporairement inaccessible
         pass
@@ -186,6 +308,12 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
         "broken_links": [],
         "domain": requested_domain,
         "live_bots_count": live_bots_count,
+        "live_npcs_count": live_npcs_count,
+        "population_cap": population_cap,
+        "live_buildings_count": live_buildings_count,
+        "live_trails_count": live_trails_count,
+        "live_settlements_count": live_settlements_count,
+        "world_game_day": world_game_day,
         "live_gladys_count": live_gladys_count,
         "total_gladys_services": len(probe_targets),
     }

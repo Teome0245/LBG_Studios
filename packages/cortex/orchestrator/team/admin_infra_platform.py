@@ -211,24 +211,30 @@ def _probe_tcp(host: str, port: int, *, timeout: float = 3.0) -> dict[str, Any]:
 
 
 def _probe_team_wsl_health(url: str, *, timeout: float = 4.0) -> dict[str, Any]:
-    probe = _probe_http(url, timeout=timeout)
-    if not probe.get("ok"):
-        return {**probe, "kind": "team_wsl_health", "enabled": False, "skills": 0}
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        req = urllib.request.Request(url, headers={"Accept": "application/json,*/*"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read(4096).decode("utf-8", errors="replace")
+            status = resp.status
+        if not (200 <= status < 300):
+            return {"url": url, "ok": False, "status": status, "kind": "team_wsl_health", "enabled": False, "skills": 0}
+        data = json.loads(raw)
         enabled = bool(data.get("enabled", True))
         skills = data.get("skills_allowlist") or []
         return {
-            **probe,
+            "url": url,
+            "status": status,
+            "body_preview": raw[:160],
             "kind": "team_wsl_health",
             "enabled": enabled,
             "skills": len(skills) if isinstance(skills, list) else 0,
             "pending": data.get("pending"),
             "ok": enabled and bool(skills),
         }
+    except urllib.error.HTTPError as exc:
+        return {"url": url, "ok": False, "status": exc.code, "error": str(exc)[:160], "kind": "team_wsl_health", "enabled": False, "skills": 0}
     except (json.JSONDecodeError, OSError, urllib.error.URLError, TimeoutError) as exc:
-        return {**probe, "kind": "team_wsl_health", "ok": False, "parse_error": str(exc)[:120]}
+        return {"url": url, "ok": False, "status": None, "error": str(exc)[:160], "kind": "team_wsl_health", "enabled": False, "skills": 0}
 
 
 def _probe_team_wsl_bridge(url: str, *, timeout: float = 4.0) -> dict[str, Any]:

@@ -9,6 +9,18 @@
 ---
 
 ## Dernières actions réalisées (2026-12-07 / 2026-12-14)
+- 158. **Nettoyage des 3 causes racines du CR Slack Team (`Chœur`, `Iris`, `Atlas`) + Refonte Physique & Enrichissement Live de la Topologie Pilot (`.140:8080`)** :
+    - **CR Slack 100 % vert (déployé sur `.140`)** :
+      * **Chœur (`player_ia_probe.py`, `autoconsult_workflow.py`)** : inclusion automatique des `required_bot_ids()` (`kael` inclus avec `lia,nix,mira`) même si `LBG_CORE3_IA_BOTS` est partiel ; reconnaissance de `hub_healthz` (`.246:8787`) sans libellé trompeur `sidecar KO`.
+      * **Iris (`m9_map_probe.py`, `test_team_m9_map.py`)** : mode `g5_native_map` quand `scrapaltai_map_config.json` + texture + `scrapaltai_pois.json` sont présents dans `prime-client` (les scripts Core3 legacy `export_scrapaltai_for_godot.py` / `content/core3/world_poi/scrapaltai.json` ne font plus échouer M9a).
+      * **Atlas (`ollama_audit.py`, `admin_infra_platform.py`, `/etc/lbg-ia-mmo.env` sur `.140`)** : normalisation `/v1` pour le matching des rôles routés sur `.111:11434`, suppression du double appel HTTP dans `_probe_team_wsl_health`, alignement `/etc/lbg-ia-mmo.env` hors `.110:11434` legacy (`LBG_CORE3_IA_BOTS="lia,nix,mira,kael"`, `.110:8085/v1` heavy, `.111:11434` light, `LBG_DIALOGUE_FAST_ENABLED="0"` car clé Groq 401).
+      * **Vérification LIVE `.140`** : `CHOEUR: ok=true`, `IRIS: ok=true`, `ATLAS: ok=true (6/6 hosts, ollama_ok=true)`.
+    - **Topologie Pilot (`backend/api/v1/routes/pilot/topology.py`, `pilot_web/topology/topology_graph.js`, `pilot_web/index.html` + `dist/`)** :
+      * **Fix effondrement en pelote** : correction du bug de signe sur `b.vy += fy` (→ `-=`), initialisation en spirale d'or bi-polaire élargie (`±420px`), répulsion renforcée, ressorts bornés, projection anti-chevauchement dure (`minDistance = rA + rB + 46`), pré-stabilisation 60 pas + `autoFitView()`.
+      * **Population & Monde Live `.246:8787`** : requête parallèle `/v1/world/demographics` enrichissant les 8 colonies (`lost_heaven`, `anchor_ridge`, `mos_espa_bazar`, `avant_poste_zalem`, `ferme_humidite`, `camp_ferrailleurs`, `camp_vent_rouge`, `ksar_nomade`) + `scrapaltai` avec compteurs PNJ (`310/600 · J261`), bâtiments (`96`), pistes (`930`), routes inter-colonies en pointillés ambre et stats en-tête/drawer.
+    - **Pipeline code GPU `.10:8085`** : installé & benché (`Qwen3-14B-IQ4_XS`, 34 tok/s, `~0 €`) ; testé sur mandat réel (indente encore mal les `Edit` multi-fichiers en `IQ4_XS` — revue `git diff` obligatoire, tester `Qwen2.5-Coder-14B` si besoin).
+    - **Validation** : `ruff check` **All checks passed!**, **`154/154`** `backend/tests` PASS, **`35/35`** orchestrator tests PASS, `vite build` OK, live `.140:8080/v1/pilot/topology` vérifié (`99` nœuds, `246` relations, `310/600` PNJ, `96` bât., `930` pistes, `8/8` colonies live).
+
 - 157. **Livraison directe Lots 4 & 5 (Gladys LLM-First borné, anti-contention `.110`, outils Win `.10` & File Claude, `llama_lifecycle.py`, fix `t4c_dialogue_selftest`) + Déploiement CT `.100`** :
     - **Lot 4 (`local_llm_provider.py`, `gladys_dev_tools.py`, `hub_dialogue.gd`)** :
       * `is_slot_110_busy()` + bascule automatique vers `.111` light si `.110:8085` est occupé.

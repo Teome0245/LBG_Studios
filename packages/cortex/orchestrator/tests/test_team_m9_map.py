@@ -103,3 +103,28 @@ def test_team_run_m9a_workflow(monkeypatch: pytest.MonkeyPatch) -> None:
     assert res["kind"] == "m9_map_workflow"
     assert res["track"] == "m9a"
     assert res["ok"] is False
+
+
+def test_audit_m9a_passes_with_g5_native_assets_without_legacy_core3(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "docs").mkdir(parents=True)
+    (repo / "docs/jalon_m9_scrapaltai_map_minimap.md").write_text("# M9\n", encoding="utf-8")
+
+    prime = tmp_path / "packages/prime-client"
+    maps = prime / "assets/maps"
+    maps.mkdir(parents=True)
+    (maps / "scrapaltai_map_config.json").write_text(
+        json.dumps({"display_name": "Scrapaltai", "half_size": 6500}),
+        encoding="utf-8",
+    )
+    (maps / "scrapaltai.svg").write_text("<svg/>", encoding="utf-8")
+    (maps / "scrapaltai_pois.json").write_text("[]", encoding="utf-8")
+
+    monkeypatch.setattr("team.m9_map_probe._repo_root", lambda: repo)
+    monkeypatch.setattr("team.m9_map_probe._prime_client_root", lambda: prime)
+    out = audit_m9a_readiness()
+    assert out["ok"] is True
+    assert out["checks"]["g5_native_map"] is True
+    assert out["gaps"] == []
