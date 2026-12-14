@@ -122,6 +122,22 @@ def _heavy_base_url() -> str:
     ).rstrip("/")
 
 
+def is_slot_110_busy(timeout_s: float = 0.8) -> bool:
+    """Sonde rapide du slot llama-server .110:8085 (anti-contention Claude Code)."""
+    slots_url = (
+        os.getenv("LBG_CLAUDE_SLOTS_URL", "").strip()
+        or "http://192.168.0.110:8085/slots"
+    )
+    try:
+        r = httpx.get(slots_url, timeout=timeout_s)
+        if r.status_code != 200:
+            return False
+        data = r.json()
+        return isinstance(data, list) and bool(data) and bool(data[0].get("is_processing", False))
+    except Exception:
+        return False
+
+
 def _model_needs_heavy(model: str | None) -> bool:
     """Route vers Ollama heavy (.110).
 
@@ -461,6 +477,10 @@ class LocalLLMProvider:
 
         # 2. Routage H24 (.111 light / .110 heavy)
         host = self.base_url_for_model(selected_model)
+        # Anti-contention : si .110:8085 est occupé (ex. Claude Code), basculer sur .111 light
+        if host != self.base_url and "192.168.0.110" in host and is_slot_110_busy():
+            logger.info("LocalLLMProvider: slot .110 occupé → bascule H24 sur %s", self.base_url)
+            host = self.base_url
         available = await self.list_models(base_url=host)
         # Si l'hôte heavy (.110:11434) est éteint/injoignable, tenter le même modèle sur light (.111)
         if not available and host != self.base_url:

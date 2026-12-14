@@ -12,9 +12,12 @@ import json
 import logging
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 logger = logging.getLogger("lbg.gladys.dev_tools")
 
@@ -415,6 +418,8 @@ TOOL_CATEGORIES: dict[str, str] = {
     "generate_showcase_10s": "studio_3d",
     "youtube_outliers_packaging": "studio_3d",
     "generate_micro_sketch_25s": "studio_3d",
+    "win10_run_lbg_script": "windows_pc",
+    "manage_claude_queue": "local_coder",
 }
 
 
@@ -1215,6 +1220,215 @@ async def control_avatar_studio_3d(
         return json.loads(stdout)
     except Exception as exc:
         return {"ok": False, "error": f"Erreur control_avatar_studio_3d : {type(exc).__name__}: {exc}"}
+
+
+_SAFE_WIN_SCRIPT_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(?:ps1|cmd)$")
+_UNSAFE_WIN_ARG_RE = re.compile(r"[;&|`$\r\n<>]")
+
+
+async def win10_run_lbg_script(
+    script_name: str,
+    args: list[str] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Prépare ou tente d'exécuter un script LBG allowlisté sous tools/ sur Windows .10 (jamais de simulation)."""
+    name = (script_name or "").strip()
+    if not _SAFE_WIN_SCRIPT_RE.fullmatch(name):
+        return {
+            "ok": False,
+            "error": "invalid_script_name",
+            "detail": "Nom de script refusé : seuls ^[A-Za-z0-9_.-]+\\.(ps1|cmd)$ dans tools/ sont autorisés.",
+        }
+    ws = get_workspace()
+    local_script = (ws / "tools" / name).resolve()
+    tools_root = (ws / "tools").resolve()
+    if tools_root not in local_script.parents or not local_script.is_file():
+        return {
+            "ok": False,
+            "error": "script_not_found",
+            "detail": f"Script introuvable dans tools/ : {name}",
+        }
+    clean_args: list[str] = []
+    for raw_arg in args or []:
+        s = str(raw_arg).strip()
+        if not s:
+            continue
+        if _UNSAFE_WIN_ARG_RE.search(s):
+            return {
+                "ok": False,
+                "error": "unsafe_argument",
+                "detail": f"Argument refusé (caractères shell interdits) : {s[:40]}",
+            }
+        clean_args.append(s)
+
+    win_path = f"A:\\LBG_Studios\\tools\\{name}"
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "script_name": name,
+            "win_path": win_path,
+            "args": clean_args,
+        }
+
+    agent_url = (os.getenv("LBG_WINDOWS_AGENT_URL", "").strip() or "http://192.168.0.10:5005").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=2.5)) as client:
+            h = await client.get(f"{agent_url}/healthz")
+            if h.status_code != 200:
+                return {
+                    "ok": False,
+                    "reachable": False,
+                    "win_path": win_path,
+                    "detail": f"Agent_IA .10 indisponible (HTTP {h.status_code}).",
+                }
+            hdata = h.json() if h.content else {}
+            desktop_info = hdata.get("desktop") if isinstance(hdata, dict) else {}
+            if isinstance(desktop_info, dict) and desktop_info.get("approval_gate_active"):
+                return {
+                    "ok": False,
+                    "requires_manual_or_approval": True,
+                    "win_path": win_path,
+                    "args": clean_args,
+                    "detail": (
+                        "Agent_IA .10 a approval_gate_active=true (exécution shell non autorisée sans validation). "
+                        f"Exécuter manuellement sur .10 : {win_path}"
+                    ),
+                }
+            r = await client.post(
+                f"{agent_url}/execute",
+                json={"action": "run_lbg_script", "params": {"script": win_path, "args": clean_args}},
+            )
+            if r.status_code == 200:
+                body = r.json() if r.content else {}
+                if isinstance(body, dict) and body.get("status") == "success":
+                    return {"ok": True, "win_path": win_path, "args": clean_args, "result": body.get("result")}
+            return {
+                "ok": False,
+                "requires_manual_or_approval": True,
+                "win_path": win_path,
+                "args": clean_args,
+                "detail": f"Action run_lbg_script non supportée ou refusée sur Agent_IA (HTTP {r.status_code}).",
+            }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "reachable": False,
+            "win_path": win_path,
+            "detail": f"Windows .10 injoignable ({type(exc).__name__}: {exc}).",
+        }
+
+
+async def manage_claude_queue(
+    action: str = "list",
+    task_id: str = "",
+    title: str = "",
+    prompt: str = "",
+    handoff: str = "",
+    verify_cmd: str = "",
+    backend: str = "110",
+    status: str = "",
+    queue_path: str | None = None,
+) -> dict[str, Any]:
+    """Pilote la file d'attente FIFO Claude Code (.110:8085 ou .10:8085) dans docs/claude_queue.json."""
+    ws = get_workspace()
+    act = (action or "list").strip().lower()
+    qfile = Path(queue_path) if queue_path else (ws / "docs" / "claude_queue.json")
+    runner_script = ws / "tools" / "claude_queue_runner.py"
+
+    def _load() -> dict[str, Any]:
+        if not qfile.exists():
+            return {"version": 1, "tasks": []}
+        return json.loads(qfile.read_text(encoding="utf-8"))
+
+    def _save(data: dict[str, Any]) -> None:
+        qfile.parent.mkdir(parents=True, exist_ok=True)
+        tmp = qfile.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.replace(qfile)
+
+    try:
+        from .local_llm_provider import is_slot_110_busy
+    except ImportError:
+        from local_llm_provider import is_slot_110_busy  # type: ignore
+
+    slot_busy = is_slot_110_busy()
+
+    if act in ("list", "status"):
+        q = _load()
+        tasks = q.get("tasks", [])
+        return {
+            "ok": True,
+            "action": act,
+            "slot_110_busy": slot_busy,
+            "count": len(tasks),
+            "tasks": [
+                {"id": t.get("id"), "status": t.get("status", "pending"), "title": t.get("title", "")}
+                for t in tasks
+                if isinstance(t, dict)
+            ],
+        }
+
+    if act == "add":
+        tid = (task_id or "").strip()
+        ttitle = (title or "").strip()
+        tprompt = (prompt or "").strip()
+        if not tid or not ttitle or not tprompt:
+            return {"ok": False, "error": "missing_fields", "detail": "task_id, title et prompt sont requis."}
+        q = _load()
+        tasks = q.setdefault("tasks", [])
+        if any(isinstance(t, dict) and t.get("id") == tid for t in tasks):
+            return {"ok": False, "error": "duplicate_task_id", "detail": f"Tâche déjà présente : {tid}"}
+        entry = {
+            "id": tid,
+            "title": ttitle,
+            "handoff": (handoff or "").strip(),
+            "prompt": tprompt,
+            "verify_cmd": (verify_cmd or "").strip(),
+            "status": "pending",
+        }
+        tasks.append(entry)
+        _save(q)
+        return {"ok": True, "action": "add", "task": entry, "count": len(tasks)}
+
+    if act == "set_status":
+        tid = (task_id or "").strip()
+        st = (status or "").strip().lower()
+        if st not in ("pending", "done", "skipped", "failed"):
+            return {"ok": False, "error": "invalid_status"}
+        q = _load()
+        for t in q.get("tasks", []):
+            if isinstance(t, dict) and t.get("id") == tid:
+                t["status"] = st
+                _save(q)
+                return {"ok": True, "action": "set_status", "task_id": tid, "status": st}
+        return {"ok": False, "error": "task_not_found", "task_id": tid}
+
+    if act == "run_next":
+        b = (backend or "110").strip().lower()
+        if b not in ("110", "win10"):
+            return {"ok": False, "error": "invalid_backend"}
+        if b == "110" and slot_busy:
+            return {
+                "ok": False,
+                "error": "slot_110_busy",
+                "detail": "Le slot .110:8085 est déjà occupé ; attendre la fin de la tâche en cours.",
+            }
+        if not runner_script.is_file():
+            return {"ok": False, "error": "runner_missing"}
+        log_out = ws / "logs" / "claude_queue_runner.out"
+        log_out.parent.mkdir(parents=True, exist_ok=True)
+        with log_out.open("a", encoding="utf-8") as fh:
+            proc = subprocess.Popen(
+                [sys.executable, str(runner_script), "--queue", str(qfile), "run", "--backend", b],
+                cwd=str(ws),
+                stdout=fh,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        return {"ok": True, "action": "run_next", "backend": b, "pid": proc.pid, "log": str(log_out)}
+
+    return {"ok": False, "error": "unknown_action", "detail": f"Action inconnue : {act}"}
 
 
 async def run_animatic_to_anime(
@@ -2183,6 +2397,8 @@ TOOL_DISPATCH: dict[str, Any] = {
     "youtube_outliers_packaging": youtube_outliers_packaging,
     "generate_micro_sketch_25s": generate_micro_sketch_25s,
     "video_to_vrma": video_to_vrma,
+    "win10_run_lbg_script": win10_run_lbg_script,
+    "manage_claude_queue": manage_claude_queue,
 }
 
 
@@ -2572,6 +2788,42 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "win10_run_lbg_script",
+            "description": "Exécute ou prépare un script LBG autorisé sous A:\\LBG_Studios\\tools\\ (*.ps1/*.cmd) sur Windows .10 via Agent_IA. Jamais de simulation.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "script_name": {"type": "string", "description": "Nom simple du script dans tools/ (ex: INSTALL_SOUP_QWEN_IMAGE_WIN10.cmd)"},
+                    "args": {"type": "array", "items": {"type": "string"}},
+                    "dry_run": {"type": "boolean"},
+                },
+                "required": ["script_name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_claude_queue",
+            "description": "Pilote la file d'attente FIFO Claude Code (docs/claude_queue.json) : list, status, add, set_status, run_next (vérifie le slot .110 avant lancement).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "status", "add", "set_status", "run_next"]},
+                    "task_id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "prompt": {"type": "string"},
+                    "handoff": {"type": "string"},
+                    "verify_cmd": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["110", "win10"]},
+                    "status": {"type": "string", "enum": ["pending", "done", "skipped", "failed"]},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "run_animatic_to_anime",
             "description": "Chaîne une animatique 3D Godot (Movie Maker) vers un rendu Anime IA (Wan 2.1 VACE Canny sur .10:8188) avec storyboard DA.",
             "parameters": {
@@ -2917,6 +3169,8 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 420.0
     elif tool_name == "control_avatar_studio_3d":
         req_timeout = 75.0
+    elif tool_name in ("win10_run_lbg_script", "manage_claude_queue"):
+        req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
     elif tool_name == "cli_anything_bridge":

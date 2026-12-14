@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_QUEUE_PATH = REPO_ROOT / "docs" / "claude_queue.json"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs" / "claude_queue"
 SLOTS_URL = os.environ.get("LBG_CLAUDE_SLOTS_URL", "http://192.168.0.110:8085/slots")
-WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_OLLAMA_URL", "http://192.168.0.10:11434/api/tags")
+WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_LLAMA_URL", "http://192.168.0.10:8085/v1/models")
 CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
 CLAUDE_SETTINGS_WIN10 = os.path.expanduser("~/.claude/settings-win10.json")
 

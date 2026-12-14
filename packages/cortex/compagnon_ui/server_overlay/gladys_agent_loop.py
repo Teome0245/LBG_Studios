@@ -189,6 +189,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "pc_list_dir",
         "pc_read_document",
         "pc_write_document",
+        "win10_run_lbg_script",
         "web_search",
     ),
     "studio_3d": (
@@ -219,6 +220,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "run_command",
     ),
     "local_coder": (
+        "manage_claude_queue",
         "local_coder_run",
         "read_file",
         "list_dir",
@@ -276,13 +278,66 @@ _LOCAL_CODER_TOOLS_RE = re.compile(
 )
 
 
+# Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
+LLM_FIRST_CORE_TOOLS: tuple[str, ...] = (
+    "read_file",
+    "grep_search",
+    "list_dir",
+    "run_command",
+    "run_code_mode",
+    "manage_claude_queue",
+    "win10_run_lbg_script",
+    "control_avatar_studio_3d",
+    "web_search",
+    "search_tools",
+)
+
+
+def is_llm_first_enabled() -> bool:
+    raw = os.getenv("LBG_GLADYS_LLM_FIRST", "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None = None) -> bool:
+    """Garde-fou déterministe 2 niveaux : lecture/dry-run auto (False), écriture/ops sensibles (True)."""
+    args: dict[str, Any] = {}
+    if isinstance(tool_args, dict):
+        args = tool_args
+    elif isinstance(tool_args, str) and tool_args.strip():
+        try:
+            parsed = json.loads(tool_args)
+            if isinstance(parsed, dict):
+                args = parsed
+        except Exception:
+            args = {}
+
+    if bool(args.get("dry_run", False)):
+        return False
+
+    name = (tool_name or "").strip().lower()
+    act = str(args.get("action") or "").strip().lower()
+
+    if name == "win10_run_lbg_script":
+        return True
+    if name in ("manage_claude_queue", "cli_anything_bridge", "control_avatar_studio_3d"):
+        if act in ("", "list", "status", "search", "capture_snapshot"):
+            return False
+        if act in ("install", "deploy", "delete", "remove"):
+            return True
+    if any(tok in name for tok in ("deploy", "delete", "send_mail", "publish")):
+        return True
+    if act in ("deploy", "install", "delete", "send", "publish"):
+        return True
+    return False
+
+
 def select_tools_for_prompt(
     prompt: str,
     *,
     max_tools: int = 10,
     recent_turns: list[dict[str, Any]] | None = None,
 ) -> tuple[str, ...]:
-    """Sélectionne dynamiquement un sous-ensemble compact (4..10 outils) adapté au prompt."""
+    """Sélectionne dynamiquement un sous-ensemble compact (<=10 outils) adapté au prompt."""
     text = (prompt or "").strip()
     matched_groups: list[str] = []
 
@@ -323,10 +378,11 @@ def select_tools_for_prompt(
                 selected.append(name)
 
     if not selected:
-        for name in TOOL_GROUPS.get("core_dev", ()):
+        base_pool = LLM_FIRST_CORE_TOOLS if is_llm_first_enabled() else TOOL_GROUPS.get("core_dev", ())
+        for name in base_pool:
             if name not in selected:
                 selected.append(name)
-        if "web_search" not in selected:
+        if not is_llm_first_enabled() and "web_search" not in selected:
             selected.append("web_search")
 
     result = selected[:max_tools]
@@ -343,11 +399,11 @@ GLADYS_DEV_SYSTEM_PROMPT = """Tu es Lia / Gladys, cerveau technique et exécutan
 Règles :
 1. Lis la portion ciblée (read_file) avant toute édition et respecte les File Locks.
 2. Après edit_file/write_file, valide toujours via run_command (ruff / pytest / git diff).
-3. Documents PC Windows (C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document.
-4. Ne simule jamais un résultat : exécute les outils fournis et ne conclus qu'avec des faits observés.
+3. Documents PC Windows (C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document (et win10_run_lbg_script pour les scripts autorisés sous tools/).
+4. ZÉRO SIMULATION : ne simule JAMAIS un résultat ou une commande shell en texte. Exécute les outils fournis pour toute lecture/diagnostic ; pour une action sensible (install/deploy/écriture système), demande une validation simple 1-clic (Oui/Non). Si aucun outil ne couvre la demande, indique clairement quel outil manque.
 5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
-7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), délègue d'abord à local_coder_run (Claude Code 0 € en priorité, Cline en secours sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale."""
+7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale."""
 
 
 def _timeline_step(

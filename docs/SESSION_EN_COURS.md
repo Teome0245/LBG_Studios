@@ -1,14 +1,25 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-13  
+**Mis à jour** : 2026-12-14  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
-**Fil** : canon O1/O2/O3 — **Gladys O1 (UI Agents Live, routage LLM local `:8085`, file FIFO Claude Code `.110`) · O2 `prime-hub` `.246` (démographie 310→600 PNJ, urbanisme, routes) · Studio 3D & Win `.10` (`Soup`, `ComfyUI-GGUF`, `Gemma 4 12B 96k`)**.
+**Fil** : canon O1/O2/O3 — **Gladys O1 « LLM-First borné » (anti-contention `.110`, `win10_run_lbg_script`, `manage_claude_queue`, `Agent_IA/llama_lifecycle.py`) · O2 `prime-hub` `.246` (310→600 PNJ, 96 bâtiments, 927 pistes) · Win `.10` (`Gemma 4 12B 96k`, `ComfyUI-GGUF`, `Soup`)**.
 
 ---
 
-## Dernières actions réalisées (2026-12-07 / 2026-12-13)
+## Dernières actions réalisées (2026-12-07 / 2026-12-14)
+- 157. **Livraison directe Lots 4 & 5 (Gladys LLM-First borné, anti-contention `.110`, outils Win `.10` & File Claude, `llama_lifecycle.py`, fix `t4c_dialogue_selftest`) + Déploiement CT `.100`** :
+    - **Lot 4 (`local_llm_provider.py`, `gladys_dev_tools.py`, `hub_dialogue.gd`)** :
+      * `is_slot_110_busy()` + bascule automatique vers `.111` light si `.110:8085` est occupé.
+      * Outil **`win10_run_lbg_script`** (allowlist stricte `tools/*.ps1|*.cmd`, anti-injection shell, retour honnête si `approval_gate_active`, zéro simulation).
+      * Outil **`manage_claude_queue`** (`list`/`status`/`add`/`set_status`/`run_next` avec garde-fou anti-contention `.110`).
+      * Fix **`hub_dialogue.gd`** : salutations initiales déterministes (`GREETINGS`) avant l'appel réseau LLM → `t4c_dialogue_selftest.gd` passe en **1 s** hors-ligne.
+    - **Lot 5 (`gladys_agent_loop.py`, `Agent_IA/llama_lifecycle.py`)** :
+      * Mode **`LBG_GLADYS_LLM_FIRST=1`** exposant **`LLM_FIRST_CORE_TOOLS`** (≤ 10 outils transverses) sans dépendre uniquement des regex rigides, règle explicite **« ZÉRO SIMULATION »**, et garde-fou déterministe `requires_confirmation(tool_name, args)`.
+      * **`packages/cortex/windows_agent/Agent_IA/llama_lifecycle.py`** : `is_llama_reachable`, `is_comfyui_busy` (anti-OOM RTX 3060 12 Go), `ensure_llama_server` (`start_gemma4_12b_96k.ps1` avec `--sleep-idle-seconds 300`).
+    - **Validation** : `ruff check` **All checks passed!**, **`36/36` pytest PASS** (`test_gladys_lot4_lot5.py`, `test_gladys_agent.py`, `test_turbo_routing.py`, `test_llama_lifecycle.py`), **`t4c_dialogue_selftest.gd` PASS (1 s)**.
+
 - 156. **Bilan O2 `.246` (310→600 PNJ, 96 bâtiments, 927 pistes), Validation & Commit Cortex (`AgentsLive` + Routage `:8085`), Fix Audit Nocturne `.110:8085` & Délégation Lot 4 Gladys** :
     - **O2 `prime-hub` `.246:8787` vérifié LIVE (`a59c119`, `88a9acd`)** : Jour `252`, **310 PNJ actifs** (montée régulée vers **600 PNJ** sur 8 colonies, Tick LOD + successions 4 ancres), **96 bâtiments** émergents (`/v1/world/urbanism`), **927 cellules de routes/pistes** (`/v1/world/trails`), selftests `sim`/`db`/`demographics`/`urbanism`/`trails` **5/5 PASS**.
     - **O1 Compagnon UI « Agents Live » (`packages/cortex/compagnon_ui/src/`)** : `AgentsPage.vue`, refonte `AgentsLivePanel.vue`, `useAgentsLive.js`, `missionWatch.js`, `agentsLive.js` — `3/3` `agentsLive.test.js` PASS.

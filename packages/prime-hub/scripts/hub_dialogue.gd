@@ -698,6 +698,22 @@ func _pick_reply(
 		if str(pair[0]) in t:
 			return str(pair[1])
 
+	# Salutation initiale déterministe instantanée (évite un appel réseau bloquant sur "bonjour")
+	if is_greet and history.is_empty() and GREETINGS.has(npc_id):
+		var greet_fast := str(GREETINGS[npc_id])
+		if "piste" in memory:
+			return "%s Pour ta piste en cours : dis-moi ce dont tu as besoin ici." % greet_fast
+		if "vient de voir" in memory:
+			return "%s Tu tournes sur le hub — je t'écoute." % greet_fast
+		if not rumor.is_empty() and npc_id in ["npc:core3_barman_jax", "npc:rumeuriste"]:
+			return "%s On dit : %s" % [greet_fast, rumor]
+		if not tr.is_empty() and npc_id in ["npc:core3_barman_jax", "npc:rumeuriste"]:
+			var orig_f := str(tr.get("origin_label", tr.get("origin", "l'extérieur")))
+			var sbot_f := str(tr.get("source_bot", "un voyageur"))
+			var txt_f := str(tr.get("text", ""))
+			return "%s Un mot frais de %s via %s : %s" % [greet_fast, orig_f, sbot_f, txt_f]
+		return greet_fast
+
 	# --- Inférence LLM générative locale (Tier 1: LFM3 / Tier 2/3: prime-npc:25m) ---
 	var llm := _llm_line(
 		npc_name if not npc_name.is_empty() else "PNJ",
