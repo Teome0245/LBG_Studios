@@ -18,6 +18,7 @@ import urllib.error
 from urllib.parse import urlencode, urlparse, quote_plus
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 try:
     from zoneinfo import ZoneInfo
 except ImportError:
