@@ -18,6 +18,7 @@ $files = @(
     "requirements.txt",
     "agent_desktop.py",
     "comfyui_lifecycle.py",
+    "llama_lifecycle.py",
     "face_parts_import_action.py",
     "mail_imap_preview.py"
 )
