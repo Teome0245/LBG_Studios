@@ -1522,12 +1522,32 @@ static func _find_bone_any(skel: Skeleton3D, names: Array[String]) -> int:
 	return -1
 
 
+static func _compute_down_arm_sign(skel: Skeleton3D, arm_idx: int, fore_idx: int, fallback: float) -> float:
+	if skel == null or arm_idx < 0 or fore_idx < 0:
+		return fallback
+	var arm_rest := skel.get_bone_global_rest(arm_idx)
+	var fore_rest := skel.get_bone_global_rest(fore_idx)
+	var limb_world := (fore_rest.origin - arm_rest.origin)
+	if limb_world.length_squared() < 0.0001:
+		return fallback
+	var limb_local := arm_rest.basis.inverse() * limb_world.normalized()
+	var y_pos := (arm_rest.basis * (Quaternion(Vector3(0, 0, 1), deg_to_rad(70.0)) * limb_local)).y
+	var y_neg := (arm_rest.basis * (Quaternion(Vector3(0, 0, 1), deg_to_rad(-70.0)) * limb_local)).y
+	return 1.0 if y_pos < y_neg else -1.0
+
+
 static func _extract_vrm_bones(skel: Skeleton3D) -> Dictionary:
+	var l_arm := _find_bone_any(skel, ["J_Bip_L_UpperArm", "LeftUpperArm", "leftUpperArm", "upper_arm.L"])
+	var r_arm := _find_bone_any(skel, ["J_Bip_R_UpperArm", "RightUpperArm", "rightUpperArm", "upper_arm.R"])
+	var l_fore := _find_bone_any(skel, ["J_Bip_L_LowerArm", "LeftLowerArm", "leftLowerArm", "forearm.L"])
+	var r_fore := _find_bone_any(skel, ["J_Bip_R_LowerArm", "RightLowerArm", "rightLowerArm", "forearm.R"])
 	return {
-		"l_arm": _find_bone_any(skel, ["J_Bip_L_UpperArm", "LeftUpperArm", "leftUpperArm", "upper_arm.L"]),
-		"r_arm": _find_bone_any(skel, ["J_Bip_R_UpperArm", "RightUpperArm", "rightUpperArm", "upper_arm.R"]),
-		"l_fore": _find_bone_any(skel, ["J_Bip_L_LowerArm", "LeftLowerArm", "leftLowerArm", "forearm.L"]),
-		"r_fore": _find_bone_any(skel, ["J_Bip_R_LowerArm", "RightLowerArm", "rightLowerArm", "forearm.R"]),
+		"l_arm": l_arm,
+		"r_arm": r_arm,
+		"l_fore": l_fore,
+		"r_fore": r_fore,
+		"l_arm_sign": _compute_down_arm_sign(skel, l_arm, l_fore, -1.0),
+		"r_arm_sign": _compute_down_arm_sign(skel, r_arm, r_fore, 1.0),
 		"l_leg": _find_bone_any(skel, ["J_Bip_L_UpperLeg", "LeftUpperLeg", "leftUpperLeg", "thigh.L"]),
 		"r_leg": _find_bone_any(skel, ["J_Bip_R_UpperLeg", "RightUpperLeg", "rightUpperLeg", "thigh.R"]),
 		"l_knee": _find_bone_any(skel, ["J_Bip_L_LowerLeg", "LeftLowerLeg", "leftLowerLeg", "shin.L"]),
@@ -1543,6 +1563,8 @@ static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: floa
 	var r_arm: int = int(bones.get("r_arm", -1))
 	var l_fore: int = int(bones.get("l_fore", -1))
 	var r_fore: int = int(bones.get("r_fore", -1))
+	var l_sign: float = float(bones.get("l_arm_sign", -1.0))
+	var r_sign: float = float(bones.get("r_arm_sign", 1.0))
 	var l_leg: int = int(bones.get("l_leg", -1))
 	var r_leg: int = int(bones.get("r_leg", -1))
 	var l_knee: int = int(bones.get("l_knee", -1))
@@ -1551,13 +1573,13 @@ static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: floa
 		var arm_sw := sin(cycle) * 0.42
 		var leg_sw := sin(cycle) * 0.50
 		if l_arm >= 0:
-			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), -deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), arm_sw))
+			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), l_sign * deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), arm_sw))
 		if r_arm >= 0:
-			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), -arm_sw))
+			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), r_sign * deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), -arm_sw))
 		if l_fore >= 0:
-			skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(20.0)))
+			skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(16.0)))
 		if r_fore >= 0:
-			skel.set_bone_pose_rotation(r_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(20.0)))
+			skel.set_bone_pose_rotation(r_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(16.0)))
 		if l_leg >= 0:
 			skel.set_bone_pose_rotation(l_leg, Quaternion(Vector3(1, 0, 0), -leg_sw))
 		if r_leg >= 0:
@@ -1569,9 +1591,9 @@ static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: floa
 	else:
 		var br := sin(cycle * 1.4) * 0.025
 		if l_arm >= 0:
-			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), -deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
+			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), l_sign * deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
 		if r_arm >= 0:
-			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
+			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), r_sign * deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
 		if l_fore >= 0:
 			skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(10.0)))
 		if r_fore >= 0:
