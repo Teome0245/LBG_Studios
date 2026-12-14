@@ -56,3 +56,17 @@ def test_ensure_reports_clean_timeout() -> None:
         res = ll.ensure_llama_server(wait_s=0.2, poll_s=0.1)
     assert res["ok"] is False
     assert res["timeout"] is True
+
+
+def test_is_comfyui_busy_detects_running_and_empty_queue() -> None:
+    resp_busy = MagicMock(status=200)
+    resp_busy.__enter__.return_value = resp_busy
+    resp_busy.read.return_value = b'{"queue_running": [["job1"]], "queue_pending": []}'
+    with patch.object(ll.urllib.request, "urlopen", return_value=resp_busy):
+        assert ll.is_comfyui_busy() is True
+
+    resp_idle = MagicMock(status=200)
+    resp_idle.__enter__.return_value = resp_idle
+    resp_idle.read.return_value = b'{"queue_running": [], "queue_pending": []}'
+    with patch.object(ll.urllib.request, "urlopen", return_value=resp_idle):
+        assert ll.is_comfyui_busy() is False
