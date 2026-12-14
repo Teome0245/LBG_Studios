@@ -12,6 +12,26 @@ const PROPS_PATH := "res://assets/maps/lost_heaven_props.json"
 
 var _anchor := Vector2(4749.0, -737.0)
 var _plaza_points: PackedVector2Array = PackedVector2Array()
+var _world_trails: Array = []
+
+
+func set_world_trails(cells: Array) -> void:
+	"""Reçoit les cellules de pistes procédurales (/v1/world/trails) pour les tracer au sol."""
+	_world_trails.clear()
+	for c_v: Variant in cells:
+		if not c_v is Dictionary:
+			continue
+		var c: Dictionary = c_v
+		var wx := float(c.get("world_x", c.get("x", 0.0)))
+		var wz := float(c.get("world_z", c.get("z", 0.0)))
+		var ttype := str(c.get("trail_type", "footpath"))
+		var wear := float(c.get("wear", 0.5))
+		_world_trails.append({
+			"scr": Projection3D2D.to_screen(Vector3(wx, 0.0, wz)),
+			"type": ttype,
+			"wear": wear,
+		})
+	queue_redraw()
 
 func _ready() -> void:
 	reload()
@@ -115,6 +135,47 @@ func _draw() -> void:
 
 	# 4. Halos d'éclairage chaud de lanternes & feux de camp (comme l'image 2 de référence)
 	_draw_warm_lighting_halos(center)
+
+	# 5. Pistes et routes procédurales tracées par la circulation PNJ (/v1/world/trails)
+	if not _world_trails.is_empty():
+		_draw_world_trails()
+
+
+func _draw_world_trails() -> void:
+	var vp := get_viewport()
+	var cam := vp.get_camera_2d() if vp else null
+	var cull := Rect2()
+	var has_cull := false
+	if cam != null:
+		var vs := vp.get_visible_rect().size / maxf(cam.zoom.x, 0.05)
+		var margin := maxf(vs.x, vs.y) * 0.75 + 400.0
+		cull = Rect2(cam.global_position - Vector2(margin, margin), Vector2(margin * 2.0, margin * 2.0))
+		has_cull = true
+
+	for t_v: Variant in _world_trails:
+		var t: Dictionary = t_v
+		var scr: Vector2 = t["scr"]
+		if has_cull and not cull.has_point(scr):
+			continue
+		var ttype: String = str(t.get("type", "footpath"))
+		var radius := 12.0
+		var col := Color(0.68, 0.56, 0.38, 0.28)
+		match ttype:
+			"packed_road":
+				radius = 22.0
+				col = Color(0.58, 0.45, 0.30, 0.52)
+			"caravan_track":
+				radius = 17.0
+				col = Color(0.64, 0.50, 0.34, 0.42)
+			"footpath":
+				radius = 12.0
+				col = Color(0.70, 0.57, 0.40, 0.32)
+			_:
+				radius = 8.0
+				col = Color(0.72, 0.60, 0.44, 0.18)
+		draw_circle(scr, radius, col)
+		if ttype == "packed_road":
+			draw_arc(scr, radius * 0.75, 0.0, TAU, 16, Color(0.42, 0.32, 0.20, 0.35), 1.4)
 
 
 func _draw_cobblestone_paths(_rect: Rect2, center: Vector2) -> void:

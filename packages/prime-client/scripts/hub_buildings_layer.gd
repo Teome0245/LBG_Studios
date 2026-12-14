@@ -11,9 +11,65 @@ const BUILDINGS_PATH := "res://assets/maps/lost_heaven_buildings.json"
 @export var size_multiplier: float = 1.0
 
 var _buildings: Array = []
+var _emergent_buildings: Array = []
 var _blueprint_cache: Dictionary = {}
 var world_clock_data: Dictionary = {}
 var night_lanterns_active: bool = false
+
+
+func set_emergent_buildings(structures: Array) -> void:
+	"""Reçoit /v1/world/urbanism (structures émergentes PNJ) et les convertit en plans Dyson Logos."""
+	_emergent_buildings.clear()
+	for s_v: Variant in structures:
+		if not s_v is Dictionary:
+			continue
+		var st: Dictionary = s_v
+		if not bool(st.get("active", true)):
+			continue
+		var stype := str(st.get("struct_type", "adobe_house"))
+		var owner := str(st.get("owner_npc_id", "")).replace("npc:", "")
+		var kind := "inn"
+		var size_m := 22.0
+		var prefix := "Maison"
+		match stype:
+			"craft_workshop":
+				kind = "workshop"
+				size_m = 26.0
+				prefix = "Atelier"
+			"merchant_stall":
+				kind = "market"
+				size_m = 18.0
+				prefix = "Échoppe"
+			"harvester_outpost":
+				kind = "outpost"
+				size_m = 24.0
+				prefix = "Extracteur"
+			_:
+				kind = "inn"
+				size_m = 22.0
+				prefix = "Maison"
+		var lbl := "%s (%s)" % [prefix, owner] if owner != "" else prefix
+		_emergent_buildings.append({
+			"id": str(st.get("struct_id", "")),
+			"kind": kind,
+			"label": lbl,
+			"x": float(st.get("pos_x", 0.0)),
+			"z": float(st.get("pos_z", 0.0)),
+			"size_m": size_m,
+			"emergent": true,
+		})
+	queue_redraw()
+
+
+func _camera_cull_rect() -> Rect2:
+	var vp := get_viewport()
+	var cam := vp.get_camera_2d() if vp else null
+	if cam == null:
+		return Rect2()
+	var vs := vp.get_visible_rect().size / maxf(cam.zoom.x, 0.05)
+	var margin := maxf(vs.x, vs.y) * 0.75 + 600.0
+	return Rect2(cam.global_position - Vector2(margin, margin), Vector2(margin * 2.0, margin * 2.0))
+
 
 func set_world_clock(wc: Dictionary) -> void:
 	world_clock_data = wc
@@ -42,9 +98,19 @@ func reload() -> void:
 func _draw() -> void:
 	if not visible_buildings:
 		return
+	var cull := _camera_cull_rect()
+	var has_cull := cull.size.x > 0.0
 	for item: Variant in _buildings:
 		if item is Dictionary:
 			_draw_building(item as Dictionary)
+	for item_e: Variant in _emergent_buildings:
+		if item_e is Dictionary:
+			var bd: Dictionary = item_e
+			if has_cull:
+				var scr := Projection3D2D.to_screen(Vector3(float(bd.get("x", 0.0)), 0.0, float(bd.get("z", 0.0))))
+				if not cull.has_point(scr):
+					continue
+			_draw_building(bd)
 
 func _draw_building(b: Dictionary) -> void:
 	var kind := str(b.get("kind", ""))

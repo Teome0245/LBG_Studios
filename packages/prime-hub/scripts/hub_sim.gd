@@ -1104,8 +1104,8 @@ func life_stats() -> Dictionary:
 	return life.stats()
 
 
-func zone_state_payload(your_oid: int) -> Dictionary:
-	return HubSimViewsScript.zone_state_payload(self, your_oid)
+func zone_state_payload(your_oid: int, prev_aoi_oids: Dictionary = {}) -> Dictionary:
+	return HubSimViewsScript.zone_state_payload(self, your_oid, prev_aoi_oids)
 
 
 func enter_world_payload(your_oid: int) -> Dictionary:

@@ -32,7 +32,17 @@ var _waypoints: Array = []
 var _hover_label: String = ""
 
 var _settlements: Array = []
+var _live_buildings: Array = []
+var _live_trails: Array = []
 var _planet_display: String = "Scrapaltai"
+
+
+func set_live_world_overlay(buildings: Array, trails: Array) -> void:
+	"""Reçoit /v1/world/urbanism et /v1/world/trails pour les afficher sur la carte Ctrl+M."""
+	_live_buildings = buildings.duplicate()
+	_live_trails = trails.duplicate()
+	if _open:
+		queue_redraw()
 var _show_grid: bool = false
 var _game_hour: float = 12.0
 
@@ -366,6 +376,37 @@ func _draw() -> void:
 	# Grille facultative (touche G)
 	if _show_grid:
 		_draw_grid_overlay(rect)
+
+	# Pistes procédurales live (/v1/world/trails)
+	if not _live_trails.is_empty():
+		for tr_v: Variant in _live_trails:
+			if not tr_v is Dictionary:
+				continue
+			var tr: Dictionary = tr_v
+			var tx := float(tr.get("world_x", tr.get("x", 0.0)))
+			var tz := float(tr.get("world_z", tr.get("z", 0.0)))
+			var tp := _core3_to_screen(Vector3(tx, 0.0, tz))
+			if not rect.has_point(tp):
+				continue
+			var ttype := str(tr.get("trail_type", "footpath"))
+			var tr_r := 2.4 if ttype == "packed_road" else (1.9 if ttype == "caravan_track" else 1.4)
+			var tr_col := Color(0.96, 0.68, 0.24, 0.65) if ttype == "packed_road" else Color(0.88, 0.62, 0.28, 0.42)
+			draw_circle(tp, tr_r, tr_col)
+
+	# Bâtiments émergents PNJ live (/v1/world/urbanism)
+	if not _live_buildings.is_empty():
+		for b_v: Variant in _live_buildings:
+			if not b_v is Dictionary:
+				continue
+			var bd: Dictionary = b_v
+			if not bool(bd.get("active", true)):
+				continue
+			var bx := float(bd.get("pos_x", 0.0))
+			var bz := float(bd.get("pos_z", 0.0))
+			var bp := _core3_to_screen(Vector3(bx, 0.0, bz))
+			if not rect.has_point(bp):
+				continue
+			draw_rect(Rect2(bp - Vector2(2.5, 2.5), Vector2(5.0, 5.0)), Color(0.95, 0.45, 0.62, 0.90), true)
 
 	# Waypoints personnalisés du joueur
 	for item: Variant in _waypoints:

@@ -276,8 +276,74 @@ func on_world_entered(your_character_id: int, zone: String) -> void:
 		main.get_tree().create_timer(1.2).timeout.connect(main.quest_ops.maybe_start_initiation_quest)
 	if main.gameplay_ops:
 		main.get_tree().create_timer(1.8).timeout.connect(main.gameplay_ops.prime_wahou_hunt_beat)
+	main.get_tree().create_timer(1.5).timeout.connect(fetch_live_world_layers)
 	if main.state_label:
 		main.state_label.text = "WS OK"
+
+
+var _live_urbanism_cache: Array = []
+var _live_trails_cache: Array = []
+var _world_layers_timer: Timer = null
+
+
+func fetch_live_world_layers() -> void:
+	"""Charge /v1/world/urbanism (bâtiments PNJ) et /v1/world/trails (pistes) sans bloquer le WS."""
+	if main == null or not is_instance_valid(main):
+		return
+	var base := _HubRuntimeCfg.http_url().rstrip("/")
+	_http_get_json("%s/v1/world/urbanism" % base, func(data: Dictionary) -> void:
+		var structs: Variant = data.get("structures", [])
+		if structs is Array:
+			_live_urbanism_cache = structs as Array
+			_apply_live_world_layers()
+	)
+	_http_get_json("%s/v1/world/trails?limit=1200" % base, func(data: Dictionary) -> void:
+		var cells: Variant = data.get("cells", data.get("trails", []))
+		if cells is Array:
+			_live_trails_cache = cells as Array
+			_apply_live_world_layers()
+	)
+	if _world_layers_timer == null and main.is_inside_tree():
+		_world_layers_timer = Timer.new()
+		_world_layers_timer.wait_time = 60.0
+		_world_layers_timer.autostart = true
+		_world_layers_timer.timeout.connect(fetch_live_world_layers)
+		main.add_child(_world_layers_timer)
+
+
+func _http_get_json(url: String, on_ok: Callable) -> void:
+	if main == null or not main.is_inside_tree():
+		return
+	var req := HTTPRequest.new()
+	req.timeout = 6.0
+	main.add_child(req)
+	req.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		req.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
+			return
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if parsed is Dictionary:
+			on_ok.call(parsed as Dictionary)
+	)
+	var err := req.request(url)
+	if err != OK:
+		req.queue_free()
+
+
+func _apply_live_world_layers() -> void:
+	if main == null or not is_instance_valid(main):
+		return
+	var wm: Node = main.get_node_or_null("WorldMap")
+	if wm != null:
+		var bl: Node = wm.get_node_or_null("HubBuildingsLayer")
+		if bl != null and bl.has_method("set_emergent_buildings"):
+			bl.call("set_emergent_buildings", _live_urbanism_cache)
+		var gl: Node = wm.get_node_or_null("HubGroundLayer")
+		if gl != null and gl.has_method("set_world_trails"):
+			gl.call("set_world_trails", _live_trails_cache)
+	var pmap: Node = main.get_node_or_null("UI/ModalLayer/PlanetMapPanel")
+	if pmap != null and pmap.has_method("set_live_world_overlay"):
+		pmap.call("set_live_world_overlay", _live_urbanism_cache, _live_trails_cache)
 
 
 func on_ws_disconnected(reason: String) -> void:

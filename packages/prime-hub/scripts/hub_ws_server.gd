@@ -307,7 +307,9 @@ func _handle_message(c: Dictionary, raw: String) -> void:
 			var oid2: int = int(c.get("oid", 100001))
 			var player2: String = str(c.get("name", "Voyageur"))
 			sim.ensure_human(oid2, player2)
-			_send(c, sim.enter_world_payload(oid2))
+			var enter_pl: Dictionary = sim.enter_world_payload(oid2)
+			c["aoi_oids"] = _extract_entity_oid_set(enter_pl.get("entities", []))
+			_send(c, enter_pl)
 			sim.fleet_greet_human(player2, oid2)
 			_flush_chat()
 		"move":
@@ -374,10 +376,24 @@ func flush_chat() -> void:
 	_flush_chat()
 
 
+static func _extract_entity_oid_set(entities: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if entities is Array:
+		for row_v in entities as Array:
+			if row_v is Dictionary:
+				var oid := int((row_v as Dictionary).get("id", 0))
+				if oid != 0:
+					out[oid] = true
+	return out
+
+
 func broadcast_zone_state() -> void:
 	if _clients.is_empty():
 		return
 	for c in _clients:
 		var oid: int = int(c.get("oid", 100001))
+		var prev_aoi: Dictionary = c.get("aoi_oids", {}) if (c.get("aoi_oids") is Dictionary) else {}
+		var payload: Dictionary = sim.zone_state_payload(oid, prev_aoi)
 		# Si le client ne consomme pas assez vite : drop (garde la sim fluide).
-		_send(c, sim.zone_state_payload(oid), true)
+		if _send(c, payload, true):
+			c["aoi_oids"] = _extract_entity_oid_set(payload.get("entities", []))

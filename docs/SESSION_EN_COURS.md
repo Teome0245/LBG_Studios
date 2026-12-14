@@ -9,6 +9,17 @@
 ---
 
 ## Dernières actions réalisées (2026-12-07 / 2026-12-14)
+- 159. **O2 Anti-Lag AOI `prime-hub` `.246:8787` + Rendu Bâtiments Émergents & Pistes Procédurales dans `prime-client` + Lanceurs Win10 Cachés** :
+    - **Fix lag MMO immédiat (`prime-hub`, déployé LIVE sur `.246:8787`)** :
+      * `hub_sim_views.gd` (`entity_list_aoi`) + `hub_sim.gd` + `hub_ws_server.gd` : filtrage **AOI par proximité** (`220 m`, cap **42 PNJ** + **12 bots** + **18 créatures** les plus proches + humains 800 m) avec suivi `aoi_oids` par client WS et émission automatique de `removed_entity_ids` — évite d'envoyer et instancier 340+ entités à 20 Hz (divise la charge réseau/client par ~8 tout en conservant `npc_count: 310` dans le HUD).
+    - **Rendu live urbanisme & pistes (`packages/prime-client/scripts/`)** :
+      * `client_net_world.gd` : chargement asynchrone non bloquant (`HTTPRequest`, rafraîchi toutes les 60 s) de `/v1/world/urbanism` (96 structures émergentes) et `/v1/world/trails?limit=1200` (930 cellules de pistes).
+      * `hub_buildings_layer.gd` : rendu Dyson Logos des bâtiments émergents PNJ (`adobe_house`, `craft_workshop`, `merchant_stall`, `harvester_outpost`) avec **culling caméra** (0 coût hors-écran).
+      * `hub_ground_layer.gd` : tracé au sol des pistes/routes usées (`footpath`, `caravan_track`, `packed_road`) avec culling caméra.
+      * `planet_map_panel.gd` : superposition des pistes (ambre) et bâtiments émergents (rose terracotta) sur la carte planétaire `Ctrl+M`.
+    - **Windows `.10`** : lanceurs `llama-server` passés en `-WindowStyle Hidden` + `-np 1` + logs (`C:\llama_cpp\llama-server.log`), `Agent_IA :5005` vérifié live sur `active_profile: "coder"` (`Qwen2.5-Coder-14B`).
+    - **Validation** : `5/5` selftests Godot PASS (`sim`, `demographics`, `urbanism`, `trails`, `client_modular`), `.246:8787` LIVE (`active_npcs: 310`, `day: 264`, `bldgs: 96`, `trails: 930`).
+
 - 158. **Nettoyage des 3 causes racines du CR Slack Team (`Chœur`, `Iris`, `Atlas`) + Refonte Physique & Enrichissement Live de la Topologie Pilot (`.140:8080`)** :
     - **CR Slack 100 % vert (déployé sur `.140`)** :
       * **Chœur (`player_ia_probe.py`, `autoconsult_workflow.py`)** : inclusion automatique des `required_bot_ids()` (`kael` inclus avec `lia,nix,mira`) même si `LBG_CORE3_IA_BOTS` est partiel ; reconnaissance de `hub_healthz` (`.246:8787`) sans libellé trompeur `sidecar KO`.

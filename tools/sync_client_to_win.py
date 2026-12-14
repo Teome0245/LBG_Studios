@@ -68,6 +68,7 @@ CLIENT_TARGETS = {
             "scripts/client_net_world.gd",
             "scripts/world_map.gd",
             "scripts/hub_buildings_layer.gd",
+            "scripts/hub_ground_layer.gd",
             "scripts/canvas_of_kings_atmosphere.gd",
             "scripts/planet_map_panel.gd",
             "scripts/poi_layer.gd",
