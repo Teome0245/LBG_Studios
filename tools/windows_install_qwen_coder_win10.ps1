@@ -75,6 +75,7 @@ Start-Sleep -Seconds 2
     "--host", "0.0.0.0",
     "--port", "8085",
     "-c", "`$Ctx",
+    "-np", "1",
     "-ngl", "99",
     "--flash-attn", "on",
     "-ctk", "q4_0",
@@ -85,10 +86,10 @@ Start-Sleep -Seconds 2
     "--jinja"
 )
 
-Write-Host "Demarrage llama-server ($Variant, ctx=`$Ctx, port 8085)..." -ForegroundColor Cyan
-Start-Process -FilePath `$exe -ArgumentList `$argsList -WindowStyle Minimized
+Write-Host "Demarrage llama-server ($Variant, ctx=`$Ctx, port 8085, arriere-plan)..." -ForegroundColor Cyan
+Start-Process -FilePath `$exe -ArgumentList `$argsList -WindowStyle Hidden -RedirectStandardOutput "$LlamaDir\llama-server.log" -RedirectStandardError "$LlamaDir\llama-server.err.log"
 Start-Sleep -Seconds 4
-Write-Host "[OK] llama-server $Variant demarre sur :8085 (liberation VRAM auto apres 5 min d inactivite)." -ForegroundColor Green
+Write-Host "[OK] llama-server $Variant demarre en arriere-plan sur :8085 (logs: $LlamaDir\llama-server.log)." -ForegroundColor Green
 "@
 
 Set-Content -Path $launcherPath -Value $launcherContent -Encoding ASCII
