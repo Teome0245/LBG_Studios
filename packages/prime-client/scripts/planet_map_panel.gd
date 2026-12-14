@@ -284,7 +284,7 @@ func _get_player_xz() -> Vector2:
 	var main_node := get_node_or_null("../../..")
 	if main_node and main_node.has_method("_player_world_xz"):
 		var p: Vector2 = main_node._player_world_xz()
-		if p != Vector2.INF and absf(p.x) <= 12000.0 and absf(p.y) <= 12000.0:
+		if p != Vector2.INF and absf(p.x) <= WORLD_MAX and absf(p.y) <= WORLD_MAX:
 			return p
 	var pc: Node = get_node_or_null(player_controller_path)
 	if pc and pc.has_method("get_player_id"):
@@ -294,12 +294,12 @@ func _get_player_xz() -> Vector2:
 			var e: Node = em.call("get_entity", pid)
 			if e and "core3_pos" in e:
 				var c3: Vector3 = e.core3_pos
-				if absf(c3.x) <= 12000.0 and absf(c3.z) <= 12000.0:
+				if absf(c3.x) <= WORLD_MAX and absf(c3.z) <= WORLD_MAX:
 					return Vector2(c3.x, c3.z)
 	var cam := get_node_or_null(camera_path) as Camera2D
 	if cam:
 		var c3_cam := _Projection3D2D.from_screen(cam.position)
-		if absf(c3_cam.x) <= 12000.0 and absf(c3_cam.z) <= 12000.0:
+		if absf(c3_cam.x) <= WORLD_MAX and absf(c3_cam.z) <= WORLD_MAX:
 			return Vector2(c3_cam.x, c3_cam.z)
 	return Vector2(HUB.x, HUB.z)
 
