@@ -24,6 +24,10 @@
 
   // Spider pulse animation packets
   let packets = [];
+  // Nuage orbital léger des 310+ PNJ live autour des 8 villes (toggle ON/OFF, 60 fps)
+  let showLiveCrowd = false;
+  let crowdDots = [];
+  let hoveredCrowdDot = null;
 
   const COLOR_PALETTE = {
     // Organisme Gladys
@@ -160,6 +164,9 @@
         population_cap: n.population_cap,
         building_count: n.building_count,
         buildings_by_type: n.buildings_by_type,
+        buildings_list: n.buildings_list || [],
+        anchors: n.anchors || [],
+        residents_sample: n.residents_sample || [],
         trails_count: n.trails_count,
         trails_by_type: n.trails_by_type,
         world_game_day: n.world_game_day,
@@ -187,6 +194,7 @@
 
     // Calcul immédiat des masses et connectivités
     computeNodePhysics();
+    rebuildCrowdDots();
 
     // Pré-stabilisation rapide (60 pas) + cadrage auto pour éviter l'effet pelote au chargement
     for (let step = 0; step < 60; step++) {
@@ -239,6 +247,9 @@
           population_cap: n.population_cap,
           building_count: n.building_count,
           buildings_by_type: n.buildings_by_type,
+          buildings_list: n.buildings_list || nodeMap[key].buildings_list || [],
+          anchors: n.anchors || nodeMap[key].anchors || [],
+          residents_sample: n.residents_sample || nodeMap[key].residents_sample || [],
           trails_count: n.trails_count,
           trails_by_type: n.trails_by_type,
           world_game_day: n.world_game_day,
@@ -284,6 +295,9 @@
           population_cap: n.population_cap,
           building_count: n.building_count,
           buildings_by_type: n.buildings_by_type,
+          buildings_list: n.buildings_list || nodeMap[key].buildings_list || [],
+          anchors: n.anchors || nodeMap[key].anchors || [],
+          residents_sample: n.residents_sample || nodeMap[key].residents_sample || [],
           trails_count: n.trails_count,
           trails_by_type: n.trails_by_type,
           world_game_day: n.world_game_day,
@@ -312,6 +326,7 @@
     });
 
     computeNodePhysics();
+    rebuildCrowdDots();
     updateHeaderStats(data);
 
     // Refresh drawer if selected node is live
@@ -366,6 +381,98 @@
     }
     if (elBuildings) elBuildings.textContent = data.live_buildings_count || 0;
     if (elTrails) elTrails.textContent = data.live_trails_count || 0;
+
+    // Auto-injection / mise à jour du bouton toggle « Déplier PNJ » (même si index.html en cache)
+    let btnCrowd = document.getElementById("topo-btn-crowd");
+    if (!btnCrowd) {
+      const btnPulse = document.getElementById("topo-btn-pulse");
+      if (btnPulse && btnPulse.parentNode) {
+        btnCrowd = document.createElement("button");
+        btnCrowd.type = "button";
+        btnCrowd.id = "topo-btn-crowd";
+        btnCrowd.className = "topology-action-btn";
+        btnCrowd.style.cssText = "background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.5);color:#34d399;";
+        btnCrowd.title = "Afficher tous les PNJ vivants en orbite autour des 8 villes (fluide 60 fps)";
+        btnPulse.parentNode.insertBefore(btnCrowd, btnPulse);
+        btnCrowd.onclick = toggleLiveCrowd;
+      }
+    }
+    if (btnCrowd) {
+      const total = data.live_npcs_count || crowdDots.length || 0;
+      btnCrowd.textContent = showLiveCrowd ? `👥 Masquer PNJ (${total})` : `👥 Déplier PNJ (${total})`;
+      btnCrowd.style.background = showLiveCrowd ? "rgba(16,185,129,0.38)" : "rgba(16,185,129,0.16)";
+      btnCrowd.style.borderColor = showLiveCrowd ? "#34d399" : "rgba(16,185,129,0.5)";
+    }
+  }
+
+  function rebuildCrowdDots() {
+    crowdDots = [];
+    nodes.forEach((city) => {
+      if (city.type !== "city" || !city.npc_count || city.npc_count <= 0) return;
+      const total = Math.min(city.npc_count, 250);
+      const anchors = Array.isArray(city.anchors) ? city.anchors : [];
+      const bldgs = Array.isArray(city.buildings_list) ? city.buildings_list : [];
+      const owners = [];
+      bldgs.forEach((b) => {
+        if (b && b.owner && !owners.some((o) => o.name === b.owner)) {
+          owners.push({ name: b.owner, btype: b.type || "structure" });
+        }
+      });
+
+      const golden = 2.399963229728653;
+      for (let idx = 0; idx < total; idx++) {
+        let kind = "colonist";
+        let color = "#34d399";
+        let dotR = 3.2;
+        let label = `${city.title} · Colon #${idx + 1}`;
+        let baseOrbit = city.radius + 26 + Math.sqrt(idx + 1) * 7.8;
+
+        if (idx < anchors.length) {
+          const a = anchors[idx];
+          kind = "anchor";
+          color = "#fbbf24";
+          dotR = 5.0;
+          label = `${city.title} · ⭐ ${a.title} (${a.holder || "ancre"})`;
+          baseOrbit = city.radius + 20 + idx * 7;
+        } else if (idx - anchors.length < owners.length) {
+          const o = owners[idx - anchors.length];
+          kind = "owner";
+          color = "#38bdf8";
+          dotR = 4.0;
+          label = `${city.title} · 🏠 ${o.name} (${o.btype})`;
+          baseOrbit = city.radius + 28 + Math.sqrt(idx - anchors.length + 1) * 7.2;
+        }
+
+        crowdDots.push({
+          city,
+          kind,
+          color,
+          r: dotR,
+          label,
+          angle0: idx * golden,
+          orbit: baseOrbit,
+          speed: (idx % 2 === 0 ? 1 : -1) * (0.00012 + (idx % 5) * 0.00004),
+          wx: city.x,
+          wy: city.y,
+        });
+      }
+    });
+  }
+
+  function toggleLiveCrowd() {
+    showLiveCrowd = !showLiveCrowd;
+    rebuildCrowdDots();
+    const btnCrowd = document.getElementById("topo-btn-crowd");
+    if (btnCrowd) {
+      const total = crowdDots.length;
+      btnCrowd.textContent = showLiveCrowd ? `👥 Masquer PNJ (${total})` : `👥 Déplier PNJ (${total})`;
+      btnCrowd.style.background = showLiveCrowd ? "rgba(16,185,129,0.38)" : "rgba(16,185,129,0.16)";
+      btnCrowd.style.borderColor = showLiveCrowd ? "#34d399" : "rgba(16,185,129,0.5)";
+    }
+    if (showLiveCrowd && activeFilter !== "all" && activeFilter !== "city" && activeFilter !== "npc") {
+      activeFilter = "city";
+    }
+    autoFitView();
   }
 
   function simulate() {
@@ -551,8 +658,28 @@
       ctx.shadowBlur = 0;
     });
 
-    // 3. Draw Nodes
+    // 2b. Draw Orbital Live Crowd Dots (310+ PNJ autour des 8 villes, fluide 60 fps)
     const now = Date.now();
+    if (showLiveCrowd && crowdDots.length && (activeFilter === "all" || activeFilter === "city" || activeFilter === "npc")) {
+      crowdDots.forEach((d) => {
+        const ang = d.angle0 + now * d.speed;
+        d.wx = d.city.x + Math.cos(ang) * d.orbit;
+        d.wy = d.city.y + Math.sin(ang) * d.orbit;
+        ctx.beginPath();
+        ctx.arc(d.wx, d.wy, hoveredCrowdDot === d ? d.r + 2.5 : d.r, 0, Math.PI * 2);
+        ctx.fillStyle = d.color;
+        ctx.fill();
+        if (d.kind === "anchor" || hoveredCrowdDot === d) {
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+        }
+      });
+    }
+
+    // 3. Draw Nodes
+    const invK = 1 / Math.max(0.42, transform.k || 1);
+    const labelDrawQueue = [];
     nodes.forEach((n) => {
       if (activeFilter !== "all" && n.type !== activeFilter) return;
 
@@ -585,19 +712,83 @@
         ctx.stroke();
       }
 
-      // Label
-      ctx.font = isSel ? "bold 13px system-ui" : "11px system-ui";
-      ctx.fillStyle = isSel ? "#ffffff" : "#cbd5e1";
-      ctx.textAlign = "center";
-      ctx.fillText(n.title, n.x, n.y + n.radius + 15);
+      const isPriorityLabel =
+        isSel ||
+        isHov ||
+        n.type === "city" ||
+        n.type === "planet" ||
+        n.type === "organism" ||
+        activeFilter !== "all";
+      labelDrawQueue.push({ n, isSel, isHov, isPriorityLabel });
+    });
 
-      // Badge live (population PNJ / bâtiments / jour) pour les villes et Scrapaltaï
+    // 4. Draw Labels au premier plan (taille compensée par le zoom pour rester lisible sur les 8 villes)
+    labelDrawQueue.sort((a, b) => Number(a.isPriorityLabel) - Number(b.isPriorityLabel));
+    labelDrawQueue.forEach(({ n, isSel, isHov, isPriorityLabel }) => {
+      const titlePx = isPriorityLabel
+        ? Math.min(20, Math.max(12, Math.round(12 * invK)))
+        : Math.min(14, Math.max(9.5, Math.round(9.5 * invK)));
+      const badgePx = Math.min(16, Math.max(10, Math.round(10.5 * invK)));
+      const labelY = n.y + n.radius + titlePx + 4;
+
+      ctx.textAlign = "center";
+      ctx.font = isPriorityLabel ? `bold ${titlePx}px system-ui` : `${titlePx}px system-ui`;
+
+      if (isPriorityLabel) {
+        const titleW = ctx.measureText(n.title).width;
+        let badgeW = 0;
+        if (n.live_badge) {
+          ctx.font = `bold ${badgePx}px system-ui`;
+          badgeW = ctx.measureText(n.live_badge).width;
+        }
+        const boxW = Math.max(titleW, badgeW) + 14;
+        const boxH = n.live_badge ? titlePx + badgePx + 12 : titlePx + 8;
+        const boxX = n.x - boxW / 2;
+        const boxY = labelY - titlePx - 2;
+        ctx.fillStyle = isSel || isHov ? "rgba(15, 23, 42, 0.94)" : "rgba(15, 23, 42, 0.78)";
+        ctx.strokeStyle =
+          n.type === "planet"
+            ? "rgba(251, 191, 36, 0.55)"
+            : n.type === "city"
+              ? "rgba(236, 72, 153, 0.5)"
+              : "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 5);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.font = isPriorityLabel ? `bold ${titlePx}px system-ui` : `${titlePx}px system-ui`;
+      ctx.fillStyle = isSel || isHov ? "#ffffff" : isPriorityLabel ? "#f8fafc" : "rgba(203, 213, 225, 0.78)";
+      ctx.fillText(n.title, n.x, labelY);
+
       if (n.live_badge) {
-        ctx.font = "bold 10px system-ui";
+        ctx.font = `bold ${badgePx}px system-ui`;
         ctx.fillStyle = n.type === "planet" ? "#fbbf24" : "#34d399";
-        ctx.fillText(n.live_badge, n.x, n.y + n.radius + 29);
+        ctx.fillText(n.live_badge, n.x, labelY + badgePx + 4);
       }
     });
+
+    // Tooltip flottant si on survole un colon orbital
+    if (showLiveCrowd && hoveredCrowdDot) {
+      const tipPx = Math.min(18, Math.max(11, Math.round(12 * invK)));
+      ctx.font = `bold ${tipPx}px system-ui`;
+      const tw = ctx.measureText(hoveredCrowdDot.label).width + 16;
+      const th = tipPx + 10;
+      const tx = hoveredCrowdDot.wx - tw / 2;
+      const ty = hoveredCrowdDot.wy - th - 10;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
+      ctx.strokeStyle = hoveredCrowdDot.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.fillText(hoveredCrowdDot.label, hoveredCrowdDot.wx, ty + tipPx + 3);
+    }
 
     ctx.restore();
   }
@@ -751,6 +942,32 @@
           }
           cityHtml += `</div>`;
         }
+        // Ancres & Offices de succession
+        if (Array.isArray(node.anchors) && node.anchors.length) {
+          cityHtml += `<div style="background:rgba(15,23,42,0.75);border-left:3px solid #fbbf24;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:8px;">`;
+          cityHtml += `<div style="font-size:0.72rem;color:#fbbf24;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">⭐ ANCRES &amp; OFFICES (${node.anchors.length})</div>`;
+          node.anchors.forEach((a) => {
+            cityHtml += `<div style="font-size:0.78rem;color:#f8fafc;margin-top:2px;">• <strong>${a.title}</strong> — <span style="color:#38bdf8;">${a.holder || "?"}</span> <span style="color:#94a3b8;">(${a.role || a.stage})</span></div>`;
+          });
+          cityHtml += `</div>`;
+        }
+        // Bâtiments émergents détaillés
+        if (Array.isArray(node.buildings_list) && node.buildings_list.length) {
+          cityHtml += `<div style="background:rgba(15,23,42,0.75);border-left:3px solid #f472b6;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:8px;max-height:150px;overflow-y:auto;">`;
+          cityHtml += `<div style="font-size:0.72rem;color:#f472b6;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">🏗️ BÂTIMENTS ÉMERGENTS (${node.building_count || node.buildings_list.length})</div>`;
+          node.buildings_list.forEach((b) => {
+            cityHtml += `<div style="font-size:0.74rem;color:#e2e8f0;margin-top:2px;">• <code>${b.type}</code> — ${b.owner || "commun"} <span style="color:#94a3b8;">(J${b.day || "?"})</span></div>`;
+          });
+          cityHtml += `</div>`;
+        }
+        // Habitants identifiés + reste des colons
+        if (Array.isArray(node.residents_sample) && node.residents_sample.length) {
+          const remaining = Math.max(0, (node.npc_count || 0) - node.residents_sample.length);
+          cityHtml += `<div style="background:rgba(15,23,42,0.75);border-left:3px solid #38bdf8;padding:8px 10px;border-radius:0 4px 4px 0;margin-top:8px;">`;
+          cityHtml += `<div style="font-size:0.72rem;color:#38bdf8;font-weight:700;letter-spacing:0.5px;margin-bottom:4px;">👥 HABITANTS IDENTIFIÉS (${node.residents_sample.length}${remaining ? ` + ${remaining} colons actifs` : ""})</div>`;
+          cityHtml += `<div style="font-size:0.73rem;color:#cbd5e1;line-height:1.45;">${node.residents_sample.join(" · ")}</div>`;
+          cityHtml += `</div>`;
+        }
         cityHtml += `</div>`;
         if (node.path) {
           cityHtml += `<div style="font-size:0.75rem;color:#94a3b8;">Source : ${node.path}</div>`;
@@ -844,13 +1061,27 @@
     if (!container) return;
     eventsBound = true;
 
+    function getCrowdDotAt(x, y) {
+      if (!showLiveCrowd || !crowdDots.length) return null;
+      for (let i = crowdDots.length - 1; i >= 0; i--) {
+        const d = crowdDots[i];
+        const dx = d.wx - x;
+        const dy = d.wy - y;
+        if (dx * dx + dy * dy <= (d.r + 5) * (d.r + 5)) return d;
+      }
+      return null;
+    }
+
     container.addEventListener("mousedown", (ev) => {
       const rect = canvas.getBoundingClientRect();
       const pos = screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
       const hit = getNodeAt(pos.x, pos.y);
+      const crowdHit = !hit ? getCrowdDotAt(pos.x, pos.y) : null;
 
       if (hit) {
         dragNode = hit;
+      } else if (crowdHit) {
+        showDetails(crowdHit.city);
       } else {
         isDragging = true;
         container.classList.add("grabbing");
@@ -875,6 +1106,7 @@
         lastMouse = { x: ev.clientX, y: ev.clientY };
       } else {
         hoveredNode = getNodeAt(pos.x, pos.y);
+        hoveredCrowdDot = !hoveredNode ? getCrowdDotAt(pos.x, pos.y) : null;
       }
     });
 
@@ -920,16 +1152,20 @@
       };
     });
 
-    // Type filter buttons
-    document.querySelectorAll(".topology-filter-btn").forEach((btn) => {
+    // Type filter buttons (avec auto-zoom immédiat sur la catégorie choisie, ex. Villes)
+    document.querySelectorAll(".topology-filter-btn[data-filter]").forEach((btn) => {
       btn.onclick = () => {
-        document.querySelectorAll(".topology-filter-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".topology-filter-btn[data-filter]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         activeFilter = btn.dataset.filter || "all";
+        autoFitView();
       };
     });
 
     // Action buttons
+    const btnCrowd = document.getElementById("topo-btn-crowd");
+    if (btnCrowd) btnCrowd.onclick = toggleLiveCrowd;
+
     const btnPulse = document.getElementById("topo-btn-pulse");
     if (btnPulse) btnPulse.onclick = triggerSpiderPulse;
 

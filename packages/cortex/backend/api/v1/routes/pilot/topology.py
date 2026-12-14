@@ -209,16 +209,63 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
                     trails = demo.get("trails") or {}
                     live_trails_count = int(trails.get("total_cells") or 0)
 
-                    # Détail des types de bâtiments par colonie
+                    # Détail des types de bâtiments, liste des structures & propriétaires par colonie
                     types_per_settlement: dict[str, dict[str, int]] = {}
+                    buildings_per_settlement: dict[str, list[dict[str, Any]]] = {}
+                    owners_per_settlement: dict[str, list[str]] = {}
                     for st in urb_structures:
                         if not isinstance(st, dict) or st.get("active") is False:
                             continue
                         s_key = str(st.get("settlement") or "").strip()
                         s_type = str(st.get("struct_type") or "structure").strip()
+                        owner_raw = str(st.get("owner_npc_id") or "").strip()
+                        owner_clean = owner_raw.removeprefix("npc:")
                         if s_key:
                             bucket = types_per_settlement.setdefault(s_key, {})
                             bucket[s_type] = bucket.get(s_type, 0) + 1
+                            b_list = buildings_per_settlement.setdefault(s_key, [])
+                            if len(b_list) < 20:
+                                b_list.append({
+                                    "type": s_type,
+                                    "owner": owner_clean,
+                                    "day": int(st.get("created_game_day") or 0),
+                                })
+                            if owner_clean:
+                                o_list = owners_per_settlement.setdefault(s_key, [])
+                                if owner_clean not in o_list:
+                                    o_list.append(owner_clean)
+
+                    # Ancres & offices de succession par colonie
+                    anchors_per_settlement: dict[str, list[dict[str, str]]] = {}
+                    all_anchors: list[dict[str, str]] = []
+                    anchor_offices = demo.get("anchor_offices") or {}
+                    if isinstance(anchor_offices, dict):
+                        for office in anchor_offices.values():
+                            if not isinstance(office, dict):
+                                continue
+                            s_key = str(office.get("settlement") or "").strip()
+                            holder = str(office.get("holder_npc_id") or office.get("anchor_npc_id") or "").removeprefix("npc:")
+                            entry = {
+                                "title": str(office.get("title") or office.get("office_id") or "Ancre"),
+                                "holder": holder,
+                                "role": str(office.get("preferred_role") or ""),
+                                "stage": str(office.get("succession_stage") or "incumbent"),
+                                "settlement": s_key,
+                            }
+                            all_anchors.append(entry)
+                            if s_key:
+                                anchors_per_settlement.setdefault(s_key, []).append(entry)
+
+                    # PNJ lore déjà reliés à chaque ville dans le graphe statique
+                    lore_npcs_by_city: dict[str, list[str]] = {}
+                    for e in all_edges:
+                        src_n = all_nodes.get(str(e.get("source")))
+                        dst_n = all_nodes.get(str(e.get("target")))
+                        if src_n and dst_n:
+                            if src_n.get("type") == "npc" and dst_n.get("type") == "city":
+                                lore_npcs_by_city.setdefault(str(dst_n.get("id")), []).append(str(src_n.get("title") or src_n.get("id")))
+                            elif dst_n.get("type") == "npc" and src_n.get("type") == "city":
+                                lore_npcs_by_city.setdefault(str(src_n.get("id")), []).append(str(dst_n.get("title") or dst_n.get("id")))
 
                     existing_edges = {
                         (str(e.get("source")), str(e.get("target"))) for e in all_edges
@@ -244,10 +291,24 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
                             }
                             all_nodes[node_id] = node
 
+                        city_anchors = anchors_per_settlement.get(slug, [])
+                        city_owners = owners_per_settlement.get(slug, [])
+                        city_lore_npcs = list(dict.fromkeys(lore_npcs_by_city.get(node_id, [])))
+                        residents_sample = list(
+                            dict.fromkeys(
+                                [a["holder"] for a in city_anchors if a.get("holder")]
+                                + city_owners
+                                + city_lore_npcs
+                            )
+                        )[:30]
+
                         node["settlement_slug"] = slug
                         node["npc_count"] = npc_cnt
                         node["building_count"] = bldg_cnt
                         node["buildings_by_type"] = types_per_settlement.get(slug, {})
+                        node["buildings_list"] = buildings_per_settlement.get(slug, [])
+                        node["anchors"] = city_anchors
+                        node["residents_sample"] = residents_sample
                         node["live_badge"] = f"{npc_cnt} PNJ · {bldg_cnt} bât."
                         node["is_live"] = True
                         node["status"] = "online"
@@ -264,6 +325,7 @@ async def get_pilot_topology(domain: str | None = Query(None, description="Filtr
                         all_nodes["scrapaltai"]["trails_count"] = live_trails_count
                         all_nodes["scrapaltai"]["trails_by_type"] = trails.get("by_type") or {}
                         all_nodes["scrapaltai"]["buildings_by_type"] = urbanism.get("by_type") or {}
+                        all_nodes["scrapaltai"]["anchors"] = all_anchors
                         all_nodes["scrapaltai"]["world_game_day"] = world_game_day
                         all_nodes["scrapaltai"]["live_badge"] = f"{live_npcs_count}/{population_cap} PNJ · J{world_game_day}"
                         all_nodes["scrapaltai"]["is_live"] = True
