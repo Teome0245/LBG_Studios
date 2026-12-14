@@ -20,6 +20,17 @@ enum CameraMode {
 const BUILDINGS_PATH := "res://assets/maps/lost_heaven_buildings.json"
 const PROPS_PATH := "res://assets/maps/lost_heaven_props.json"
 const VRM_AVATAR_PATH := "res://assets/avatars/Compagnon.vrm"
+const NPC_VRM_POOL: Array[String] = [
+	"res://assets/avatars/Greeny.vrm",
+	"res://assets/avatars/Mia.vrm",
+	"res://assets/avatars/Rebecca.vrm",
+	"res://assets/avatars/Marie.vrm",
+	"res://assets/avatars/NeonNeko.vrm",
+	"res://assets/avatars/Saiyan4.vrm",
+]
+const MAX_VRM_NPCS_3D: int = 18
+const VRM_LOD_DIST_M: float = 95.0
+const ENTITY_3D_SYNC_RADIUS_M: float = 320.0
 
 # Ancre géographique de Lost Heaven dans le monde de Scrapaltai
 const LH_ANCHOR_X: float = 4749.0
@@ -54,7 +65,12 @@ var _bone_spine: int = -1
 var _procedural_avatar_nodes: Array = []
 var _target_marker: MeshInstance3D = null
 var _entities_root: Node3D = null
+var _emergent_3d_root: Node3D = null
 var _active_entities_3d: Dictionary = {}
+var _entity_3d_meta: Dictionary = {} # oid -> {rig, skel, bones, walk_cycle, has_vrm, vrm_path, last_pos}
+var _npc_vrm_templates: Dictionary = {} # path -> Node3D template (hors scène, cloné par duplicate)
+var _vrm_load_failed: Dictionary = {}
+var _emergent_structures_raw: Array = []
 
 # --- Contrôles de Caméra ---
 var current_camera_mode: CameraMode = CameraMode.THIRD_PERSON
@@ -1461,43 +1477,240 @@ func _handle_right_click(screen_pos: Vector2) -> void:
 	terrain_right_clicked_3d.emit(screen_pos, hit_pos)
 
 
-## 10. Synchronisation Dynamique des Entités Monde (PNJ, Joueurs, Drones, Bêtes) en 3D
+## 10. Synchronisation Dynamique des Entités Monde (PNJ, Joueurs, Drones, Bêtes) en 3D avec modèles VRM du stock
+func _pick_vrm_path_for_entity(oid: int, kind: String) -> String:
+	if kind == "player":
+		if FileAccess.file_exists(VRM_AVATAR_PATH):
+			return VRM_AVATAR_PATH
+	var available: Array[String] = []
+	for p in NPC_VRM_POOL:
+		if FileAccess.file_exists(p) and not _vrm_load_failed.has(p):
+			available.append(p)
+	if available.is_empty():
+		return VRM_AVATAR_PATH if FileAccess.file_exists(VRM_AVATAR_PATH) else ""
+	return available[absi(oid) % available.size()]
+
+
+func _get_or_load_vrm_template(path: String) -> Node3D:
+	if path.is_empty() or _vrm_load_failed.has(path):
+		return null
+	if _npc_vrm_templates.has(path):
+		return _npc_vrm_templates[path] as Node3D
+	if not FileAccess.file_exists(path):
+		_vrm_load_failed[path] = true
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK:
+		_vrm_load_failed[path] = true
+		return null
+	var scn := doc.generate_scene(state) as Node3D
+	if scn == null:
+		_vrm_load_failed[path] = true
+		return null
+	_npc_vrm_templates[path] = scn
+	return scn
+
+
+static func _find_bone_any(skel: Skeleton3D, names: Array[String]) -> int:
+	if skel == null:
+		return -1
+	for n in names:
+		var idx := skel.find_bone(n)
+		if idx >= 0:
+			return idx
+	return -1
+
+
+static func _extract_vrm_bones(skel: Skeleton3D) -> Dictionary:
+	return {
+		"l_arm": _find_bone_any(skel, ["J_Bip_L_UpperArm", "LeftUpperArm", "leftUpperArm", "upper_arm.L"]),
+		"r_arm": _find_bone_any(skel, ["J_Bip_R_UpperArm", "RightUpperArm", "rightUpperArm", "upper_arm.R"]),
+		"l_fore": _find_bone_any(skel, ["J_Bip_L_LowerArm", "LeftLowerArm", "leftLowerArm", "forearm.L"]),
+		"r_fore": _find_bone_any(skel, ["J_Bip_R_LowerArm", "RightLowerArm", "rightLowerArm", "forearm.R"]),
+		"l_leg": _find_bone_any(skel, ["J_Bip_L_UpperLeg", "LeftUpperLeg", "leftUpperLeg", "thigh.L"]),
+		"r_leg": _find_bone_any(skel, ["J_Bip_R_UpperLeg", "RightUpperLeg", "rightUpperLeg", "thigh.R"]),
+		"l_knee": _find_bone_any(skel, ["J_Bip_L_LowerLeg", "LeftLowerLeg", "leftLowerLeg", "shin.L"]),
+		"r_knee": _find_bone_any(skel, ["J_Bip_R_LowerLeg", "RightLowerLeg", "rightLowerLeg", "shin.R"]),
+		"spine": _find_bone_any(skel, ["J_Bip_C_Spine", "Spine", "spine"]),
+	}
+
+
+static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: float, moving: bool) -> void:
+	if skel == null or not is_instance_valid(skel):
+		return
+	var l_arm: int = int(bones.get("l_arm", -1))
+	var r_arm: int = int(bones.get("r_arm", -1))
+	var l_fore: int = int(bones.get("l_fore", -1))
+	var r_fore: int = int(bones.get("r_fore", -1))
+	var l_leg: int = int(bones.get("l_leg", -1))
+	var r_leg: int = int(bones.get("r_leg", -1))
+	var l_knee: int = int(bones.get("l_knee", -1))
+	var r_knee: int = int(bones.get("r_knee", -1))
+	if moving:
+		var arm_sw := sin(cycle) * 0.42
+		var leg_sw := sin(cycle) * 0.50
+		if l_arm >= 0:
+			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), -deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), arm_sw))
+		if r_arm >= 0:
+			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), deg_to_rad(68.0)) * Quaternion(Vector3(1, 0, 0), -arm_sw))
+		if l_fore >= 0:
+			skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(20.0)))
+		if r_fore >= 0:
+			skel.set_bone_pose_rotation(r_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(20.0)))
+		if l_leg >= 0:
+			skel.set_bone_pose_rotation(l_leg, Quaternion(Vector3(1, 0, 0), -leg_sw))
+		if r_leg >= 0:
+			skel.set_bone_pose_rotation(r_leg, Quaternion(Vector3(1, 0, 0), leg_sw))
+		if l_knee >= 0:
+			skel.set_bone_pose_rotation(l_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, leg_sw) * 0.6))
+		if r_knee >= 0:
+			skel.set_bone_pose_rotation(r_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, -leg_sw) * 0.6))
+	else:
+		var br := sin(cycle * 1.4) * 0.025
+		if l_arm >= 0:
+			skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), -deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
+		if r_arm >= 0:
+			skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), deg_to_rad(70.0 + br * 35.0)) * Quaternion(Vector3(1, 0, 0), deg_to_rad(5.0)))
+		if l_fore >= 0:
+			skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(10.0)))
+		if r_fore >= 0:
+			skel.set_bone_pose_rotation(r_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(10.0)))
+		if l_leg >= 0:
+			skel.set_bone_pose_rotation(l_leg, Quaternion.IDENTITY)
+		if r_leg >= 0:
+			skel.set_bone_pose_rotation(r_leg, Quaternion.IDENTITY)
+		if l_knee >= 0:
+			skel.set_bone_pose_rotation(l_knee, Quaternion.IDENTITY)
+		if r_knee >= 0:
+			skel.set_bone_pose_rotation(r_knee, Quaternion.IDENTITY)
+
+
+func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dictionary) -> bool:
+	var vrm_path := _pick_vrm_path_for_entity(oid, kind)
+	if vrm_path.is_empty():
+		return false
+	var tmpl := _get_or_load_vrm_template(vrm_path)
+	if tmpl == null:
+		return false
+	var clone := tmpl.duplicate() as Node3D
+	if clone == null:
+		return false
+	clone.name = "VrmModel"
+	clone.scale = Vector3(1.0, 1.0, 1.0)
+	clone.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	var rig: Node3D = meta.get("rig") as Node3D
+	if rig == null:
+		return false
+	var fallback: Node = rig.get_node_or_null("FallbackMesh")
+	if fallback != null:
+		fallback.visible = false
+	rig.add_child(clone)
+	var skel := clone.find_child("*Skeleton3D*", true, false) as Skeleton3D
+	var bones := _extract_vrm_bones(skel)
+	_apply_npc_vrm_pose(skel, bones, float(oid % 17), false)
+	meta["has_vrm"] = true
+	meta["vrm_node"] = clone
+	meta["skel"] = skel
+	meta["bones"] = bones
+	meta["vrm_path"] = vrm_path
+	return true
+
+
 func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> void:
 	if entity_mgr == null or not entity_mgr.has_method("get_all_entities"):
 		return
 	if _entities_root == null:
 		return
 
+	var ref_pos := _player_node.position if _player_node != null else Vector3.ZERO
 	var all_ents: Array = entity_mgr.get_all_entities()
 	var current_ids: Dictionary = {}
+	var candidates: Array = []
 
 	for e_node in all_ents:
 		if e_node == null or not is_instance_valid(e_node):
 			continue
 		var oid: int = int(e_node.get("object_id"))
 		if oid <= 0 or oid == local_possessed_id:
-			continue # Ignorer son propre avatar local déjà géré par _player_node
-
+			continue
 		var world_pos: Vector3 = e_node.get_world_pos_3d() if e_node.has_method("get_world_pos_3d") else (e_node.get("core3_pos") if e_node.get("core3_pos") != null else Vector3.ZERO)
 		var pos_3d := Vector3(world_pos.x - LH_ANCHOR_X, 0.0, -(world_pos.z - LH_ANCHOR_Z))
-		# Ne synchroniser que les entités situées à portée visuelle de Lost Heaven (< 600m)
-		if pos_3d.length() > 600.0:
+		var dist := pos_3d.distance_to(ref_pos)
+		if dist > ENTITY_3D_SYNC_RADIUS_M:
 			continue
-
-		current_ids[oid] = true
 		var kind: String = str(e_node.get("kind"))
 		var d_name: String = str(e_node.get_display_name()) if e_node.has_method("get_display_name") else str(e_node.get("label_text"))
+		candidates.append({"oid": oid, "kind": kind, "name": d_name, "pos_3d": pos_3d, "dist": dist})
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"]))
+
+	var active_vrm_count := 0
+	var vrm_loaded_this_frame := 0
+	var now_s := float(Time.get_ticks_msec()) * 0.001
+
+	for item_v in candidates:
+		var item: Dictionary = item_v
+		var oid: int = int(item["oid"])
+		var kind: String = str(item["kind"])
+		var d_name: String = str(item["name"])
+		var pos_3d: Vector3 = item["pos_3d"]
+		var dist: float = float(item["dist"])
+		current_ids[oid] = true
 
 		if not _active_entities_3d.has(oid):
 			var ent_3d := _create_entity_3d_node(oid, kind, d_name, pos_3d)
 			_entities_root.add_child(ent_3d)
 			_active_entities_3d[oid] = ent_3d
-		else:
-			var ent_node: Node3D = _active_entities_3d[oid]
-			if ent_node != null and is_instance_valid(ent_node):
-				ent_node.position = ent_node.position.lerp(pos_3d, 0.25)
+			_entity_3d_meta[oid] = {
+				"rig": ent_3d.get_node_or_null("VisualRig"),
+				"skel": null,
+				"bones": {},
+				"walk_cycle": float(oid % 31) * 0.4,
+				"has_vrm": false,
+				"vrm_node": null,
+				"last_pos": pos_3d,
+			}
 
-	# Nettoyage des entités disparues
+		var ent_node: Node3D = _active_entities_3d[oid]
+		var meta: Dictionary = _entity_3d_meta.get(oid, {})
+		if ent_node != null and is_instance_valid(ent_node):
+			var prev_pos: Vector3 = ent_node.position
+			ent_node.position = ent_node.position.lerp(pos_3d, 0.28)
+			var delta_v := ent_node.position - prev_pos
+			var speed_xz := Vector2(delta_v.x, delta_v.z).length()
+			var moving := speed_xz > 0.008
+
+			# Upgrade progressif vers vrai VRM du stock (1 nouveau chargement max/frame pour 0 freeze)
+			var wants_vrm := (kind == "npc" or kind == "player") and dist <= VRM_LOD_DIST_M and active_vrm_count < MAX_VRM_NPCS_3D
+			if wants_vrm:
+				if bool(meta.get("has_vrm", false)):
+					active_vrm_count += 1
+				elif vrm_loaded_this_frame < 1:
+					var vp := _pick_vrm_path_for_entity(oid, kind)
+					var already_cached := _npc_vrm_templates.has(vp)
+					if _attach_vrm_to_entity_node(ent_node, oid, kind, meta):
+						active_vrm_count += 1
+						if not already_cached:
+							vrm_loaded_this_frame += 1
+
+			var rig: Node3D = meta.get("rig") as Node3D
+			if rig != null and is_instance_valid(rig):
+				if moving:
+					var target_yaw := atan2(-delta_v.x, -delta_v.z)
+					rig.rotation.y = lerp_angle(rig.rotation.y, target_yaw, 0.22)
+					meta["walk_cycle"] = float(meta.get("walk_cycle", 0.0)) + minf(0.45, speed_xz * 2.2)
+				else:
+					meta["walk_cycle"] = now_s + float(oid % 13)
+				if bool(meta.get("has_vrm", false)):
+					var skel: Skeleton3D = meta.get("skel") as Skeleton3D
+					var bones: Dictionary = meta.get("bones", {})
+					_apply_npc_vrm_pose(skel, bones, float(meta.get("walk_cycle", 0.0)), moving)
+					var vnode: Node3D = meta.get("vrm_node") as Node3D
+					if vnode != null and is_instance_valid(vnode):
+						vnode.position.y = absf(sin(float(meta["walk_cycle"]) * 2.0)) * 0.04 if moving else 0.0
+
+	# Nettoyage des entités hors portée / disparues
 	var to_remove: Array = []
 	for oid in _active_entities_3d.keys():
 		if not current_ids.has(oid):
@@ -1507,6 +1720,51 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 		_active_entities_3d.erase(oid)
+		_entity_3d_meta.erase(oid)
+
+
+func set_emergent_buildings_3d(structures: Array) -> void:
+	"""Instancie les bâtiments émergents PNJ (/v1/world/urbanism) en volumes 3D dans le monde Full 3D."""
+	_emergent_structures_raw = structures.duplicate()
+	if _world_root == null:
+		return
+	if _emergent_3d_root == null:
+		_emergent_3d_root = Node3D.new()
+		_emergent_3d_root.name = "EmergentBuildings3D"
+		_world_root.add_child(_emergent_3d_root)
+	for ch in _emergent_3d_root.get_children():
+		ch.queue_free()
+	for s_v in _emergent_structures_raw:
+		if not s_v is Dictionary:
+			continue
+		var st: Dictionary = s_v
+		if not bool(st.get("active", true)):
+			continue
+		var wx := float(st.get("pos_x", 0.0))
+		var wz := float(st.get("pos_z", 0.0))
+		var p3 := Vector3(wx - LH_ANCHOR_X, 0.0, -(wz - LH_ANCHOR_Z))
+		var stype := str(st.get("struct_type", "adobe_house"))
+		var b_node := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.roughness = 0.85
+		match stype:
+			"craft_workshop":
+				box.size = Vector3(8.5, 4.2, 6.5)
+				mat.albedo_color = Color(0.68, 0.56, 0.42)
+			"merchant_stall":
+				box.size = Vector3(5.0, 3.0, 4.2)
+				mat.albedo_color = Color(0.84, 0.62, 0.36)
+			"harvester_outpost":
+				box.size = Vector3(6.0, 5.5, 6.0)
+				mat.albedo_color = Color(0.54, 0.58, 0.62)
+			_:
+				box.size = Vector3(7.0, 3.6, 6.0)
+				mat.albedo_color = Color(0.82, 0.72, 0.56)
+		b_node.mesh = box
+		b_node.material_override = mat
+		b_node.position = Vector3(p3.x, box.size.y * 0.5, p3.z)
+		_emergent_3d_root.add_child(b_node)
 
 
 func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vector3) -> Node3D:
@@ -1514,29 +1772,31 @@ func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vecto
 	root.name = "Ent3D_%d" % oid
 	root.position = pos_3d
 
+	var rig := Node3D.new()
+	rig.name = "VisualRig"
+	root.add_child(rig)
+
 	var body := MeshInstance3D.new()
+	body.name = "FallbackMesh"
 	var col_mat := StandardMaterial3D.new()
 
 	if kind == "player":
-		# Joueur / Bot humanoïde (bleu cyber)
 		var cap := CapsuleMesh.new()
-		cap.radius = 0.4
-		cap.height = 1.75
+		cap.radius = 0.36
+		cap.height = 1.72
 		body.mesh = cap
-		body.position = Vector3(0.0, 0.88, 0.0)
+		body.position = Vector3(0.0, 0.86, 0.0)
 		col_mat.albedo_color = Color(0.2, 0.55, 1.0)
 		col_mat.roughness = 0.4
 	elif kind == "npc":
-		# PNJ citadin / marchand / cantina (ambre/or)
 		var cap := CapsuleMesh.new()
-		cap.radius = 0.42
-		cap.height = 1.8
+		cap.radius = 0.36
+		cap.height = 1.72
 		body.mesh = cap
-		body.position = Vector3(0.0, 0.9, 0.0)
-		col_mat.albedo_color = Color(1.0, 0.65, 0.15)
-		col_mat.roughness = 0.5
+		body.position = Vector3(0.0, 0.86, 0.0)
+		col_mat.albedo_color = Color(0.76, 0.58, 0.34)
+		col_mat.roughness = 0.6
 	else:
-		# Objet / Créature / Véhicule
 		var box := BoxMesh.new()
 		box.size = Vector3(0.9, 0.9, 0.9)
 		body.mesh = box
@@ -1545,7 +1805,7 @@ func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vecto
 		col_mat.roughness = 0.7
 
 	body.material_override = col_mat
-	root.add_child(body)
+	rig.add_child(body)
 
 	# Label 3D au-dessus de la tête
 	if label != "":

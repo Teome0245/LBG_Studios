@@ -1040,6 +1040,8 @@ func toggle_3d_mode(enable: Variant = null) -> void:
 			world_ground_3d.terrain_right_clicked_3d.connect(_on_3d_terrain_right_clicked)
 		if world_ground_3d.has_signal("camera_mode_changed"):
 			world_ground_3d.camera_mode_changed.connect(_on_3d_camera_mode_changed)
+		if net_world != null and net_world.has_method("_apply_live_world_layers"):
+			net_world.call("_apply_live_world_layers")
 
 	var pc: Node = get_node_or_null("PlayerController")
 	if pc and "enabled" in pc:

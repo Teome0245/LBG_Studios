@@ -344,6 +344,9 @@ func _apply_live_world_layers() -> void:
 	var pmap: Node = main.get_node_or_null("UI/ModalLayer/PlanetMapPanel")
 	if pmap != null and pmap.has_method("set_live_world_overlay"):
 		pmap.call("set_live_world_overlay", _live_urbanism_cache, _live_trails_cache)
+	var wg3d: Node = main.get("world_ground_3d") as Node if "world_ground_3d" in main else null
+	if wg3d != null and wg3d.has_method("set_emergent_buildings_3d"):
+		wg3d.call("set_emergent_buildings_3d", _live_urbanism_cache)
 
 
 func on_ws_disconnected(reason: String) -> void:

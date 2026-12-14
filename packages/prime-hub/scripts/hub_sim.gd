@@ -644,6 +644,8 @@ func ensure_human(oid: int, player_name: String) -> void:
 		"wander_r": 0.0,
 		"ambient": "",
 	}
+	if demographics != null:
+		demographics.refresh_lod_flags(entities)
 
 
 func remove_human(oid: int) -> void:
@@ -878,8 +880,6 @@ func _step_npc(npc: Dictionary, dt: float) -> void:
 			if rest_home:
 				_finalize_npc_rest(npc)
 				return
-			var home := _walkable_xz(float(npc["home_x"]), float(npc["home_z"]))
-			npc["pos"] = Vector3(home.x, pos.y, home.y)
 			npc["target"] = _pick_wander_target(npc)
 			npc["stuck_ticks"] = 0
 			return
@@ -947,7 +947,7 @@ func step(dt: float) -> void:
 				if events != null and events.has_method("snapshot") and bool(events.snapshot().get("active", false)):
 					trails.apply_sandstorm_decay(world_clock.game_day, 0.08)
 				trails.flush_to_db()
-	if demographics != null and tick % (_life_tick_every * 5) == 0:
+	if demographics != null and tick % 40 == 0:
 		demographics.refresh_lod_flags(entities)
 	if events != null and tick % _life_tick_every == 0 and events.has_method("tick"):
 		events.tick(Time.get_unix_time_from_system())
@@ -976,13 +976,15 @@ func step(dt: float) -> void:
 			_step_pet(e, dt)
 		elif str(e.get("kind", "")) == "npc":
 			# Tick LOD : PNJ distants (>250 m d'un joueur) mis à jour en basse fréquence uniquement.
-			if bool(e.get("lod_remote", false)) and tick % _life_tick_every != 0:
+			var is_remote_lod := bool(e.get("lod_remote", false))
+			if is_remote_lod and tick % _life_tick_every != 0:
 				continue
 			# Escorte / show : mouvement géré par modules dédiés.
 			var g := str(e.get("goal", ""))
 			if g.begins_with("escort_") or g.begins_with("show_") or g.begins_with("caravan_"):
 				continue
-			_step_npc(e, dt)
+			var step_dt := minf(1.5, dt * float(_life_tick_every)) if is_remote_lod else dt
+			_step_npc(e, step_dt)
 			if trails != null and tick % (_life_tick_every * 5) == 0:
 				var np: Vector3 = e.get("pos", Vector3.ZERO)
 				trails.record_traversal(np.x, np.z, world_clock.game_day if world_clock != null else 1, 0.25)
