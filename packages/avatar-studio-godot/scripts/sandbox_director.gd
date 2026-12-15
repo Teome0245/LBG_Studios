@@ -85,7 +85,7 @@ func stop_scenario() -> Dictionary:
 
 func _step_to_command(step: Dictionary) -> Dictionary:
 	var stype: String = String(step.get("type", "wait"))
-	var aid: String = String(step.get("actor_id", "")).strip_edges()
+	var aid: String = str(step.get("actor_id", "")).strip_edges()
 	match stype:
 		"move_to":
 			var cmd_mv: Dictionary = {
@@ -144,7 +144,7 @@ func _step_to_command(step: Dictionary) -> Dictionary:
 			var cmd_look: Dictionary = {
 				"action": "set_actor_goal",
 				"goal": "look_at_actor",
-				"params": {"target_actor_id": String(step.get("target_actor_id", "1"))},
+				"params": {"target_actor_id": str(step.get("target_actor_id", "1"))},
 			}
 			if aid != "":
 				cmd_look["actor_id"] = aid

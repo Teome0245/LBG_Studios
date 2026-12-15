@@ -169,7 +169,7 @@ func compute_steering_step(
 			steer += push * w + tang * (tang_sign * w * 0.85)
 
 	for other_id_raw in other_actors.keys():
-		var other_id: String = String(other_id_raw)
+		var other_id: String = str(other_id_raw)
 		if other_id == actor_id:
 			continue
 		var apos_raw: Variant = other_actors[other_id_raw]
@@ -251,7 +251,7 @@ func step_actor(
 				st["state"] = "idle"
 				moving = false
 		"follow_actor":
-			var target_aid: String = String(gparams.get("target_actor_id", ""))
+			var target_aid: String = str(gparams.get("target_actor_id", ""))
 			if actors_positions.has(target_aid) and actors_positions[target_aid] is Vector3:
 				var tpos: Vector3 = actors_positions[target_aid] as Vector3
 				var follow_dist: float = maxf(float(gparams.get("distance", 1.1)), 0.75)
@@ -266,7 +266,7 @@ func step_actor(
 				elif to_t.length() > 0.05:
 					out_yaw = rad_to_deg(atan2(to_t.x, to_t.z))
 		"look_at_actor":
-			var look_aid: String = String(gparams.get("target_actor_id", ""))
+			var look_aid: String = str(gparams.get("target_actor_id", ""))
 			if actors_positions.has(look_aid) and actors_positions[look_aid] is Vector3:
 				var lpos: Vector3 = actors_positions[look_aid] as Vector3
 				var dl: Vector3 = Vector3(lpos.x - out_pos.x, 0.0, lpos.z - out_pos.z)
@@ -328,11 +328,12 @@ func get_state() -> Dictionary:
 	var out: Dictionary = {}
 	for k in _actors.keys():
 		var st: Dictionary = _actors[k] as Dictionary
-		out[String(k)] = {
+		var ks: String = str(k)
+		out[ks] = {
 			"mood": String(st.get("mood", "calm")),
 			"state": String(st.get("state", "idle")),
 			"goal": String(st.get("goal", "idle")),
-			"speaking": is_speaking(String(k)),
+			"speaking": is_speaking(ks),
 			"speech_text": String(st.get("speech_text", "")),
 		}
 	return out

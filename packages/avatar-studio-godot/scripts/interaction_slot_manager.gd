@@ -274,6 +274,13 @@ func _serialize_slot(entry: Dictionary) -> Dictionary:
 	}
 
 
+func get_actor_slot(actor_id: String) -> String:
+	var aid: String = actor_id.strip_edges()
+	if aid == "" or not _actor_slots.has(aid):
+		return ""
+	return str(_actor_slots[aid])
+
+
 func get_state() -> Dictionary:
 	var occupied: int = 0
 	for k in _slots.keys():

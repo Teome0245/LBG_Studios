@@ -393,7 +393,7 @@ func _process(delta: float) -> void:
 		if h != null and an != null:
 			var t_act := _cur_time + float(i) * 0.27
 			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
-			var act_rms: float = maxf(rms, _behavior_ctrl.get_speech_rms(String(act.get("id", "")), _cur_time))
+			var act_rms: float = maxf(rms, _behavior_ctrl.get_speech_rms(_id_str(act.get("id", "")), _cur_time))
 			an.apply(h, t_act, act_rms, exp_a)
 	_pose_sequencer.step(
 		delta,
@@ -403,7 +403,7 @@ func _process(delta: float) -> void:
 	for act in _actors:
 		var ah: VrmRuntimeLoader.AvatarHandle = act.get("handle")
 		if ah != null:
-			_morph_ctrl.apply_persistent_scales(String(act.get("id", "")), ah)
+			_morph_ctrl.apply_persistent_scales(_id_str(act.get("id", "")), ah)
 	_apply_slot_transitions(delta)
 	_spring_solver.step_all(_build_sequencer_actors_map(), delta, _cur_time)
 	_apply_camera_director_step(delta)
@@ -450,7 +450,7 @@ func _capture_next_seq_frame() -> void:
 		if h != null and an != null:
 			var t_act := _cur_time + float(i) * 0.27
 			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
-			var act_rms: float = maxf(rms, _behavior_ctrl.get_speech_rms(String(act.get("id", "")), _cur_time))
+			var act_rms: float = maxf(rms, _behavior_ctrl.get_speech_rms(_id_str(act.get("id", "")), _cur_time))
 			an.apply(h, t_act, act_rms, exp_a)
 	_pose_sequencer.step(
 		dt,
@@ -2760,7 +2760,7 @@ func _apply_sandbox_step(delta: float) -> void:
 		return
 	var actors_pos: Dictionary = {}
 	for act in _actors:
-		actors_pos[String(act.get("id", ""))] = Vector3(float(act.get("x", 0.0)), 0.0, float(act.get("z", 0.0)))
+		actors_pos[_id_str(act.get("id", ""))] = Vector3(float(act.get("x", 0.0)), 0.0, float(act.get("z", 0.0)))
 	var obstacles: Array[Dictionary] = []
 	for pr in _placed_props:
 		obstacles.append({
@@ -2770,7 +2770,7 @@ func _apply_sandbox_step(delta: float) -> void:
 	var aut: float = _sandbox_director.get_autonomy_level() if _sandbox_director.is_enabled() else 0.0
 	for i in range(_actors.size()):
 		var act: Dictionary = _actors[i]
-		var aid: String = String(act.get("id", ""))
+		var aid: String = _id_str(act.get("id", ""))
 		if _slot_manager.get_actor_slot(aid) != "":
 			continue
 		var cur_p: Vector3 = actors_pos.get(aid, Vector3.ZERO) as Vector3
@@ -2810,7 +2810,7 @@ func _sync_interaction_slots() -> void:
 func _apply_slot_transitions(delta: float) -> void:
 	var updates: Array[Dictionary] = _slot_manager.step_transitions(delta)
 	for upd in updates:
-		var aid: String = String(upd.get("actor_id", ""))
+		var aid: String = _id_str(upd.get("actor_id", ""))
 		var aidx: int = _find_actor_index_by_id(int(aid))
 		if aidx < 0 or aidx >= _actors.size():
 			continue
@@ -2824,20 +2824,27 @@ func _apply_slot_transitions(delta: float) -> void:
 		_active_actor_idx = prev_active
 		_select_active_actor(_active_actor_idx)
 
+func _id_str(v: Variant) -> String:
+	if v == null:
+		return ""
+	if v is int or v is float:
+		return str(int(v))
+	return str(v).strip_edges()
+
 func _build_sequencer_actors_map() -> Dictionary:
 	var out: Dictionary = {}
 	for act in _actors:
 		var h: Variant = act.get("handle", null)
 		if h is VrmRuntimeLoader.AvatarHandle:
-			out[String(act.get("id", ""))] = h
+			out[_id_str(act.get("id", ""))] = h
 	return out
 
 func _resolve_actor_key(cmd: Dictionary) -> String:
-	var aid: String = String(cmd.get("actor_id", "")).strip_edges()
+	var aid: String = _id_str(cmd.get("actor_id", ""))
 	if aid != "":
 		return aid
 	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
-		return String(_actors[_active_actor_idx].get("id", "1"))
+		return _id_str(_actors[_active_actor_idx].get("id", "1"))
 	return "1"
 
 func _resolve_actor_handle(aid: String) -> VrmRuntimeLoader.AvatarHandle:
@@ -3105,7 +3112,7 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 			return res
 
 		"release_actor_slot":
-			var aid: String = String(cmd.get("actor_id", "")).strip_edges()
+			var aid: String = _id_str(cmd.get("actor_id", ""))
 			var sid: String = String(cmd.get("slot_id", "")).strip_edges()
 			return _slot_manager.release_actor_slot(aid, sid)
 
@@ -3184,7 +3191,7 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 		"set_dof":
 			var f_pos: Variant = cmd.get("focus_actor_pos", null)
 			if f_pos == null and cmd.has("focus_actor_id"):
-				var fh: VrmRuntimeLoader.AvatarHandle = _resolve_actor_handle(String(cmd.get("focus_actor_id", "1")))
+				var fh: VrmRuntimeLoader.AvatarHandle = _resolve_actor_handle(_id_str(cmd.get("focus_actor_id", "1")))
 				if fh != null and fh.root != null:
 					f_pos = fh.root.global_position + Vector3(0.0, 1.25, 0.0)
 			return _postfx_mgr.set_dof(
