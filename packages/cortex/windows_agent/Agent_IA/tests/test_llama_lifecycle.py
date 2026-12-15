@@ -118,3 +118,67 @@ def test_switch_llama_model_stops_old_and_starts_new() -> None:
     assert res["active_profile"] == "coder"
     stop_mock.assert_called_once()
     popen_mock.assert_called_once()
+
+
+def test_get_active_llama_info_detects_inkling2() -> None:
+    models_resp = MagicMock(status=200)
+    models_resp.__enter__.return_value = models_resp
+    models_resp.read.return_value = b'{"data": [{"id": "inkling2-mini:latest", "aliases": ["huihui_ai/inkling-2-mini-abliterated"]}]}'
+    props_resp = MagicMock(status=200)
+    props_resp.__enter__.return_value = props_resp
+    props_resp.read.return_value = b'{"model_path": "E:\\\\LLM_Models\\\\inkling2-mini-abliterated\\\\Inkling-2-Mini-UD-Q3_K_XL.gguf"}'
+    with patch.object(ll.urllib.request, "urlopen", side_effect=[models_resp, props_resp]):
+        info = ll.get_active_llama_info()
+    assert info["reachable"] is True
+    assert info["active_profile"] == "inkling2"
+
+
+def test_switch_llama_model_to_inkling2() -> None:
+    fake_proc = MagicMock(pid=8888)
+    before = {"reachable": True, "active_profile": "gemma4", "model_path": "gemma-4-12b.gguf", "aliases": []}
+    after = {"reachable": True, "active_profile": "inkling2", "model_path": "Inkling-2-Mini-UD-Q3_K_XL.gguf", "aliases": ["inkling2-mini:latest"]}
+    with (
+        patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_inkling2_win10.ps1", True)),
+        patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+    ):
+        res = ll.switch_llama_model("inkling2", wait_s=5.0, poll_s=0.1)
+    assert res["ok"] is True
+    assert res["switched"] is True
+    assert res["active_profile"] == "inkling2"
+    stop_mock.assert_called_once()
+    popen_mock.assert_called_once()
+
+
+def test_get_active_llama_info_detects_qwen4() -> None:
+    models_resp = MagicMock(status=200)
+    models_resp.__enter__.return_value = models_resp
+    models_resp.read.return_value = b'{"data": [{"id": "qwen4-35b-a3b", "aliases": ["unsloth/Qwen4-35B-A3B-GGUF"]}]}'
+    props_resp = MagicMock(status=200)
+    props_resp.__enter__.return_value = props_resp
+    props_resp.read.return_value = b'{"model_path": "E:\\\\llama_models\\\\qwen4\\\\Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"}'
+    with patch.object(ll.urllib.request, "urlopen", side_effect=[models_resp, props_resp]):
+        info = ll.get_active_llama_info()
+    assert info["reachable"] is True
+    assert info["active_profile"] == "qwen4"
+
+
+def test_switch_llama_model_to_qwen4() -> None:
+    fake_proc = MagicMock(pid=9004)
+    before = {"reachable": True, "active_profile": "coder", "model_path": "Qwen2.5-Coder-14B.gguf", "aliases": []}
+    after = {"reachable": True, "active_profile": "qwen4", "model_path": "Qwen4-35B-A3B-IQ4_XS.gguf", "aliases": ["qwen4-35b-a3b"]}
+    with (
+        patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_qwen4_win10.ps1", True)),
+        patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+    ):
+        res = ll.switch_llama_model("qwen4", wait_s=5.0, poll_s=0.1)
+    assert res["ok"] is True
+    assert res["switched"] is True
+    assert res["active_profile"] == "qwen4"
+    stop_mock.assert_called_once()
+    popen_mock.assert_called_once()

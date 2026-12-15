@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -24,6 +25,10 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_QUEUE_PATH = REPO_ROOT / "docs" / "claude_queue.json"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs" / "claude_queue"
+DEFAULT_MESURES_PATH = DEFAULT_LOG_DIR / "mesures.jsonl"
+DEFAULT_TASK_TIMEOUT_S = 1800
+DEFAULT_VERIFY_TIMEOUT_S = 300
+VALID_WIN10_PROFILES = ("coder", "qwen3", "gemma4", "inkling2", "qwen4")
 SLOTS_URL = os.environ.get("LBG_CLAUDE_SLOTS_URL", "http://192.168.0.110:8085/slots")
 WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_LLAMA_URL", "http://192.168.0.10:8085/v1/models")
 WIN10_AGENT_URL = os.environ.get("LBG_WIN10_AGENT_URL", "http://192.168.0.10:5005")
@@ -118,6 +123,18 @@ def cmd_switch(args: argparse.Namespace) -> int:
     return 0 if res.get("ok") else 1
 
 
+def _resolve_claude_bin() -> str:
+    """Résout le binaire `claude` même sous systemd/cron sans ~/.local/bin dans PATH."""
+    env_bin = (os.environ.get("LBG_CLAUDE_BIN") or "").strip()
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    local_bin = Path.home() / ".local" / "bin" / "claude"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return str(local_bin)
+    found = shutil.which("claude")
+    return found or "claude"
+
+
 def build_claude_cmd(
     prompt: str,
     allowed_tools: str = "Read,Edit,Write,Glob,Grep,Bash",
@@ -125,7 +142,7 @@ def build_claude_cmd(
 ) -> list[str]:
     settings_path = CLAUDE_SETTINGS_WIN10 if backend == "win10" else CLAUDE_SETTINGS
     return [
-        "claude",
+        _resolve_claude_bin(),
         "--bare",
         "--strict-mcp-config",
         "--settings",
@@ -144,61 +161,290 @@ def build_claude_cmd(
     ]
 
 
+def extract_claude_usage(stdout: str) -> dict[str, Any]:
+    """Extrait les compteurs tokens/tours/coût depuis la sortie `--output-format json` de Claude CLI."""
+    zero = {"requetes": 0, "entree": 0, "sortie": 0, "cache": 0, "cost_usd": 0.0}
+    raw = (stdout or "").strip()
+    if not raw:
+        return zero
+
+    parsed: dict[str, Any] | None = None
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            parsed = obj
+    except Exception:
+        for line in reversed(raw.splitlines()):
+            line_s = line.strip()
+            if not (line_s.startswith("{") and line_s.endswith("}")):
+                continue
+            try:
+                obj = json.loads(line_s)
+                if isinstance(obj, dict):
+                    parsed = obj
+                    break
+            except Exception:
+                continue
+
+    if not parsed:
+        return zero
+
+    usage = parsed.get("usage") if isinstance(parsed.get("usage"), dict) else {}
+    in_tok = int(usage.get("input_tokens") or 0)
+    out_tok = int(usage.get("output_tokens") or 0)
+    cache_tok = int(usage.get("cache_read_input_tokens") or 0) + int(usage.get("cache_creation_input_tokens") or 0)
+    num_turns = int(parsed.get("num_turns") or 1)
+    cost_usd = float(parsed.get("total_cost_usd") or 0.0)
+    return {
+        "requetes": max(1, num_turns),
+        "entree": in_tok,
+        "sortie": out_tok,
+        "cache": cache_tok,
+        "cost_usd": round(cost_usd, 6),
+    }
+
+
+def append_mesure(record: dict[str, Any], path: Path = DEFAULT_MESURES_PATH) -> None:
+    """Ajoute une ligne JSONL de télémétrie (format inspiré d'OpenSource Lab mesures.jsonl)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def summarize_mesures(path: Path = DEFAULT_MESURES_PATH, limit: int = 20) -> dict[str, Any]:
+    """Agrège les statistiques de runs depuis `mesures.jsonl`."""
+    if not path.is_file():
+        return {
+            "ok": True,
+            "path": str(path),
+            "total": 0,
+            "ok_count": 0,
+            "hors_delai_count": 0,
+            "echec_count": 0,
+            "total_duree_s": 0.0,
+            "tokens": {"entree": 0, "sortie": 0, "cache": 0},
+            "by_profile": {},
+            "recent": [],
+        }
+
+    records: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            item = json.loads(s)
+            if isinstance(item, dict):
+                records.append(item)
+        except Exception:
+            continue
+
+    ok_count = 0
+    hors_delai_count = 0
+    echec_count = 0
+    total_duree = 0.0
+    tot_in = 0
+    tot_out = 0
+    tot_cache = 0
+    by_profile: dict[str, dict[str, Any]] = {}
+
+    for rec in records:
+        fin = str(rec.get("fin") or "")
+        if fin == "ok":
+            ok_count += 1
+        elif fin == "hors_delai":
+            hors_delai_count += 1
+        else:
+            echec_count += 1
+        dur = float(rec.get("duree_s") or 0.0)
+        total_duree += dur
+        tot_in += int(rec.get("entree") or 0)
+        tot_out += int(rec.get("sortie") or 0)
+        tot_cache += int(rec.get("cache") or 0)
+
+        key = f"{rec.get('backend', '110')}:{rec.get('profile') or 'default'}"
+        bucket = by_profile.setdefault(
+            key,
+            {"runs": 0, "ok": 0, "hors_delai": 0, "duree_s": 0.0, "entree": 0, "sortie": 0, "cache": 0},
+        )
+        bucket["runs"] += 1
+        if fin == "ok":
+            bucket["ok"] += 1
+        elif fin == "hors_delai":
+            bucket["hors_delai"] += 1
+        bucket["duree_s"] = round(bucket["duree_s"] + dur, 2)
+        bucket["entree"] += int(rec.get("entree") or 0)
+        bucket["sortie"] += int(rec.get("sortie") or 0)
+        bucket["cache"] += int(rec.get("cache") or 0)
+
+    safe_limit = max(1, min(int(limit or 20), 200))
+    return {
+        "ok": True,
+        "path": str(path),
+        "total": len(records),
+        "ok_count": ok_count,
+        "hors_delai_count": hors_delai_count,
+        "echec_count": echec_count,
+        "total_duree_s": round(total_duree, 2),
+        "tokens": {"entree": tot_in, "sortie": tot_out, "cache": tot_cache},
+        "by_profile": by_profile,
+        "recent": records[-safe_limit:],
+    }
+
+
+def build_atomic_prompt(
+    piece: str,
+    *,
+    cotes: str = "",
+    ref_images: list[str] | None = None,
+    dod: str = "",
+    notes_file: str = "NOTES.md",
+) -> str:
+    """Construit un mandat atomique selon les 3 règles OpenSource Lab (1 pièce, cotes/ref, exécution+NOTES)."""
+    parts = [
+        f"RÈGLE 1 (UNE SEULE PIÈCE) : réalise uniquement '{piece.strip()}'.",
+        f"RÈGLE 2 (MÉTHODE) : lis d'abord `{notes_file}` s'il existe, réfléchis brièvement, écris vite une V1 fonctionnelle puis itère par petites retouches.",
+    ]
+    if (cotes or "").strip():
+        parts.append(f"COTES & CONTRAINTES :\n{cotes.strip()}")
+    if ref_images:
+        refs = "\n".join(f"- {img}" for img in ref_images if str(img).strip())
+        if refs:
+            parts.append(f"IMAGES DE RÉFÉRENCE À INSPECTER :\n{refs}")
+    if (dod or "").strip():
+        parts.append(f"RÈGLE 3 (EXÉCUTION RÉELLE & DoD) : exécute les vérifications suivantes et corrige toute erreur exacte :\n{dod.strip()}")
+    parts.append(f"FIN : mets à jour `{notes_file}` en 40 lignes max (fichiers, fonctions utiles, état).")
+    return "\n\n".join(parts)
+
+
 def run_task(
     task: dict[str, Any],
     queue_data: dict[str, Any],
     queue_path: Path,
     dry_run: bool = False,
     backend: str = "110",
+    timeout_s: int = DEFAULT_TASK_TIMEOUT_S,
+    verify_timeout_s: int = DEFAULT_VERIFY_TIMEOUT_S,
+    profile: str = "",
+    mesures_path: Path = DEFAULT_MESURES_PATH,
 ) -> bool:
     tid = str(task["id"])
     DEFAULT_LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_file = DEFAULT_LOG_DIR / f"{tid}.log"
 
+    eff_timeout = max(30, int(task.get("timeout_s") or timeout_s or DEFAULT_TASK_TIMEOUT_S))
+    eff_verify_timeout = max(15, int(task.get("verify_timeout_s") or verify_timeout_s or DEFAULT_VERIFY_TIMEOUT_S))
+    eff_profile = str(task.get("model_profile") or profile or ("default" if backend == "110" else "coder")).strip()
+
     cmd = build_claude_cmd(str(task["prompt"]), backend=backend)
     if dry_run:
-        print(f"[DRY-RUN] {tid} -> {' '.join(cmd[:8])} ... -p <{len(task['prompt'])} chars>")
+        print(f"[DRY-RUN] {tid} (timeout={eff_timeout}s) -> {' '.join(cmd[:8])} ... -p <{len(task['prompt'])} chars>")
         return True
 
+    log_file_str = str(log_file.relative_to(REPO_ROOT)) if log_file.is_relative_to(REPO_ROOT) else str(log_file)
     task["status"] = "running"
     task["started_at"] = _now_iso()
-    task["log_file"] = str(log_file.relative_to(REPO_ROOT))
+    task["log_file"] = log_file_str
     save_queue(queue_data, queue_path)
 
     env = os.environ.copy()
+    local_bin_dir = str(Path.home() / ".local" / "bin")
+    cur_path = env.get("PATH", "")
+    if local_bin_dir not in cur_path.split(":"):
+        env["PATH"] = f"{local_bin_dir}:{cur_path}" if cur_path else local_bin_dir
     env.setdefault("ANTHROPIC_API_KEY", "ollama")
 
-    print(f"[{_now_iso()}] Lancement tâche {tid} : {task.get('title', '')}", flush=True)
-    proc = subprocess.run(
-        cmd,
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    log_text = f"=== CMD ===\n{' '.join(cmd)}\n\n=== RC: {proc.returncode} ===\n"
-    log_text += f"=== STDOUT ===\n{proc.stdout}\n\n=== STDERR ===\n{proc.stderr}\n"
+    print(f"[{_now_iso()}] Lancement tâche {tid} (timeout={eff_timeout}s) : {task.get('title', '')}", flush=True)
+    t0 = time.monotonic()
+    timed_out = False
+    stdout_text = ""
+    stderr_text = ""
+    rc = 1
 
-    verify_ok = True
-    verify_cmd = str(task.get("verify_cmd") or "").strip()
-    if proc.returncode == 0 and verify_cmd:
-        print(f"[{_now_iso()}] Vérification CI ({tid}) : {verify_cmd}", flush=True)
-        vproc = subprocess.run(
-            verify_cmd,
+    try:
+        proc = subprocess.run(
+            cmd,
             cwd=str(REPO_ROOT),
-            shell=True,
+            env=env,
             capture_output=True,
             text=True,
+            timeout=eff_timeout,
             check=False,
         )
-        verify_ok = vproc.returncode == 0
-        log_text += f"\n=== VERIFY ({verify_cmd}) RC: {vproc.returncode} ===\n"
-        log_text += f"{vproc.stdout}\n{vproc.stderr}\n"
+        rc = proc.returncode
+        stdout_text = proc.stdout or ""
+        stderr_text = proc.stderr or ""
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        rc = 124
+        stdout_text = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr_text = (
+            (exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or ""))
+            + f"\n[TIMEOUT] Dépassement du délai maximal ({eff_timeout}s)."
+        )
 
+    log_text = f"=== CMD ===\n{' '.join(cmd)}\n\n=== RC: {rc} (timeout={timed_out}) ===\n"
+    log_text += f"=== STDOUT ===\n{stdout_text}\n\n=== STDERR ===\n{stderr_text}\n"
+
+    verify_ok = not timed_out
+    verify_timed_out = False
+    verify_cmd = str(task.get("verify_cmd") or "").strip()
+    if not timed_out and rc == 0 and verify_cmd:
+        print(f"[{_now_iso()}] Vérification CI ({tid}) : {verify_cmd}", flush=True)
+        try:
+            vproc = subprocess.run(
+                verify_cmd,
+                cwd=str(REPO_ROOT),
+                env=env,
+                shell=True,
+                capture_output=True,
+                text=True,
+                timeout=eff_verify_timeout,
+                check=False,
+            )
+            verify_ok = vproc.returncode == 0
+            log_text += f"\n=== VERIFY ({verify_cmd}) RC: {vproc.returncode} ===\n"
+            log_text += f"{vproc.stdout}\n{vproc.stderr}\n"
+        except subprocess.TimeoutExpired as exc:
+            verify_ok = False
+            verify_timed_out = True
+            v_out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+            v_err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+            log_text += f"\n=== VERIFY TIMEOUT ({eff_verify_timeout}s) ===\n{v_out}\n{v_err}\n"
+
+    duree_s = round(time.monotonic() - t0, 2)
     log_file.write_text(log_text, encoding="utf-8")
 
-    ok = proc.returncode == 0 and verify_ok
+    ok = (not timed_out) and rc == 0 and verify_ok
+    if timed_out or verify_timed_out:
+        fin = "hors_delai"
+    elif ok:
+        fin = "ok"
+    elif rc == 0 and not verify_ok:
+        fin = "echec_verify"
+    else:
+        fin = "plantage"
+
+    usage_stats = extract_claude_usage(stdout_text)
+    append_mesure(
+        {
+            "task_id": tid,
+            "title": task.get("title", ""),
+            "backend": backend,
+            "profile": eff_profile,
+            "duree_s": duree_s,
+            "fin": fin,
+            "exit_code": rc,
+            "verify_ok": verify_ok,
+            "requetes": usage_stats["requetes"],
+            "entree": usage_stats["entree"],
+            "sortie": usage_stats["sortie"],
+            "cache": usage_stats["cache"],
+            "horodatage": _now_iso(),
+        },
+        path=mesures_path,
+    )
+
     # Recharge la file depuis le disque pour ne jamais écraser une tâche ajoutée pendant le run.
     latest_data = load_queue(queue_path)
     target_task = next((t for t in latest_data.get("tasks", []) if t.get("id") == tid), None)
@@ -207,11 +453,13 @@ def run_task(
         latest_data.setdefault("tasks", []).append(target_task)
     target_task["status"] = "done" if ok else "failed"
     target_task["finished_at"] = _now_iso()
-    target_task["exit_code"] = proc.returncode
+    target_task["duree_s"] = duree_s
+    target_task["fin"] = fin
+    target_task["exit_code"] = rc
     target_task["verify_ok"] = verify_ok
-    target_task["log_file"] = str(log_file.relative_to(REPO_ROOT))
+    target_task["log_file"] = log_file_str
     save_queue(latest_data, queue_path)
-    print(f"[{_now_iso()}] Fin tâche {tid} -> {target_task['status']} (log: {log_file})", flush=True)
+    print(f"[{_now_iso()}] Fin tâche {tid} -> {target_task['status']} ({fin}, {duree_s}s, log: {log_file})", flush=True)
     return ok
 
 
@@ -234,17 +482,20 @@ def cmd_add(args: argparse.Namespace) -> int:
     if any(t.get("id") == args.id for t in tasks):
         print(f"Erreur: id '{args.id}' déjà présent dans la file.", file=sys.stderr)
         return 2
-    tasks.append(
-        {
-            "id": args.id,
-            "title": args.title,
-            "handoff": args.handoff or "",
-            "prompt": args.prompt,
-            "verify_cmd": args.verify_cmd or "",
-            "status": "pending",
-            "added_at": _now_iso(),
-        }
-    )
+    new_entry: dict[str, Any] = {
+        "id": args.id,
+        "title": args.title,
+        "handoff": args.handoff or "",
+        "prompt": args.prompt,
+        "verify_cmd": args.verify_cmd or "",
+        "status": "pending",
+        "added_at": _now_iso(),
+    }
+    if getattr(args, "timeout", 0):
+        new_entry["timeout_s"] = int(args.timeout)
+    if getattr(args, "profile", ""):
+        new_entry["model_profile"] = str(args.profile).strip()
+    tasks.append(new_entry)
     save_queue(q, qpath)
     print(f"Tâche '{args.id}' ajoutée à {qpath}.")
     return 0
@@ -275,7 +526,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if not args.dry_run:
             if args.backend == "win10":
                 desired_profile = str(pending[0].get("model_profile") or getattr(args, "profile", "auto") or "auto").strip().lower()
-                if desired_profile in {"coder", "qwen3", "gemma4"}:
+                if desired_profile in VALID_WIN10_PROFILES:
                     sw = switch_win10_profile(desired_profile)
                     if sw.get("busy_comfyui"):
                         print(f"ComfyUI actif sur .10 — attente différée ({sw.get('detail')}).", file=sys.stderr)
@@ -291,13 +542,39 @@ def cmd_run(args: argparse.Namespace) -> int:
                 if not free:
                     print("Timeout d'attente du slot .110:8085.", file=sys.stderr)
                     return 3
-        ok = run_task(pending[0], q, qpath, dry_run=args.dry_run, backend=args.backend)
+        eff_profile = str(pending[0].get("model_profile") or getattr(args, "profile", "") or "").strip()
+        ok = run_task(
+            pending[0],
+            q,
+            qpath,
+            dry_run=args.dry_run,
+            backend=args.backend,
+            timeout_s=int(getattr(args, "timeout", DEFAULT_TASK_TIMEOUT_S) or DEFAULT_TASK_TIMEOUT_S),
+            profile=eff_profile,
+            mesures_path=Path(getattr(args, "mesures", str(DEFAULT_MESURES_PATH))),
+        )
         if not args.all:
             return 0 if ok else 1
         if not ok and args.stop_on_error:
             return 1
         if args.dry_run:
             return 0
+
+
+def _print_metrics_text(path: Path, limit: int) -> int:
+    s = summarize_mesures(path, limit=limit)
+    toks = s["tokens"]
+    print(
+        f"Mesures ({s['path']}) : {s['total']} runs | ok={s['ok_count']} | hors_delai={s['hors_delai_count']} | "
+        f"echecs={s['echec_count']} | duree_totale={s['total_duree_s']}s | "
+        f"tokens(in={toks['entree']}, out={toks['sortie']}, cache={toks['cache']})"
+    )
+    for rec in s["recent"]:
+        print(
+            f"  - [{rec.get('fin', '?'):12}] {rec.get('task_id')} ({rec.get('backend')}:{rec.get('profile')}) "
+            f"{rec.get('duree_s', 0)}s in={rec.get('entree', 0)} out={rec.get('sortie', 0)}"
+        )
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -315,6 +592,8 @@ def main(argv: list[str] | None = None) -> int:
     p_add.add_argument("--prompt", required=True)
     p_add.add_argument("--handoff", default="")
     p_add.add_argument("--verify-cmd", default="")
+    p_add.add_argument("--timeout", type=int, default=0, help="Timeout dur (s) spécifique à la tâche")
+    p_add.add_argument("--profile", default="", help="Profil modèle Win10 optionnel (coder/qwen3/gemma4/inkling2/qwen4)")
     p_add.set_defaults(func=cmd_add)
 
     p_set = sub.add_parser("set-status", help="Change le statut d'une tâche (pending/done/skipped/failed)")
@@ -324,17 +603,32 @@ def main(argv: list[str] | None = None) -> int:
 
     p_run = sub.add_parser("run", help="Exécute la prochaine tâche (ou toute la file avec --all)")
     p_run.add_argument("--backend", choices=["110", "win10"], default="110", help="Backend LLM (.110 CPU H24 ou win10 RTX 3060 GPU)")
-    p_run.add_argument("--profile", choices=["auto", "coder", "qwen3", "gemma4"], default="coder", help="Profil modèle Win10 GPU (bascule auto via Agent_IA :5005)")
+    p_run.add_argument("--profile", choices=["auto", *VALID_WIN10_PROFILES], default="coder", help="Profil modèle Win10 GPU (bascule auto via Agent_IA :5005)")
     p_run.add_argument("--all", action="store_true", help="Enchaîne toutes les tâches pending")
     p_run.add_argument("--poll", type=int, default=15, help="Intervalle (s) de vérification du slot .110")
     p_run.add_argument("--max-wait", type=int, default=0, help="Attente max (s) avant abandon (0=infini)")
+    p_run.add_argument("--timeout", type=int, default=DEFAULT_TASK_TIMEOUT_S, help="Timeout dur (s) par tâche (défaut 1800)")
+    p_run.add_argument("--mesures", default=str(DEFAULT_MESURES_PATH), help="Chemin du journal JSONL de mesures")
     p_run.add_argument("--stop-on-error", action="store_true", help="Arrête la file si une tâche échoue")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
 
     p_sw = sub.add_parser("switch", help="Bascule automatiquement le modèle GPU actif sur Windows .10:8085")
-    p_sw.add_argument("--profile", required=True, choices=["coder", "qwen3", "gemma4"])
+    p_sw.add_argument("--profile", required=True, choices=list(VALID_WIN10_PROFILES))
     p_sw.set_defaults(func=cmd_switch)
+
+    p_met = sub.add_parser("metrics", help="Affiche la synthèse de télémétrie logs/claude_queue/mesures.jsonl")
+    p_met.add_argument("--mesures", default=str(DEFAULT_MESURES_PATH))
+    p_met.add_argument("--limit", type=int, default=20)
+    p_met.add_argument("--json", action="store_true")
+    p_met.set_defaults(
+        func=lambda a: (
+            print(json.dumps(summarize_mesures(Path(a.mesures), limit=a.limit), indent=2, ensure_ascii=False))
+            or 0
+        )
+        if a.json
+        else _print_metrics_text(Path(a.mesures), a.limit)
+    )
 
     args = p.parse_args(argv)
     return int(args.func(args))

@@ -7,10 +7,14 @@ param(
     [ValidateSet("UD-IQ3_XXS", "UD-Q3_K_XL", "UD-IQ2_XXS")]
     [string]$Quant = "UD-IQ3_XXS",
     [switch]$WithVision,
+    [int]$MoeCacheMiB = 0,
+    [int]$CtxSize = 32768,
+    [string]$CustomModelPath = "",
     [string]$ModelsDir = "E:\llama_models\qwen4",
     [string]$InstallDir = "C:\llama_cpp",
     [int]$Port = 8086,
-    [switch]$UpdateLlamaServer
+    [switch]$UpdateLlamaServer,
+    [switch]$LaunchNow
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,9 +34,16 @@ function Download-Resumable {
     } else {
         Write-Host "[..] Telechargement : $Label ($([math]::Round($ExpectedBytes / 1GB, 2)) Go)..." -ForegroundColor Cyan
     }
-    & curl.exe -L -C - --retry 5 --retry-delay 3 --fail --progress-bar -o $DestPath $Url
-    if ($LASTEXITCODE -ne 0) {
-        throw "Echec curl.exe ($LASTEXITCODE) pour $Label"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & curl.exe -L -C - --retry 5 --retry-delay 3 --fail --progress-bar -o $DestPath $Url
+        $curlRc = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    if ($curlRc -ne 0) {
+        throw "Echec curl.exe ($curlRc) pour $Label"
     }
     $finalSize = (Get-Item $DestPath).Length
     if ($ExpectedBytes -gt 0 -and $finalSize -ne $ExpectedBytes) {
@@ -48,7 +59,13 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $serverExe = Join-Path $InstallDir "llama-server.exe"
 $needsUpdate = $UpdateLlamaServer -or (-not (Test-Path $serverExe))
 if ((Test-Path $serverExe) -and (-not $needsUpdate)) {
-    $verOut = (& $serverExe --version 2>&1) -join " "
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $verOut = (& $serverExe --version 2>&1) -join " "
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
     if ($verOut -match 'build\s+(\d+)') {
         $buildNum = [int]$Matches[1]
         Write-Host "[INFO] llama-server.exe actuel : build $buildNum"
@@ -62,6 +79,8 @@ if ((Test-Path $serverExe) -and (-not $needsUpdate)) {
 }
 
 if ($needsUpdate) {
+    Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
     $dlDir = Join-Path $InstallDir "downloads"
     New-Item -ItemType Directory -Force -Path $dlDir | Out-Null
     $assets = @(
@@ -77,8 +96,15 @@ if ($needsUpdate) {
     foreach ($a in $assets) {
         $zp = Join-Path $dlDir $a.Name
         Write-Host "[..] Telechargement $($a.Name)..." -ForegroundColor Cyan
-        & curl.exe -L -C - --retry 3 --fail -o $zp $a.Url
-        if ($LASTEXITCODE -ne 0) { throw "Echec telechargement $($a.Name)" }
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            & curl.exe -L -C - --retry 3 --fail -o $zp $a.Url
+            $curlRc = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+        if ($curlRc -ne 0) { throw "Echec telechargement $($a.Name) (rc=$curlRc)" }
         Expand-Archive -Path $zp -DestinationPath $InstallDir -Force
     }
     if (-not (Test-Path $serverExe)) {
@@ -108,10 +134,16 @@ $shardsByQuant = @{
 }
 
 $selectedShards = $shardsByQuant[$Quant]
-foreach ($s in $selectedShards) {
-    $url = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/$($s.Sub)/$($s.File)"
-    $dest = Join-Path $ModelsDir $s.File
-    Download-Resumable -Url $url -DestPath $dest -ExpectedBytes $s.Bytes -Label $s.File
+if ($CustomModelPath -and (Test-Path $CustomModelPath)) {
+    Write-Host "[OK] Modele Qwen4 local personnalise detecte : $CustomModelPath" -ForegroundColor Green
+    $firstShard = $CustomModelPath
+} else {
+    foreach ($s in $selectedShards) {
+        $url = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/$($s.Sub)/$($s.File)"
+        $dest = Join-Path $ModelsDir $s.File
+        Download-Resumable -Url $url -DestPath $dest -ExpectedBytes $s.Bytes -Label $s.File
+    }
+    $firstShard = Join-Path $ModelsDir $selectedShards[0].File
 }
 
 $mmprojArg = ""
@@ -128,29 +160,75 @@ if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContin
     Write-Host "[OK] Regle pare-feu '$ruleName' creee"
 }
 
-# 4. Generer C:\llama_cpp\start_qwen4_bench.ps1 (ne touche pas a :8085 gemma4)
-$firstShard = Join-Path $ModelsDir $selectedShards[0].File
+# 4. Generer C:\llama_cpp\start_qwen4_bench.ps1 (:$Port) et start_qwen4_win10.ps1 (:8085 switchable)
+# Reglage RTX 3060 12 Go : --cpu-moe --moe-cache-mib (3072 avec mmproj, 4608 sans mmproj), KV q4_0, ctx 32k
+$effectiveCacheMiB = if ($MoeCacheMiB -gt 0) { $MoeCacheMiB } elseif ($WithVision) { 3072 } else { 4608 }
 $startScript = Join-Path $InstallDir "start_qwen4_bench.ps1"
 $scriptBody = @"
-# Lanceur benchmark Qwen4-35B-A3B ($Quant) sur :$Port (offload hybride RTX 3060 12 Go + RAM)
+# Lanceur benchmark Qwen4-35B-A3B ($Quant) sur :$Port (--cpu-moe --moe-cache-mib $effectiveCacheMiB)
 `$ErrorActionPreference = "Stop"
+Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
 & "$serverExe" ``
   -m "$firstShard"$mmprojArg ``
   -a "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF" ``
   --host 0.0.0.0 ``
   --port $Port ``
   -ngl 99 ``
-  --override-tensor ".ffn_.*_exps.=CPU" ``
-  -c 32768 ``
-  -ctk q8_0 -ctv q8_0 ``
+  --cpu-moe ``
+  --moe-cache-mib $effectiveCacheMiB ``
+  -c $CtxSize ``
+  -ctk q4_0 -ctv q4_0 ``
   --flash-attn on ``
   --jinja ``
   -np 1 ``
+  --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ``
   --sleep-idle-seconds 300
 "@
-Set-Content -Path $startScript -Value $scriptBody -Encoding UTF8
+Set-Content -Path $startScript -Value $scriptBody -Encoding ASCII
+
+$prodLauncher = Join-Path $InstallDir "start_qwen4_win10.ps1"
+$logFile = Join-Path $InstallDir "llama-server.log"
+$errLogFile = Join-Path $InstallDir "llama-server.err.log"
+$mmprojLine = ""
+if ($WithVision) {
+    $mmprojPath = Join-Path $ModelsDir "mmproj-F16.gguf"
+    $mmprojLine = "  `"--mmproj`", `"$mmprojPath`",`n"
+}
+$prodBody = @"
+# Lanceur switchable /llama/switch (profil qwen4) sur :8085 (fenetre cachee)
+`$ErrorActionPreference = "Stop"
+Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
+`$argsList = @(
+  "-m", "$firstShard",
+$mmprojLine  "-a", "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF",
+  "--host", "0.0.0.0",
+  "--port", "8085",
+  "-ngl", "99",
+  "--cpu-moe",
+  "--moe-cache-mib", "$effectiveCacheMiB",
+  "-c", "$CtxSize",
+  "-ctk", "q4_0", "-ctv", "q4_0",
+  "--flash-attn", "on",
+  "--jinja",
+  "-np", "1",
+  "--temp", "1.0", "--top-p", "0.95", "--top-k", "20", "--min-p", "0.0",
+  "--sleep-idle-seconds", "300"
+)
+Start-Process -FilePath "$serverExe" -ArgumentList `$argsList -WindowStyle Hidden -RedirectStandardOutput "$logFile" -RedirectStandardError "$errLogFile"
+Start-Sleep -Seconds 4
+Write-Host "[OK] llama-server qwen4 demarre en arriere-plan sur :8085 (logs: $logFile / $errLogFile)." -ForegroundColor Green
+"@
+Set-Content -Path $prodLauncher -Value $prodBody -Encoding ASCII
+
+if ($LaunchNow) {
+    Write-Host "`n=== Demarrage immediat Qwen4 sur :8085 ===" -ForegroundColor Cyan
+    & $prodLauncher
+}
 
 Write-Host ""
-Write-Host "=== Pret pour le benchmark Qwen4 ($Quant) ===" -ForegroundColor Green
-Write-Host "1) Lance sur .10 : powershell -ExecutionPolicy Bypass -File `"$startScript`""
-Write-Host "2) Depuis .143   : python3 tools/bench_qwen4_vs_local.py --targets 110,10,qwen4_10"
+Write-Host "=== Pret pour Qwen4 ($Quant, moe-cache=$effectiveCacheMiB MiB, ctx=$CtxSize) ===" -ForegroundColor Green
+Write-Host "1) Bench sur .10 : powershell -ExecutionPolicy Bypass -File `"$startScript`""
+Write-Host "2) Switch :8085 : $prodLauncher"
+Write-Host "3) Depuis .143   : python3 tools/bench_qwen4_vs_local.py --targets 110,10,qwen4_10"

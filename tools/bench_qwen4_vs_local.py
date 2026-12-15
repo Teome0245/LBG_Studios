@@ -27,6 +27,7 @@ PRESET_TARGETS: dict[str, str] = {
     "110": "http://192.168.0.110:8085/v1",
     "10": "http://192.168.0.10:8085/v1",
     "qwen4_10": "http://192.168.0.10:8086/v1",
+    "inkling2_10": "http://192.168.0.10:8086/v1",
 }
 
 
@@ -255,8 +256,8 @@ def render_markdown_report(results: list[dict[str, Any]]) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Benchmark comparatif LLM locaux (.110 / .10 / Qwen4)")
-    parser.add_argument("--targets", default="110,10", help="Cibles séparées par virgule (110, 10, qwen4_10)")
+    parser = argparse.ArgumentParser(description="Benchmark comparatif LLM locaux (.110 / .10 / Qwen4 / Inkling 2 Mini)")
+    parser.add_argument("--targets", default="110,10", help="Cibles séparées par virgule (110, 10, qwen4_10, inkling2_10)")
     parser.add_argument("--url", action="append", default=[], help="URL OpenAI-compatible custom (label=url ou url)")
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     parser.add_argument("--timeout", type=float, default=120.0)

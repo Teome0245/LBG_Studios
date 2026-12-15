@@ -33,6 +33,18 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "match_tokens": ("gemma-4", "gemma4"),
         "label": "Gemma 4 12B Abliterated (créatif / non censuré / 96k)",
     },
+    "inkling2": {
+        "launcher": r"C:\llama_cpp\start_inkling2_win10.ps1",
+        "fallback_launcher": r"C:\llama_cpp\start_inkling2_win10.ps1",
+        "match_tokens": ("inkling-2", "inkling2"),
+        "label": "Inkling 2 Mini 26B-A3.4B Abliterated (MoE texte+vision)",
+    },
+    "qwen4": {
+        "launcher": r"C:\llama_cpp\start_qwen4_win10.ps1",
+        "fallback_launcher": r"C:\llama_cpp\start_qwen4_bench.ps1",
+        "match_tokens": ("qwen4", "qwen-4"),
+        "label": "Qwen4-35B-A3B MoE (RTX 3060 --cpu-moe + vision)",
+    },
 }
 
 
@@ -164,7 +176,7 @@ def switch_llama_model(
     wait_s: float = 35.0,
     poll_s: float = 1.0,
 ) -> dict[str, Any]:
-    """Bascule automatiquement llama-server (:8085) vers le profil demandé (coder / qwen3 / gemma4)."""
+    """Bascule automatiquement llama-server (:8085) vers le profil demandé (coder / qwen3 / gemma4 / inkling2 / qwen4)."""
     prof = (profile or "").strip().lower()
     if prof not in MODEL_PROFILES:
         return {
@@ -203,8 +215,8 @@ def switch_llama_model(
             "detail": f"Lanceur introuvable pour '{prof}'. Exécute INSTALL_QWEN_CODER_WIN10.cmd sur .10.",
         }
 
-    if info.get("reachable"):
-        stop_llama_server(base_url)
+    # Arrête tout llama-server.exe résiduel (y compris sur :8086) pour éviter un OOM RTX 3060 12 Go.
+    stop_llama_server(base_url)
 
     cmd = [
         "powershell.exe",
