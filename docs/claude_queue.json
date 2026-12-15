@@ -72,6 +72,58 @@
       "exit_code": 1,
       "verify_ok": true,
       "updated_at": "2026-12-14T08:01:54Z"
+    },
+    {
+      "id": "avatar_studio_v2_lot1_poses",
+      "title": "Avatar Studio 3D v2 Lot 1 : Poses synchronisées, Look-At & import VRMA/BVH",
+      "handoff": "docs/SPEC_AVATAR_STUDIO_3D_V2.md",
+      "prompt": "Lis uniquement docs/SPEC_AVATAR_STUDIO_3D_V2.md (section Lot 1) ainsi que packages/avatar-studio-godot/scripts/vrm_runtime_loader.gd, custom_pose_loader.gd et grounded_ik_animator.gd. NE LIS PAS studio_main.gd en entier (utilise Grep + Read ciblé <= 80 lignes). Crée packages/avatar-studio-godot/scripts/pose_sequencer.gd (class_name PoseSequencer, <350 lignes) et packages/avatar-studio-godot/scripts/vrma_bvh_importer.gd (class_name VrmaBvhImporter, <350 lignes), étends custom_pose_loader.gd pour coupled_poses, branche les actions :8790 (load_sequence, play_sequence, blend_pose, set_actor_look_at, import_motion) par hooks minimaux dans studio_main.gd, et écris packages/avatar-studio-godot/tests/test_lot1_pose_sequencer.gd. Valide avec godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd et res://tests/test_lot1_pose_sequencer.gd.",
+      "verify_cmd": "godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd && godot --headless --path packages/avatar-studio-godot --script res://tests/test_lot1_pose_sequencer.gd",
+      "status": "skipped",
+      "added_at": "2026-12-14T20:26:52Z",
+      "started_at": "2026-12-14T20:43:39Z",
+      "log_file": "logs/claude_queue/avatar_studio_v2_lot1_poses.log",
+      "updated_at": "2026-12-14T22:28:47Z",
+      "finished_at": "2026-12-14T22:01:01Z",
+      "exit_code": 1,
+      "verify_ok": true
+    },
+    {
+      "id": "avatar_studio_v2_lot1a_pose_sequencer",
+      "title": "Avatar Studio v2 Lot 1a : module pose_sequencer.gd (séquences, slerp, coupled_poses, look-at)",
+      "handoff": "docs/SPEC_AVATAR_STUDIO_3D_V2.md",
+      "prompt": "RÈGLES STRICTES GODOT 4.6 (obligatoires) : 1) Utilise Quaternion / Quaternion.IDENTITY / Quaternion.from_euler(...) — JAMAIS Quat(). 2) Sur Skeleton3D, utilise get_bone_pose_rotation(idx) et set_bone_pose_rotation(idx, q) — JAMAIS get_bone_local_pose/set_bone_local_pose. 3) Typage strict sans inférence Variant : JAMAIS `var x := dict[\"k\"]` ni `var x := dict.get(...)`, toujours typer explicitement (`var state: Dictionary = ...`, `var idx: int = int(h.bones.get(\"head\", -1))`, `var q: Quaternion = ...`, `var arr: Array = ...`). 4) Ne redéfinis PAS class AvatarHandle : utilise directement `VrmRuntimeLoader.AvatarHandle`. NE LIS AUCUN GROS FICHIER (interdit de lire studio_main.gd, grounded_ik_animator.gd ou SPEC_AVATAR_STUDIO_3D_V2.md en entier). Crée UNIQUEMENT packages/avatar-studio-godot/scripts/pose_sequencer.gd (class_name PoseSequencer extends RefCounted, <300 lignes). Contrat VrmRuntimeLoader.AvatarHandle: skeleton: Skeleton3D, bones: Dictionary (canonical->bone_idx), rest_rotations: Dictionary (bone_idx->Quaternion), root: Node3D, is_vrm0_flipped: bool. Implémente réellement (pas de stub vide): 1) load_sequence(seq: Dictionary) -> Dictionary et play_sequence(playing: bool, loop: bool = true, speed: float = 1.0, t_start: float = -1.0) -> Dictionary; 2) blend_pose(actor_id: String, from_bones: Dictionary, to_bones: Dictionary, duration_s: float = 0.35) -> void et sample_blend(actor_id: String, t_norm: float) -> Dictionary (slerp quaternions avec ease_in_out t*t*(3.0-2.0*t), convertissant Quaternion, Vector3 ou Array de 3 degrés en Quaternion); 3) compute_coupled_transforms(anchor_pos: Vector3, anchor_yaw_deg: float, coupled_def: Dictionary) -> Dictionary (pour chaque clé actor_id de coupled_def: offset Array/Vector3 + yaw_offset_deg/yaw_offset -> retourne {position: Vector3, yaw_deg: float}); 4) set_actor_look_at(actor_id: String, target_type: String, target: Variant) -> Dictionary (camera|actor|point|none) et apply_look_at(h: VrmRuntimeLoader.AvatarHandle, world_target: Vector3, weight: float = 0.65) -> void (oriente neck 35% + head 65% bornés ±45° yaw / ±25° pitch via set_bone_pose_rotation en tenant compte de h.is_vrm0_flipped); 5) step(delta: float, actors_map: Dictionary) -> void (avance la séquence et les blends actifs, applique sur les AvatarHandle) et get_state() -> Dictionary. Valide avec godot --headless --path packages/avatar-studio-godot --check-only --script res://scripts/pose_sequencer.gd.",
+      "verify_cmd": "godot --headless --path packages/avatar-studio-godot --check-only --script res://scripts/pose_sequencer.gd && godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd",
+      "status": "done",
+      "added_at": "2026-12-14T22:28:47Z",
+      "duree_s": 183.8,
+      "fin": "echec_verify",
+      "started_at": "2026-12-14T23:30:31Z",
+      "log_file": "logs/claude_queue/avatar_studio_v2_lot1a_pose_sequencer.log",
+      "finished_at": "2026-12-14T23:33:34Z",
+      "exit_code": 0,
+      "verify_ok": false,
+      "updated_at": "2026-12-14T23:42:28Z"
+    },
+    {
+      "id": "avatar_studio_v2_lot1b_vrma_bvh",
+      "title": "Avatar Studio v2 Lot 1b : vrma_bvh_importer.gd + coupled_poses dans custom_pose_loader.gd",
+      "handoff": "docs/SPEC_AVATAR_STUDIO_3D_V2.md",
+      "prompt": "RÈGLES STRICTES GODOT 4.6 (obligatoires) : 1) Utilise Quaternion / Quaternion.IDENTITY / Quaternion.from_euler(...) — JAMAIS Quat(). 2) Sur Skeleton3D, utilise get_bone_pose_rotation(idx) et set_bone_pose_rotation(idx, q) — JAMAIS get_bone_local_pose/set_bone_local_pose. 3) Typage strict sans inférence Variant : JAMAIS `var x := dict[\"k\"]` ni `var x := dict.get(...)`, toujours typer explicitement (`var state: Dictionary = ...`, `var idx: int = int(h.bones.get(\"head\", -1))`, `var q: Quaternion = ...`, `var arr: Array = ...`). 4) Ne redéfinis PAS class AvatarHandle : utilise directement `VrmRuntimeLoader.AvatarHandle`. NE LIS PAS studio_main.gd ni grounded_ik_animator.gd. Lis uniquement packages/avatar-studio-godot/scripts/custom_pose_loader.gd (68 lignes). 1) Crée packages/avatar-studio-godot/scripts/vrma_bvh_importer.gd (class_name VrmaBvhImporter extends RefCounted, <300 lignes) avec: BVH_TO_CANONICAL (mappe Hips, Spine, Spine1/Chest, Spine2/UpperChest, Neck, Head, Left/Right Shoulder/Arm/ForeArm/Hand/UpLeg/Leg/Foot/ToeBase vers noms canoniques VRM); static func parse_bvh_text(bvh_text: String, motion_id: String = \"bvh_clip\") -> Dictionary (parse HIERARCHY/CHANNELS/MOTION, convertit Euler->Quaternion par frame et retourne {ok, id, format:\"bvh\", frame_time, frame_count, duration_s, tracks, root_positions}); static func load_bvh_file(path: String, motion_id: String = \"\") -> Dictionary; static func load_vrma_file(path: String, motion_id: String = \"\") -> Dictionary (charge via GLTFDocument+GLTFState, extrait le premier AnimationPlayer/Animation et mappe les pistes rotation, retourne {ok, id, format:\"vrma\", duration_s, tracks} ou {ok:false, error}); static func sample_motion(motion: Dictionary, t: float, loop: bool = true) -> Dictionary (slerp par os canonique); static func apply_motion_to_handle(h: VrmRuntimeLoader.AvatarHandle, motion: Dictionary, t: float, loop: bool = true) -> void. 2) Étends custom_pose_loader.gd en ajoutant static func load_all_coupled_poses() -> Dictionary (supporte la clé optionnelle \"coupled_poses\" dans les JSON) sans casser load_all_poses(). Valide avec godot --headless --check-only sur les 2 scripts.",
+      "verify_cmd": "godot --headless --path packages/avatar-studio-godot --check-only --script res://scripts/vrma_bvh_importer.gd && godot --headless --path packages/avatar-studio-godot --check-only --script res://scripts/custom_pose_loader.gd && godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd",
+      "status": "done",
+      "added_at": "2026-12-14T22:28:48Z",
+      "updated_at": "2026-12-14T23:42:29Z"
+    },
+    {
+      "id": "avatar_studio_v2_lot1c_hooks_and_tests",
+      "title": "Avatar Studio v2 Lot 1c : hooks :8790 dans studio_main.gd + test_lot1_pose_sequencer.gd",
+      "handoff": "docs/SPEC_AVATAR_STUDIO_3D_V2.md",
+      "prompt": "RÈGLES STRICTES GODOT 4.6 (obligatoires) : 1) Utilise Quaternion / Quaternion.IDENTITY / Quaternion.from_euler(...) — JAMAIS Quat(). 2) Sur Skeleton3D, utilise get_bone_pose_rotation(idx) et set_bone_pose_rotation(idx, q) — JAMAIS get_bone_local_pose/set_bone_local_pose. 3) Typage strict sans inférence Variant : JAMAIS `var x := dict[\"k\"]` ni `var x := dict.get(...)`, toujours typer explicitement (`var state: Dictionary = ...`, `var idx: int = int(h.bones.get(\"head\", -1))`, `var q: Quaternion = ...`, `var arr: Array = ...`). 4) Ne redéfinis PAS class AvatarHandle : utilise directement `VrmRuntimeLoader.AvatarHandle`. INTERDIT de lire studio_main.gd en entier : utilise Read UNIQUEMENT sur les plages exactes lignes 170-190, 375-395 et 2850-2890 de packages/avatar-studio-godot/scripts/studio_main.gd. Lis aussi les signatures (<=60 lignes) de pose_sequencer.gd et vrma_bvh_importer.gd. 1) Ajoute dans studio_main.gd par hooks minimaux (<70 lignes ajoutées): var _pose_sequencer := PoseSequencer.new() et var _loaded_motions: Dictionary = {} près de la ligne 177; appel _pose_sequencer.step(delta, ...) + application motions/look_at près de la ligne 387; les 5 actions :8790 près de la ligne 2873: \"load_sequence\", \"play_sequence\", \"blend_pose\", \"set_actor_look_at\", \"import_motion\". 2) Crée packages/avatar-studio-godot/tests/test_lot1_pose_sequencer.gd (extends SceneTree) testant: PoseSequencer.blend_pose/sample_blend (t=0, 0.5, 1.0), compute_coupled_transforms (2 acteurs ancre tournée 90°), set_actor_look_at + apply_look_at, VrmaBvhImporter.parse_bvh_text + sample_motion sur un BVH synthétique 2 frames, et CustomPoseLoader.load_all_coupled_poses(). Termine par print(\"PASS: Lot 1 PoseSequencer & VRMA/BVH OK\") et quit(0). Valide avec godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd et res://tests/test_lot1_pose_sequencer.gd.",
+      "verify_cmd": "godot --headless --path packages/avatar-studio-godot --script res://tests/test_avatar_studio_headless.gd && godot --headless --path packages/avatar-studio-godot --script res://tests/test_lot1_pose_sequencer.gd",
+      "status": "done",
+      "added_at": "2026-12-14T22:28:48Z",
+      "updated_at": "2026-12-14T23:42:29Z"
     }
   ]
 }

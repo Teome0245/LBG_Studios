@@ -1104,6 +1104,23 @@
       "hit_count": 1,
       "last_seen_ts": 1794301606.3874505,
       "last_seen": "2026-11-10"
+    },
+    {
+      "id": "lesson_f41676e188",
+      "date": "2026-12-14",
+      "agent_role": "dev_game",
+      "context": "hard_fail",
+      "failure_or_success": "failure",
+      "pattern": "Hard-fail m9_map_workflow: Audit M9a Scrapaltai — Dédale — jalon M9 (m9a)\n\nSondes\n❌ [m9a_readiness] — export pipeline manquant\n\nChecklist humain (rapide)\n  □ ✓ Preset « M9 planète » (m9a) — texture Scrapaltai +",
+      "do_not_repeat": "Échec silencieux sans leçon (m9_map_workflow)",
+      "refs": [
+        "5b9c5424-31a3-4f5f-8822-870d4827565e",
+        "hard_fail",
+        "m9_map_workflow"
+      ],
+      "hit_count": 1,
+      "last_seen_ts": 1797239904.7571564,
+      "last_seen": "2026-12-14"
     }
   ]
 }

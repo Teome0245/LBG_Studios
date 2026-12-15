@@ -62,21 +62,27 @@
     "topic": "Compagnon IA 3D sur Bureau Windows & Linux : VRM temps réel, voix locale et pilotage sans vol de souris",
     "minutes": 7.5,
     "category": "Pilier O1 Compagnon Lia",
-    "status": "pending"
+    "status": "published",
+    "updated_at": "2026-12-08T18:12:25.397994",
+    "youtube_url": "https://www.youtube.com/watch?v=0zZJVeenGp4"
   },
   {
     "id": 6,
     "topic": "Fusionner Star Wars Galaxies Pre-CU et La 4ème Prophétie en Full 3D : artisanat, Karma et arbres 4x4",
     "minutes": 8.5,
     "category": "Game Design MMO Prime",
-    "status": "pending"
+    "status": "published",
+    "updated_at": "2026-12-10T18:13:22.262491",
+    "youtube_url": "https://www.youtube.com/watch?v=3q5Y63eg_14"
   },
   {
     "id": 7,
     "topic": "Pourquoi tes petits modèles locaux hallucinent : nos silos JSON de 1,5 Ko et graphe de topologie live",
     "minutes": 7.0,
     "category": "RAG & Cerveau Gladys",
-    "status": "pending"
+    "status": "published",
+    "updated_at": "2026-12-13T17:32:47.075632",
+    "youtube_url": "https://www.youtube.com/watch?v=sAmklVrYSgE"
   },
   {
     "id": 8,
