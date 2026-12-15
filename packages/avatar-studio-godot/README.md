@@ -1,5 +1,7 @@
 # LBG Avatar & Choreo Studio 3D (Godot 4.6)
 
+> **Feuille de route v2 (5 lots)** : [`docs/SPEC_AVATAR_STUDIO_3D_V2.md`](../../docs/SPEC_AVATAR_STUDIO_3D_V2.md) — cahier des charges modulaire et mandats prêts à déléguer à Gladys / `local_coder_run`.
+
 Application native **Godot 4.6** dédiée à l'édition **Avatar CAS**, à la **chorégraphie multi-pistes** et au **Studio de Tournage** avec caméras 3D posables sur plateau. Connectée en live au serveur **`http://192.168.0.143:8090`** avec repli automatique sur disque local (Linux `.143` et Windows `.10` via partage `A:/LBG_Studios/`).
 
 ---

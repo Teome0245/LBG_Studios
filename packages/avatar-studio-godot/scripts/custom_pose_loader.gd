@@ -66,3 +66,31 @@ static func _normalize_pose(raw: Dictionary, fallback_id: String) -> Dictionary:
 		"osc_freq": float(osc_raw.get("freq", 0.0)),
 		"osc_bones": osc_raw.get("bones", {}) if osc_raw.get("bones") is Dictionary else {},
 	}
+
+
+static func load_all_coupled_poses() -> Dictionary:
+	var result: Dictionary = {}
+	_scan_coupled_dir(RES_POSES_DIR, result)
+	_scan_coupled_dir(USER_POSES_DIR, result)
+	return result
+
+
+static func _scan_coupled_dir(dir_path: String, out_map: Dictionary) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var fn := d.get_next()
+	while fn != "":
+		if not d.current_is_dir() and fn.to_lower().ends_with(".json"):
+			var full := dir_path.path_join(fn)
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(full))
+			if parsed is Dictionary:
+				var payload: Dictionary = parsed
+				if payload.has("coupled_poses") and payload["coupled_poses"] is Dictionary:
+					var cp: Dictionary = payload["coupled_poses"]
+					for k in cp.keys():
+						if cp[k] is Dictionary:
+							out_map[String(k)] = (cp[k] as Dictionary).duplicate(true)
+		fn = d.get_next()
+	d.list_dir_end()

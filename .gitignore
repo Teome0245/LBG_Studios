@@ -144,4 +144,6 @@ tools/studio_content_engine/assets/avatars/
 tools/studio_content_engine/assets/cmu_bvh/
 tools/studio_content_engine/assets/vmd/
 .vscode/extensions.json
+packages/godot-sandbox/*/addons/
+packages/godot-sandbox/**/*.uid
 

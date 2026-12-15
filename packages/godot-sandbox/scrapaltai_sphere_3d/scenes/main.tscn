@@ -1,0 +1,47 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+
+[sub_resource type="Environment" id="Environment_space"]
+background_mode = 1
+background_color = Color(0.025, 0.032, 0.055, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.38, 0.34, 0.3, 1)
+ambient_light_energy = 0.65
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.15
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_planet"]
+radius = 5.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_space")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.788011, -0.321394, 0.525093, 0, 0.852869, 0.522126, -0.615661, -0.411441, 0.67207, 10, 6, 10)
+light_color = Color(1, 0.92, 0.82, 1)
+light_energy = 1.65
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, 0.183013, -0.465037, 0, 0.930418, 0.366501, 0.5, 0.317399, -0.805765, -8, -4, -8)
+light_color = Color(0.35, 0.55, 0.8, 1)
+light_energy = 0.35
+
+[node name="CameraPivot" type="Node3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 15.5)
+fov = 42.0
+current = true
+
+[node name="PlanetRoot" type="Node3D" parent="."]
+
+[node name="PlanetBody" type="StaticBody3D" parent="PlanetRoot"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlanetRoot/PlanetBody"]
+shape = SubResource("SphereShape3D_planet")

@@ -174,6 +174,8 @@ var _active_actor_idx: int = 0
 var _actor_counter: int = 0
 var _vrm_bytes_cache: Dictionary = {} # filename -> PackedByteArray
 var _pending_vrm_targets: Dictionary = {} # filename -> Array[int] (actor ids)
+var _pose_sequencer := preload("res://scripts/pose_sequencer.gd").new()
+var _loaded_motions: Dictionary = {} # motion_id -> parsed Dictionary (VRMA / BVH)
 
 var _placed_props: Array[Dictionary] = []
 var _active_prop_idx: int = -1
@@ -288,6 +290,11 @@ func _parse_cli_args() -> void:
 					i += 1
 			"--no-hud":
 				_cli_no_hud = true
+			"--vue":
+				if i + 1 < args.size():
+					_cam_preset = args[i + 1]
+					_cli_no_hud = true
+					i += 1
 			"--capture-seq-dir":
 				if i + 1 < args.size():
 					_cli_capture_seq_dir = args[i + 1]
@@ -306,6 +313,13 @@ func _parse_cli_args() -> void:
 					i += 1
 			"--no-control-server":
 				_control_enabled = false
+			_:
+				var a_str := String(a)
+				if a_str.begins_with("--vue="):
+					var vue_name := a_str.substr(6).strip_edges()
+					if vue_name != "":
+						_cam_preset = vue_name
+						_cli_no_hud = true
 		i += 1
 
 func _setup_api() -> void:
@@ -372,6 +386,11 @@ func _process(delta: float) -> void:
 			var t_act := _cur_time + float(i) * 0.27
 			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
 			an.apply(h, t_act, rms, exp_a)
+	_pose_sequencer.step(
+		delta,
+		_build_sequencer_actors_map(),
+		_cam.global_position if _cam != null else Vector3(0.0, 1.4, 3.0)
+	)
 	if _stage_rig != null:
 		_stage_rig.update(_cur_time, clampf(rms * 1.1, 0.0, 1.0))
 
@@ -415,6 +434,11 @@ func _capture_next_seq_frame() -> void:
 			var t_act := _cur_time + float(i) * 0.27
 			var exp_a := _exp_preset if i == _active_actor_idx else String(act.get("expression", "neutral"))
 			an.apply(h, t_act, rms, exp_a)
+	_pose_sequencer.step(
+		dt,
+		_build_sequencer_actors_map(),
+		_cam.global_position if _cam != null else Vector3(0.0, 1.4, 3.0)
+	)
 	if _stage_rig != null:
 		_stage_rig.update(_cur_time, clampf(rms * 1.1, 0.0, 1.0))
 	_update_camera_transform(dt)
@@ -2680,7 +2704,24 @@ func get_remote_state() -> Dictionary:
 		"available_expressions": exp_ids,
 		"available_cam_presets": CAM_PRESETS.keys(),
 		"scene_profiles": SCENE_PROFILES.size(),
+		"pose_sequencer": _pose_sequencer.get_state(),
 	}
+
+func _build_sequencer_actors_map() -> Dictionary:
+	var out: Dictionary = {}
+	for act in _actors:
+		var h: Variant = act.get("handle", null)
+		if h is VrmRuntimeLoader.AvatarHandle:
+			out[String(act.get("id", ""))] = h
+	return out
+
+func _resolve_actor_key(cmd: Dictionary) -> String:
+	var aid: String = String(cmd.get("actor_id", "")).strip_edges()
+	if aid != "":
+		return aid
+	if _active_actor_idx >= 0 and _active_actor_idx < _actors.size():
+		return String(_actors[_active_actor_idx].get("id", "1"))
+	return "1"
 
 func apply_remote_command(cmd: Dictionary) -> Dictionary:
 	var action := String(cmd.get("action", "")).strip_edges().to_lower()
@@ -2858,6 +2899,58 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 		"reload_custom_poses":
 			var cnt := _reload_custom_poses()
 			return {"ok": true, "action": action, "custom_poses_count": cnt, "ids": _custom_poses.keys()}
+
+		"load_sequence":
+			var seq_raw: Variant = cmd.get("sequence", cmd)
+			if not (seq_raw is Dictionary):
+				return {"ok": false, "error": "Champ 'sequence' objet requis"}
+			var st: Dictionary = _pose_sequencer.load_sequence(seq_raw as Dictionary)
+			return {"ok": true, "action": action, "state": st}
+
+		"play_sequence":
+			var st: Dictionary = _pose_sequencer.play_sequence(
+				bool(cmd.get("playing", true)),
+				bool(cmd.get("loop", true)),
+				float(cmd.get("speed", 1.0)),
+				float(cmd.get("t_start", -1.0))
+			)
+			return {"ok": true, "action": action, "state": st}
+
+		"blend_pose":
+			var aid: String = _resolve_actor_key(cmd)
+			var from_bones: Dictionary = cmd.get("from_bones", {}) if cmd.get("from_bones") is Dictionary else {}
+			var to_bones: Dictionary = cmd.get("to_bones", {}) if cmd.get("to_bones") is Dictionary else {}
+			if to_bones.is_empty() and cmd.has("pose"):
+				var p_id: String = String(cmd.get("pose", "")).strip_edges()
+				if _custom_poses.has(p_id):
+					var p_def: Dictionary = _custom_poses[p_id]
+					if p_def.get("bones") is Dictionary:
+						to_bones = p_def["bones"]
+			_pose_sequencer.blend_pose(aid, from_bones, to_bones, float(cmd.get("duration_s", 0.35)))
+			return {"ok": true, "action": action, "actor_id": aid, "state": _pose_sequencer.get_state()}
+
+		"set_actor_look_at":
+			var aid: String = _resolve_actor_key(cmd)
+			var t_type: String = String(cmd.get("target_type", "camera"))
+			var target_val: Variant = cmd.get("target", null)
+			var weight: float = float(cmd.get("weight", 0.65))
+			var lk_res: Dictionary = _pose_sequencer.set_actor_look_at(aid, t_type, target_val, weight)
+			return {"ok": bool(lk_res.get("ok", true)), "action": action, "look_at": lk_res}
+
+		"import_motion":
+			var m_path: String = String(cmd.get("path", "")).strip_edges()
+			if m_path == "":
+				return {"ok": false, "error": "Champ 'path' requis"}
+			var mid: String = String(cmd.get("motion_id", "")).strip_edges()
+			var importer := preload("res://scripts/vrma_bvh_importer.gd")
+			var motion: Dictionary = importer.load_bvh_file(m_path, mid) if m_path.to_lower().ends_with(".bvh") else importer.load_vrma_file(m_path, mid)
+			if not bool(motion.get("ok", false)):
+				return {"ok": false, "action": action, "error": String(motion.get("error", "import échoué"))}
+			var final_id: String = String(motion.get("id", "motion"))
+			_loaded_motions[final_id] = motion
+			if bool(cmd.get("autoplay", false)):
+				_pose_sequencer.set_actor_motion(_resolve_actor_key(cmd), motion, bool(cmd.get("loop", true)))
+			return {"ok": true, "action": action, "motion_id": final_id, "format": motion.get("format", ""), "duration_s": motion.get("duration_s", 0.0)}
 
 		"set_expression":
 			var exp_id := String(cmd.get("expression", "")).strip_edges()
