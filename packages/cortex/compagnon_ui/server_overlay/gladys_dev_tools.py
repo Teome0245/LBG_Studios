@@ -7,7 +7,9 @@ Tous les outils sont exposables au format JSON Schema OpenAI tool-calling.
 from __future__ import annotations
 
 import asyncio
+import base64
 import fnmatch
+import io
 import json
 import logging
 import os
@@ -413,11 +415,14 @@ TOOL_CATEGORIES: dict[str, str] = {
     "cinematic_video_pipeline": "studio_3d",
     "generate_3d_prop_comfyui": "studio_3d",
     "control_avatar_studio_3d": "studio_3d",
+    "godot_game_forge": "studio_3d",
     "run_animatic_to_anime": "studio_3d",
     "cli_anything_bridge": "desktop_apps",
+    "rea_analyze": "reverse_engineering",
     "generate_showcase_10s": "studio_3d",
     "youtube_outliers_packaging": "studio_3d",
     "generate_micro_sketch_25s": "studio_3d",
+    "inspect_image": "studio_3d",
     "win10_run_lbg_script": "windows_pc",
     "manage_claude_queue": "local_coder",
 }
@@ -1165,6 +1170,85 @@ async def cli_anything_bridge(
         return {"ok": False, "error": f"Erreur cli_anything_bridge : {type(exc).__name__}: {exc}"}
 
 
+async def rea_analyze(
+    action: str = "status",
+    command: str = "",
+    target: str = "",
+    args: list[str] | None = None,
+    query: str = "",
+    token_limit: int = 2500,
+    timeout_s: int = 60,
+) -> dict[str, Any]:
+    """Pilote `morluto/rea` en lecture seule O1 via `tools/gladys_rea_bridge.py`."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_rea_bridge.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    act = (action or "status").strip().lower()
+    req_timeout = 35.0
+    if act == "providers":
+        cmd = [python_exe, str(script), "providers"]
+    elif act == "commands":
+        cmd = [python_exe, str(script), "commands"]
+        if query.strip():
+            cmd.extend(["--query", query.strip()])
+    elif act == "run":
+        clean_cmd = (command or "").strip().lower()
+        if not clean_cmd:
+            return {"ok": False, "error": "command requis pour action='run'"}
+        bounded = max(5, min(int(timeout_s), 180))
+        bounded_tokens = max(200, min(int(token_limit or 2500), 8000))
+        cmd = [
+            python_exe,
+            str(script),
+            "run",
+            clean_cmd,
+            "--token-limit",
+            str(bounded_tokens),
+            "--timeout",
+            str(bounded),
+        ]
+        if target.strip():
+            cmd.extend(["--target", target.strip()])
+        if args:
+            cmd.append("--")
+            cmd.extend([str(a) for a in args])
+        req_timeout = float(bounded + 15)
+    elif act == "status":
+        cmd = [python_exe, str(script), "status"]
+    else:
+        return {
+            "ok": False,
+            "error": f"Action rea_analyze invalide '{action}' (attendu: status | providers | commands | run).",
+        }
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=req_timeout)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {"ok": False, "error": f"gladys_rea_bridge rc={proc.returncode}: {stderr[-300:]}"}
+        return json.loads(stdout)
+    except asyncio.TimeoutError:
+        try:
+            proc.kill()
+            await proc.wait()
+        except Exception:
+            pass
+        return {"ok": False, "timeout": True, "error": f"Timeout rea_analyze ({int(req_timeout)}s) dépassé."}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur rea_analyze : {type(exc).__name__}: {exc}"}
+
+
 async def control_avatar_studio_3d(
     action: str = "status",
     params: dict[str, Any] | None = None,
@@ -1220,6 +1304,111 @@ async def control_avatar_studio_3d(
         return json.loads(stdout)
     except Exception as exc:
         return {"ok": False, "error": f"Erreur control_avatar_studio_3d : {type(exc).__name__}: {exc}"}
+
+
+async def godot_game_forge(
+    action: str = "status",
+    params: dict[str, Any] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Pilote la forge Godot 4.6 Gladys (`tools/gladys_godot_forge.py`) : godot-mcp, gltfpack, sandbox Jolt, addons Terrain3D/LimboAI/Effekseer."""
+    ws = get_workspace()
+    script = ws / "tools" / "gladys_godot_forge.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    act = (action or "status").strip().lower()
+    p = dict(params or {})
+    dr = bool(dry_run or p.get("dry_run", False))
+    cmd = [python_exe, str(script)]
+    req_timeout = 25.0
+
+    if act == "status":
+        cmd.append("status")
+    elif act == "list_addons":
+        cmd.append("list_addons")
+    elif act == "init_project":
+        cmd.extend(
+            [
+                "init_project",
+                "--name",
+                str(p.get("name") or ""),
+                "--physics",
+                str(p.get("physics") or "jolt"),
+                "--template",
+                str(p.get("template") or "3d_basic"),
+            ]
+        )
+        if p.get("overwrite"):
+            cmd.append("--overwrite")
+    elif act == "enable_jolt":
+        cmd.extend(["enable_jolt", "--project", str(p.get("project") or p.get("project_path") or "")])
+    elif act == "install_addon":
+        cmd.extend(
+            [
+                "install_addon",
+                "--project",
+                str(p.get("project") or p.get("project_path") or ""),
+                "--addon",
+                str(p.get("addon") or ""),
+            ]
+        )
+        if dr:
+            cmd.append("--dry-run")
+        req_timeout = 150.0
+    elif act == "optimize_glb":
+        cmd.extend(["optimize_glb", "--input", str(p.get("input") or p.get("input_path") or "")])
+        if p.get("output"):
+            cmd.extend(["--output", str(p["output"])])
+        if p.get("simplify") is not None:
+            cmd.extend(["--simplify", str(p["simplify"])])
+        if p.get("compress"):
+            cmd.append("--compress")
+        if dr:
+            cmd.append("--dry-run")
+        req_timeout = 150.0
+    elif act == "mcp_tools":
+        cmd.append("mcp_tools")
+        if p.get("timeout"):
+            cmd.extend(["--timeout", str(p["timeout"])])
+    elif act == "mcp_call":
+        raw_args = p.get("arguments") if p.get("arguments") is not None else p.get("args", {})
+        if isinstance(raw_args, str):
+            args_str = raw_args
+        else:
+            args_str = json.dumps(raw_args if isinstance(raw_args, dict) else {}, ensure_ascii=False)
+        cmd.extend(["mcp_call", "--tool", str(p.get("tool") or ""), "--args-json", args_str])
+        if p.get("timeout"):
+            cmd.extend(["--timeout", str(p["timeout"])])
+        req_timeout = 60.0
+    elif act == "validate_project":
+        cmd.extend(["validate_project", "--project", str(p.get("project") or p.get("project_path") or "")])
+        if p.get("timeout"):
+            cmd.extend(["--timeout", str(p["timeout"])])
+        req_timeout = 60.0
+    else:
+        return {"ok": False, "error": f"Action godot_game_forge inconnue : {action}"}
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=req_timeout)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {
+                "ok": False,
+                "error": f"gladys_godot_forge rc={proc.returncode}: {stderr[-300:]}",
+            }
+        return json.loads(stdout)
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur godot_game_forge : {type(exc).__name__}: {exc}"}
 
 
 _SAFE_WIN_SCRIPT_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(?:ps1|cmd)$")
@@ -1328,6 +1517,9 @@ async def manage_claude_queue(
     verify_cmd: str = "",
     backend: str = "110",
     status: str = "",
+    timeout_s: int = 0,
+    model_profile: str = "",
+    mesures_path: str | None = None,
     queue_path: str | None = None,
 ) -> dict[str, Any]:
     """Pilote la file d'attente FIFO Claude Code (.110:8085 ou .10:8085) dans docs/claude_queue.json."""
@@ -1388,7 +1580,7 @@ async def manage_claude_queue(
         tasks = q.setdefault("tasks", [])
         if any(isinstance(t, dict) and t.get("id") == tid for t in tasks):
             return {"ok": False, "error": "duplicate_task_id", "detail": f"Tâche déjà présente : {tid}"}
-        entry = {
+        entry: dict[str, Any] = {
             "id": tid,
             "title": ttitle,
             "handoff": (handoff or "").strip(),
@@ -1396,6 +1588,10 @@ async def manage_claude_queue(
             "verify_cmd": (verify_cmd or "").strip(),
             "status": "pending",
         }
+        if int(timeout_s or 0) > 0:
+            entry["timeout_s"] = int(timeout_s)
+        if (model_profile or "").strip():
+            entry["model_profile"] = model_profile.strip().lower()
         tasks.append(entry)
         _save(q)
         return {"ok": True, "action": "add", "task": entry, "count": len(tasks)}
@@ -1436,6 +1632,39 @@ async def manage_claude_queue(
                 start_new_session=True,
             )
         return {"ok": True, "action": "run_next", "backend": b, "pid": proc.pid, "log": str(log_out)}
+
+    if act == "metrics":
+        mpath = Path(mesures_path) if mesures_path else (ws / "logs" / "claude_queue" / "mesures.jsonl")
+        if not mpath.is_file():
+            return {"ok": True, "action": "metrics", "path": str(mpath), "total": 0, "recent": []}
+        records: list[dict[str, Any]] = []
+        for line in mpath.read_text(encoding="utf-8", errors="replace").splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                item = json.loads(s)
+                if isinstance(item, dict):
+                    records.append(item)
+            except Exception:
+                continue
+        ok_count = sum(1 for r in records if r.get("fin") == "ok")
+        hors_delai = sum(1 for r in records if r.get("fin") == "hors_delai")
+        return {
+            "ok": True,
+            "action": "metrics",
+            "path": str(mpath),
+            "total": len(records),
+            "ok_count": ok_count,
+            "hors_delai_count": hors_delai,
+            "total_duree_s": round(sum(float(r.get("duree_s") or 0.0) for r in records), 2),
+            "tokens": {
+                "entree": sum(int(r.get("entree") or 0) for r in records),
+                "sortie": sum(int(r.get("sortie") or 0) for r in records),
+                "cache": sum(int(r.get("cache") or 0) for r in records),
+            },
+            "recent": records[-10:],
+        }
 
     return {"ok": False, "error": "unknown_action", "detail": f"Action inconnue : {act}"}
 
@@ -2369,6 +2598,275 @@ async def scrapaltai_world_status(limit: int = 8) -> dict[str, Any]:
     }
 
 
+_VISION_ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+_VISION_MAX_RAW_BYTES = 4 * 1024 * 1024
+
+
+def _encode_image_for_vision(img_path: Path, max_dim: int = 1024) -> tuple[str, str, dict[str, Any]]:
+    """Encode une image locale en base64 (redimensionnée via Pillow si disponible)."""
+    safe_dim = max(128, min(int(max_dim or 1024), 2048))
+    ext = img_path.suffix.lower()
+    raw_bytes = img_path.read_bytes()
+
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            orig_w, orig_h = im.size
+            resized = False
+            work = im
+            if max(orig_w, orig_h) > safe_dim:
+                work = im.copy()
+                work.thumbnail((safe_dim, safe_dim), Image.Resampling.LANCZOS)
+                resized = True
+
+            buf = io.BytesIO()
+            if len(raw_bytes) > 1_000_000 or ext in (".jpg", ".jpeg", ".bmp"):
+                if work.mode not in ("RGB", "L"):
+                    work = work.convert("RGB")
+                work.save(buf, format="JPEG", quality=85, optimize=True)
+                mime = "image/jpeg"
+            else:
+                if work.mode not in ("RGBA", "RGB", "L"):
+                    work = work.convert("RGBA")
+                work.save(buf, format="PNG", optimize=True)
+                mime = "image/png"
+            encoded_bytes = buf.getvalue()
+            w, h = work.size
+            return mime, base64.b64encode(encoded_bytes).decode("ascii"), {
+                "width": w,
+                "height": h,
+                "orig_width": orig_w,
+                "orig_height": orig_h,
+                "bytes": len(encoded_bytes),
+                "resized": resized,
+            }
+    except ImportError:
+        if len(raw_bytes) > _VISION_MAX_RAW_BYTES:
+            raise ValueError(
+                f"Image trop lourde sans Pillow ({len(raw_bytes)} > {_VISION_MAX_RAW_BYTES} octets) : {img_path}"
+            )
+        mime_map = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".bmp": "image/bmp",
+        }
+        mime = mime_map.get(ext, "image/png")
+        return mime, base64.b64encode(raw_bytes).decode("ascii"), {
+            "bytes": len(raw_bytes),
+            "resized": False,
+        }
+
+
+def _resolve_vision_endpoints(endpoint_url: str = "") -> list[dict[str, str]]:
+    """Construit la liste ordonnée et dédupliquée des endpoints multimodaux locaux."""
+    candidates: list[tuple[str, str]] = []
+    if (endpoint_url or "").strip():
+        candidates.append((endpoint_url.strip(), ""))
+    env_vision = (os.getenv("LBG_GLADYS_VISION_URL") or "").strip()
+    if env_vision:
+        candidates.append((env_vision, os.getenv("LBG_GLADYS_VISION_MODEL", "").strip()))
+    env_turbo = (os.getenv("LBG_GLADYS_TURBO_URL") or os.getenv("LBG_OLLAMA_TURBO_URL") or "").strip()
+    if env_turbo:
+        candidates.append((env_turbo, ""))
+    candidates.append(("http://192.168.0.10:8085/v1", ""))
+    candidates.append(("http://192.168.0.10:8086/v1", ""))
+    ollama_host = (os.getenv("LBG_OLLAMA_E4B_HOST") or "http://192.168.0.111:11434").strip()
+    if not ollama_host.startswith("http"):
+        ollama_host = f"http://{ollama_host}:11434"
+    candidates.append((ollama_host, os.getenv("LBG_GLADYS_VISION_FALLBACK_MODEL", "huihui_ai/gemma-4-abliterated:E4b-qat")))
+
+    seen: set[str] = set()
+    resolved: list[dict[str, str]] = []
+    for raw_url, default_model in candidates:
+        base = raw_url.rstrip("/")
+        if not base or base in seen:
+            continue
+        seen.add(base)
+        is_openai = base.endswith("/v1") or ":8085" in base or ":8086" in base
+        resolved.append({
+            "base": base if (not is_openai or base.endswith("/v1")) else f"{base}/v1",
+            "kind": "openai" if is_openai else "ollama",
+            "default_model": default_model,
+        })
+    return resolved
+
+
+async def inspect_image(
+    path: str,
+    question: str = "Analyse cette image : décris ce qui est visible et liste les 3 défauts visuels majeurs à corriger.",
+    ref_path: str = "",
+    max_dim: int = 1024,
+    endpoint_url: str = "",
+    model: str = "",
+    timeout_s: float = 60.0,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Inspecte un rendu PNG/JPG (ou compare rendu vs maquette ref_path) via un VLM local (.10/.111)."""
+    try:
+        target = _resolve_safe_path(path)
+    except PermissionError as exc:
+        return {"ok": False, "error": "forbidden_path", "detail": str(exc)}
+    if not target.is_file():
+        return {"ok": False, "error": "file_not_found", "path": str(target)}
+    if target.suffix.lower() not in _VISION_ALLOWED_EXTS:
+        return {
+            "ok": False,
+            "error": "unsupported_extension",
+            "path": str(target),
+            "allowed": sorted(_VISION_ALLOWED_EXTS),
+        }
+
+    ref_target: Path | None = None
+    if (ref_path or "").strip():
+        try:
+            ref_target = _resolve_safe_path(ref_path.strip())
+        except PermissionError as exc:
+            return {"ok": False, "error": "forbidden_ref_path", "detail": str(exc)}
+        if not ref_target.is_file():
+            return {"ok": False, "error": "ref_file_not_found", "ref_path": str(ref_target)}
+        if ref_target.suffix.lower() not in _VISION_ALLOWED_EXTS:
+            return {
+                "ok": False,
+                "error": "unsupported_ref_extension",
+                "ref_path": str(ref_target),
+                "allowed": sorted(_VISION_ALLOWED_EXTS),
+            }
+
+    try:
+        target_mime, target_b64, target_meta = _encode_image_for_vision(target, max_dim=max_dim)
+        ref_encoded: tuple[str, str, dict[str, Any]] | None = None
+        if ref_target is not None:
+            ref_encoded = _encode_image_for_vision(ref_target, max_dim=max_dim)
+    except Exception as exc:
+        return {"ok": False, "error": f"encode_error: {type(exc).__name__}: {exc}"}
+
+    endpoints = _resolve_vision_endpoints(endpoint_url)
+    q_text = (question or "").strip() or (
+        "Analyse cette image : décris ce qui est visible et liste les 3 défauts visuels majeurs à corriger."
+    )
+    if ref_encoded is not None:
+        prompt_text = (
+            "Image 1 = maquette de référence. Image 2 = rendu généré à évaluer.\n"
+            f"Consigne : {q_text}\n"
+            "Compare fidèlement Image 2 à Image 1 (silhouette, proportions, orientation, éclairage, défauts) "
+            "et liste exactement les 3 défauts majeurs à corriger en priorité."
+        )
+    else:
+        prompt_text = q_text
+
+    if dry_run:
+        images_meta = [{"role": "render", "path": str(target), "mime": target_mime, **target_meta}]
+        if ref_encoded is not None and ref_target is not None:
+            images_meta.insert(0, {"role": "reference", "path": str(ref_target), "mime": ref_encoded[0], **ref_encoded[2]})
+        return {
+            "ok": True,
+            "dry_run": True,
+            "path": str(target),
+            "ref_path": str(ref_target) if ref_target else "",
+            "has_reference": ref_target is not None,
+            "question": prompt_text,
+            "images": images_meta,
+            "endpoints": endpoints,
+        }
+
+    eff_timeout = max(10.0, min(float(timeout_s or 60.0), 180.0))
+    attempts: list[dict[str, Any]] = []
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(eff_timeout, connect=2.5)) as client:
+        for ep in endpoints:
+            base = ep["base"]
+            kind = ep["kind"]
+            used_model = (model or "").strip() or ep["default_model"]
+            try:
+                if kind == "openai":
+                    if not used_model:
+                        try:
+                            m_resp = await client.get(f"{base}/models", timeout=1.8)
+                            if m_resp.status_code == 200:
+                                m_data = m_resp.json()
+                                first = ((m_data.get("data") or m_data.get("models") or [{}])[0]) or {}
+                                used_model = str(first.get("id") or first.get("name") or "local-vision")
+                        except Exception:
+                            used_model = "local-vision"
+                    if not used_model:
+                        used_model = "local-vision"
+
+                    content_parts: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
+                    if ref_encoded is not None:
+                        content_parts.append(
+                            {"type": "image_url", "image_url": {"url": f"data:{ref_encoded[0]};base64,{ref_encoded[1]}"}}
+                        )
+                    content_parts.append(
+                        {"type": "image_url", "image_url": {"url": f"data:{target_mime};base64,{target_b64}"}}
+                    )
+                    payload = {
+                        "model": used_model,
+                        "messages": [{"role": "user", "content": content_parts}],
+                        "max_tokens": 700,
+                        "temperature": 0.2,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                    }
+                    resp = await client.post(f"{base}/chat/completions", json=payload)
+                    if resp.status_code != 200:
+                        attempts.append({"endpoint": base, "status": resp.status_code, "detail": resp.text[:200]})
+                        continue
+                    data = resp.json()
+                    choices = data.get("choices") or []
+                    msg = (choices[0].get("message") or {}) if choices else {}
+                    text = str(msg.get("content") or "").strip()
+                    if not text:
+                        attempts.append({"endpoint": base, "status": 200, "detail": "empty_content"})
+                        continue
+                    return {
+                        "ok": True,
+                        "analysis": text,
+                        "endpoint": base,
+                        "model": str(data.get("model") or used_model),
+                        "path": str(target),
+                        "ref_path": str(ref_target) if ref_target else "",
+                        "has_reference": ref_target is not None,
+                    }
+
+                b64_images = [ref_encoded[1], target_b64] if ref_encoded is not None else [target_b64]
+                ollama_model = used_model or "huihui_ai/gemma-4-abliterated:E4b-qat"
+                payload_ol = {
+                    "model": ollama_model,
+                    "messages": [{"role": "user", "content": prompt_text, "images": b64_images}],
+                    "stream": False,
+                    "think": False,
+                }
+                resp = await client.post(f"{base}/api/chat", json=payload_ol)
+                if resp.status_code != 200:
+                    attempts.append({"endpoint": base, "status": resp.status_code, "detail": resp.text[:200]})
+                    continue
+                data = resp.json()
+                text = str((data.get("message") or {}).get("content") or "").strip()
+                if not text:
+                    attempts.append({"endpoint": base, "status": 200, "detail": "empty_content"})
+                    continue
+                return {
+                    "ok": True,
+                    "analysis": text,
+                    "endpoint": base,
+                    "model": ollama_model,
+                    "path": str(target),
+                    "ref_path": str(ref_target) if ref_target else "",
+                    "has_reference": ref_target is not None,
+                }
+            except Exception as exc:
+                attempts.append({"endpoint": base, "error": f"{type(exc).__name__}: {exc}"})
+
+    return {
+        "ok": False,
+        "error": "vision_unreachable",
+        "path": str(target),
+        "attempts": attempts,
+    }
+
+
 # Table de dispatch des fonctions
 TOOL_DISPATCH: dict[str, Any] = {
     "read_file": read_file,
@@ -2400,12 +2898,15 @@ TOOL_DISPATCH: dict[str, Any] = {
     "cinematic_video_pipeline": cinematic_video_pipeline,
     "generate_3d_prop_comfyui": generate_3d_prop_comfyui,
     "control_avatar_studio_3d": control_avatar_studio_3d,
+    "godot_game_forge": godot_game_forge,
     "run_animatic_to_anime": run_animatic_to_anime,
     "cli_anything_bridge": cli_anything_bridge,
+    "rea_analyze": rea_analyze,
     "generate_showcase_10s": generate_showcase_10s,
     "youtube_outliers_packaging": youtube_outliers_packaging,
     "generate_micro_sketch_25s": generate_micro_sketch_25s,
     "video_to_vrma": video_to_vrma,
+    "inspect_image": inspect_image,
     "win10_run_lbg_script": win10_run_lbg_script,
     "manage_claude_queue": manage_claude_queue,
 }
@@ -2797,6 +3298,34 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "godot_game_forge",
+            "description": "Forge Godot 4.6 Gladys (sandbox packages/godot-sandbox/, O2 prod protégé) : godot-mcp (mcp_tools/mcp_call), gltfpack (optimize_glb), Jolt Physics (enable_jolt), addons Terrain3D/LimboAI/Effekseer (install_addon), init_project, validate_project.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "list_addons",
+                            "init_project",
+                            "enable_jolt",
+                            "install_addon",
+                            "optimize_glb",
+                            "mcp_tools",
+                            "mcp_call",
+                            "validate_project",
+                        ],
+                    },
+                    "params": {"type": "object"},
+                    "dry_run": {"type": "boolean"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "win10_run_lbg_script",
             "description": "Exécute ou prépare un script LBG autorisé sous A:\\LBG_Studios\\tools\\ (*.ps1/*.cmd) sur Windows .10 via Agent_IA. Jamais de simulation.",
             "parameters": {
@@ -2814,11 +3343,11 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "manage_claude_queue",
-            "description": "Pilote la file d'attente FIFO Claude Code (docs/claude_queue.json) : list, status, add, set_status, run_next (vérifie le slot .110 avant lancement).",
+            "description": "Pilote la file d'attente FIFO Claude Code (docs/claude_queue.json) : list, status, add, set_status, run_next, metrics.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["list", "status", "add", "set_status", "run_next"]},
+                    "action": {"type": "string", "enum": ["list", "status", "add", "set_status", "run_next", "metrics"]},
                     "task_id": {"type": "string"},
                     "title": {"type": "string"},
                     "prompt": {"type": "string"},
@@ -2826,6 +3355,8 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "verify_cmd": {"type": "string"},
                     "backend": {"type": "string", "enum": ["110", "win10"]},
                     "status": {"type": "string", "enum": ["pending", "done", "skipped", "failed"]},
+                    "timeout_s": {"type": "integer"},
+                    "model_profile": {"type": "string"},
                 },
             },
         },
@@ -2862,6 +3393,32 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "query": {"type": "string"},
                     "args": {"type": "array", "items": {"type": "string"}},
                     "timeout_s": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "rea_analyze",
+            "description": (
+                "Analyse statique & rétro-ingénierie lecture seule O1 via REA (morluto/rea) : "
+                "binaires ELF/PE/Mach-O/Go/Rust/WASM, apps JS/Electron (.asar), APK, SQLite, PCAP. "
+                "Actions: status, providers, commands, run."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "providers", "commands", "run"]},
+                    "command": {
+                        "type": "string",
+                        "description": "Sous-commande REA (ex: inspect-artifact, analyze-javascript-application, inspect-binary-layout, inspect-sqlite-database)",
+                    },
+                    "target": {"type": "string", "description": "Chemin local du fichier ou dossier à analyser"},
+                    "args": {"type": "array", "items": {"type": "string"}},
+                    "query": {"type": "string", "description": "Filtre pour action='commands'"},
+                    "token_limit": {"type": "integer", "description": "Plafond de tokens de sortie (défaut 2500)"},
+                    "timeout_s": {"type": "integer", "description": "Timeout en secondes (défaut 60)"},
                 },
             },
         },
@@ -3079,6 +3636,24 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "inspect_image",
+            "description": "Analyse une image PNG/JPG (ou compare un rendu à une maquette ref_path) via le VLM local pour détecter les défauts visuels.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Chemin du rendu ou de la capture à inspecter."},
+                    "question": {"type": "string", "description": "Question ou critères visuels à vérifier."},
+                    "ref_path": {"type": "string", "description": "Image maquette de référence optionnelle à comparer."},
+                    "max_dim": {"type": "integer", "description": "Dimension max en pixels (défaut 1024)."},
+                    "dry_run": {"type": "boolean"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
 ]
 
 
@@ -3178,10 +3753,24 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 420.0
     elif tool_name == "control_avatar_studio_3d":
         req_timeout = 75.0
+    elif tool_name == "godot_game_forge":
+        act = str(parsed_args.get("action") or "").lower() if isinstance(parsed_args, dict) else ""
+        if act in ("install_addon", "optimize_glb"):
+            req_timeout = 150.0
+        elif act in ("mcp_call", "validate_project"):
+            req_timeout = 60.0
+        else:
+            req_timeout = 25.0
     elif tool_name in ("win10_run_lbg_script", "manage_claude_queue"):
         req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
+    elif tool_name == "inspect_image":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 60
+            req_timeout = max(60.0, float(t_arg or 60) + 15.0)
+        except Exception:
+            req_timeout = 75.0
     elif tool_name == "cli_anything_bridge":
         act = parsed_args.get("action") if isinstance(parsed_args, dict) else "status"
         if act == "install":
@@ -3192,6 +3781,12 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
                 req_timeout = max(90.0, float(t_arg or 60) + 30.0)
             except Exception:
                 req_timeout = 90.0
+    elif tool_name == "rea_analyze":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 60
+            req_timeout = max(90.0, float(t_arg or 60) + 30.0)
+        except Exception:
+            req_timeout = 90.0
     elif tool_name == "local_coder_run":
         try:
             t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 240

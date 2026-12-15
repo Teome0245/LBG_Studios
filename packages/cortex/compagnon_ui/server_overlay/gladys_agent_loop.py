@@ -49,7 +49,9 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"relay_handoff|sessions?\s+antigravity|quota\s+antigravity|"
     r"antigravity_(?:list_sessions|read_transcript|run_task|write_relay_handoff))\b|"
     r"\b(?:claude\s+code|local_coder_run|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline))|codeur\s+local)\b|"
-    r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b"
+    r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b|"
+    r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
+    r"\brea\b\s+(?:doctor|providers|status|commands|inspect|analyze|decompile|binaire|apk|asar|electron)\b"
     r")"
 )
 
@@ -78,6 +80,105 @@ DEFAULT_MODEL_NAME = os.getenv("LBG_LLAMA_MODEL_NAME", "huihui_ai/qwen3-coder-ab
 DEFAULT_FALLBACK_URL = os.getenv("LBG_GLADYS_FALLBACK_URL", "http://192.168.0.111:11434/v1")
 DEFAULT_FALLBACK_MODEL = os.getenv("LBG_GLADYS_FALLBACK_MODEL", "huihui_ai/gemma-4-abliterated:E4b-qat")
 DEFAULT_TURN_TIMEOUT_S = float(os.getenv("LBG_GLADYS_TURN_TIMEOUT_S", "300"))
+DEFAULT_TOOL_RESULT_MAX_CHARS = 6000
+DEFAULT_OLD_TOOL_COMPACT_CHARS = 800
+DEFAULT_MAX_LOOP_CHARS = 36000
+
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"), "[REDACTED]"),
+    (re.compile(r"\bhf_[A-Za-z0-9]{16,}\b"), "[REDACTED]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED]"),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{12,}\b"), "[REDACTED]"),
+    (re.compile(r"(?i)\b((?:Authorization\s*:\s*)?Bearer\s+)([A-Za-z0-9._\-+/=]{12,})"), r"\1[REDACTED]"),
+    (
+        re.compile(
+            r"(?i)((?:api[_-]?key|secret|token|password|passwd)[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9_\-./+=]{12,})"
+        ),
+        r"\1[REDACTED]",
+    ),
+)
+
+
+def _env_int(name: str, default: int, min_val: int = 1) -> int:
+    try:
+        return max(min_val, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+def redact_secrets(text: str) -> str:
+    """Masque les clés API, tokens et secrets courants avant réinjection LLM ou timeline."""
+    out = str(text or "")
+    for pat, repl in _SECRET_PATTERNS:
+        out = pat.sub(repl, out)
+    return out
+
+
+def _truncate_head_tail(text: str, max_chars: int, label: str) -> str:
+    if len(text) <= max_chars:
+        return text
+    tail_len = min(160, max(40, max_chars // 5))
+    head_len = max(80, max_chars - tail_len - 96)
+    omitted = max(0, len(text) - head_len - tail_len)
+    marker = f"\n... [tronqué: {omitted} car. omis {label}] ...\n"
+    return text[:head_len] + marker + text[-tail_len:]
+
+
+def format_tool_result_for_llm(tool_result: dict[str, Any], *, max_chars: int | None = None) -> str:
+    """Sérialise, masque les secrets et borne la taille d'un retour d'outil pour le prefill."""
+    limit = (
+        max(200, max_chars)
+        if max_chars is not None
+        else _env_int("LBG_GLADYS_TOOL_RESULT_MAX_CHARS", DEFAULT_TOOL_RESULT_MAX_CHARS, 200)
+    )
+    raw = redact_secrets(json.dumps(tool_result, ensure_ascii=False))
+    return _truncate_head_tail(raw, limit, "pour préserver le budget prefill")
+
+
+def compact_messages_if_needed(
+    messages: list[dict[str, Any]],
+    *,
+    max_total_chars: int | None = None,
+    old_tool_max_chars: int | None = None,
+) -> list[dict[str, Any]]:
+    """Compacte les anciens retours d'outils uniquement si le budget total est dépassé (préserve le KV cache)."""
+    max_total = (
+        max(500, max_total_chars)
+        if max_total_chars is not None
+        else _env_int("LBG_GLADYS_MAX_LOOP_CHARS", DEFAULT_MAX_LOOP_CHARS, 500)
+    )
+    old_max = (
+        max(150, old_tool_max_chars)
+        if old_tool_max_chars is not None
+        else _env_int("LBG_GLADYS_OLD_TOOL_COMPACT_CHARS", DEFAULT_OLD_TOOL_COMPACT_CHARS, 150)
+    )
+    total_chars = sum(len(str(m.get("content") or "")) for m in messages)
+    if total_chars <= max_total:
+        return messages
+
+    last_assistant_idx = -1
+    for idx in range(len(messages) - 1, -1, -1):
+        if messages[idx].get("role") == "assistant":
+            last_assistant_idx = idx
+            break
+
+    out: list[dict[str, Any]] = []
+    for idx, msg in enumerate(messages):
+        if msg.get("role") == "tool" and idx < last_assistant_idx:
+            content = str(msg.get("content") or "")
+            if len(content) > old_max:
+                compacted = _truncate_head_tail(content, old_max, "(historique compacté)")
+                out.append({**msg, "content": compacted})
+                continue
+        out.append(msg)
+    return out
+
+
+def _supports_llama_cache_prompt(url: str) -> bool:
+    raw = os.getenv("LBG_GLADYS_CACHE_PROMPT", "1").strip().lower()
+    if raw in ("0", "false", "no", "off"):
+        return False
+    return ":11434" not in (url or "")
 
 # État circuit-breaker Mode Turbo GPU (.10)
 _TURBO_COOLDOWN_UNTIL: float = 0.0
@@ -195,6 +296,8 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     "studio_3d": (
         "create_vrm_avatar_blender",
         "control_avatar_studio_3d",
+        "godot_game_forge",
+        "inspect_image",
         "convert_3d_to_vrm_blender",
         "remix_vrm_avatar_blender",
         "build_avatar_shop_pack",
@@ -203,6 +306,22 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "generate_showcase_10s",
         "generate_3d_prop_comfyui",
         "video_to_vrma",
+    ),
+    "godot_gamedev": (
+        "godot_game_forge",
+        "control_avatar_studio_3d",
+        "inspect_image",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "search_tools",
+    ),
+    "vision": (
+        "inspect_image",
+        "control_avatar_studio_3d",
+        "read_file",
+        "list_dir",
+        "search_tools",
     ),
     "youtube_studio": (
         "youtube_outliers_packaging",
@@ -244,6 +363,14 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "run_code_mode",
         "search_tools",
     ),
+    "reverse_engineering": (
+        "rea_analyze",
+        "read_file",
+        "list_dir",
+        "grep_search",
+        "run_code_mode",
+        "search_tools",
+    ),
     "mmo_world": (
         "scrapaltai_world_status",
         "search_tools",
@@ -271,10 +398,24 @@ _YOUTUBE_TOOLS_RE = re.compile(r"(?i)\b(youtube|outliers|hooks?|r[eé]tention|mi
 _DESKTOP_APPS_RE = re.compile(
     r"(?i)\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity|drawio|obsidian|kdenlive|krita)\b"
 )
+_REVERSE_ENGINEERING_RE = re.compile(
+    r"(?i)(?:\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|"
+    r"inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|"
+    r"inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|"
+    r"inspect[- ]wasm[- ]artifact)\b|"
+    r"\brea\b\s+(?:doctor|providers|status|commands|inspect|analyze|decompile|binaire|apk|asar|electron)\b|"
+    r"\.asar\b|\bbinaire\s+(?:elf|pe|mach-?o|wasm|go|rust)\b)"
+)
 _RESEARCH_TOOLS_RE = re.compile(r"(?i)\b(web_search|cherche\s+sur\s+le\s+web|recherche\s+web|actualit[eé]s?|internet)\b")
 _MMO_WORLD_TOOLS_RE = re.compile(r"(?i)\b(scrapalta[ïi]|lost\s+heaven|pnj|prime[- ]hub|:8787)\b")
 _LOCAL_CODER_TOOLS_RE = re.compile(
     r"(?i)\b(claude(?:\s+code)?|cline|local_coder_run|codeur\s+local|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline)))\b"
+)
+_VISION_TOOLS_RE = re.compile(
+    r"(?i)(?:\binspect_image\b|\b(?:regarde|analyse|v[ée]rifie|critique|compare)\b.*\b(?:image|rendu|capture|aper[çc]u|screenshot|maquette|planche)\b|\b(?:screenshot|capture\s+d['’][ée]cran|aper[çc]u\s+visuel|boucle\s+visuelle)\b|\.(?:png|jpe?g|webp)\b)"
+)
+_GODOT_GAMEDEV_RE = re.compile(
+    r"(?i)\b(godot[- ]?mcp|godot[- ]?forge|godot_game_forge|gltfpack|meshoptimizer|terrain3d|limboai|effekseer|jolt\s+physics|godot[- ]?sandbox|addon\s+godot|prototype\s+(?:de\s+)?jeu|cr[ée]er?\s+un\s+jeu)\b"
 )
 
 
@@ -319,6 +460,21 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
 
     if name == "win10_run_lbg_script":
         return True
+    if name == "godot_game_forge":
+        if act in (
+            "",
+            "status",
+            "list_addons",
+            "mcp_tools",
+            "validate_project",
+            "init_project",
+            "enable_jolt",
+            "optimize_glb",
+            "mcp_call",
+        ):
+            return False
+        if act == "install_addon":
+            return True
     if name in ("manage_claude_queue", "cli_anything_bridge", "control_avatar_studio_3d"):
         if act in ("", "list", "status", "search", "capture_snapshot"):
             return False
@@ -356,10 +512,16 @@ def select_tools_for_prompt(
             matched_groups.append("youtube_studio")
         if _DESKTOP_APPS_RE.search(probe_text) and "desktop_apps" not in matched_groups:
             matched_groups.append("desktop_apps")
+        if _REVERSE_ENGINEERING_RE.search(probe_text) and "reverse_engineering" not in matched_groups:
+            matched_groups.append("reverse_engineering")
         if _RESEARCH_TOOLS_RE.search(probe_text) and "research" not in matched_groups:
             matched_groups.append("research")
         if _MMO_WORLD_TOOLS_RE.search(probe_text) and "mmo_world" not in matched_groups:
             matched_groups.append("mmo_world")
+        if _VISION_TOOLS_RE.search(probe_text) and "vision" not in matched_groups:
+            matched_groups.append("vision")
+        if _GODOT_GAMEDEV_RE.search(probe_text) and "godot_gamedev" not in matched_groups:
+            matched_groups.append("godot_gamedev")
 
     _collect(text)
     if recent_turns and (len(text) <= 80 or not matched_groups):
@@ -403,7 +565,8 @@ Règles :
 4. ZÉRO SIMULATION : ne simule JAMAIS un résultat ou une commande shell en texte. Exécute les outils fournis pour toute lecture/diagnostic ; pour une action sensible (install/deploy/écriture système), demande une validation simple 1-clic (Oui/Non). Si aucun outil ne couvre la demande, indique clairement quel outil manque.
 5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
-7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale."""
+7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale.
+8. Boucle visuelle obligatoire (3D/UI) : après un rendu Blender (`blender_visual_check.py`), Godot (`--vue` / `capture_snapshot`) ou ComfyUI, appelle `inspect_image` (avec `ref_path` si une maquette existe) pour identifier et corriger les 3 défauts visuels majeurs avant validation."""
 
 
 def _timeline_step(
@@ -666,6 +829,7 @@ async def run_gladys_dev_agent(
     for iteration in range(1, max_turns + 1):
         t_call = time.time()
         res_json: dict[str, Any] | None = None
+        messages = compact_messages_if_needed(messages)
 
         for attempt in range(3):
             payload: dict[str, Any] = {
@@ -676,6 +840,8 @@ async def run_gladys_dev_agent(
                 "presence_penalty": 0.3,
                 "max_tokens": 768 if used_light_fallback else 1536,
             }
+            if _supports_llama_cache_prompt(active_url):
+                payload["cache_prompt"] = True
             if using_turbo:
                 payload["chat_template_kwargs"] = {"enable_thinking": False}
             try:
@@ -832,7 +998,9 @@ async def run_gladys_dev_agent(
                         active_tool_names.add(d_name)
 
             status = "ok" if tool_result.get("ok") else "error"
-            summary_detail = f"{t_name} : {json.dumps(tool_result, ensure_ascii=False)[:140]}"
+            summary_detail = redact_secrets(
+                f"{t_name} : {json.dumps(tool_result, ensure_ascii=False)[:140]}"
+            )
             timeline.append(_timeline_step(
                 kind="tool",
                 label=f"Outil : {t_name}",
@@ -843,11 +1011,11 @@ async def run_gladys_dev_agent(
 
             tools_used.append({"tool": t_name, "ok": tool_result.get("ok"), "ms": tool_duration_ms})
 
-            # Injecter la réponse de l'outil pour le tour suivant
+            # Injecter la réponse de l'outil pour le tour suivant (redactée + bornée)
             messages.append({
                 "role": "tool",
                 "tool_call_id": tc_id,
-                "content": json.dumps(tool_result, ensure_ascii=False),
+                "content": format_tool_result_for_llm(tool_result),
             })
 
     # Si les itérations d'outils sont épuisées et qu'aucune réponse texte n'a été formulée
@@ -864,6 +1032,8 @@ async def run_gladys_dev_agent(
                 "temperature": 0.2,
                 "max_tokens": 1536,
             }
+            if _supports_llama_cache_prompt(active_url):
+                synth_payload["cache_prompt"] = True
             if using_turbo:
                 synth_payload["chat_template_kwargs"] = {"enable_thinking": False}
             resp_synth = await _post_completion(active_url, synth_payload, active_timeout_s)

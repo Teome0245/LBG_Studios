@@ -46,6 +46,7 @@ _OPS_BLOCK_CODE_MANDAT = """
 - **Outils dev** : worker `.143:8095` (lecture/édition/tests sur `LBG_Studios`), respect strict des File Locks.
 - **Codeurs locaux 0 €** : `local_coder_run` (`claude -p` prioritaire `.110:8085`, `cline` secours) avant toute escalade cloud.
 - **Pont Antigravity** : `antigravity_list_sessions`, `antigravity_read_transcript`, `antigravity_run_task` (`agy -p`), `antigravity_write_relay_handoff` (`docs/RELAY_HANDOFF.md`).
+- **Rétro-ingénierie statique O1 (REA)** : outil `rea_analyze` (`morluto/rea`, lecture seule via `tools/gladys_rea_bridge.py`) pour binaires, apps JS/Electron (`.asar`), APK, SQLite, WASM (`J:\\` de `.10` monté en lecture seule sur `/mnt/win10_j` sur `.143`).
 - **Mandat formel (mode chat sans outil)** : proposer un mandat concis (Objectif, Fichiers cibles, Validation `ruff`/`pytest`) sans prétendre l'exécuter en sous-main.
 """
 
@@ -59,7 +60,7 @@ _STUDIO_MEDIA_RE = re.compile(
     r"(?i)\b(comfyui|wan|svd|vid[eé]o|avatar|vrm|vrma|blender|chor[eé]graphe|searxng|torrent|magnet|freebox|voix|tts|tiktok|youtube|shorts?)\b"
 )
 _CODE_MANDAT_RE = re.compile(
-    r"(?i)\b(claude|cline|antigravity|mandat|code|coder|patch|git|pytest|ruff|relais|handoff|refactor|bug|repo|d[eé]p[oô]t)\b"
+    r"(?i)\b(claude|cline|antigravity|mandat|code|coder|patch|git|pytest|ruff|relais|handoff|refactor|bug|repo|d[eé]p[oô]t|rea_analyze|reverse[- ]?engineer|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|asar|binaire)\b"
 )
 
 

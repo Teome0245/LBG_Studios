@@ -163,6 +163,27 @@ class GladysNamespace:
             return get_studio_status(url=url)
         return send_studio_command(act, params or {}, url=url)
 
+    def godot_forge(
+        self,
+        action: str = "status",
+        params: dict[str, Any] | None = None,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Pilote la forge Godot 4.6 Gladys (`tools/gladys_godot_forge.py`)."""
+        try:
+            from tools.gladys_godot_forge import run_forge_action
+        except ImportError:
+            import importlib.util
+
+            mod_path = self.repo_root / "tools" / "gladys_godot_forge.py"
+            spec = importlib.util.spec_from_file_location("gladys_godot_forge", mod_path)
+            assert spec is not None and spec.loader is not None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            run_forge_action = mod.run_forge_action
+
+        return run_forge_action(action=action, params=params, dry_run=dry_run)
+
 
 def execute_code_mode(code: str, repo_root: Path | None = None) -> dict[str, Any]:
     """Exécute un bloc de code Python dans le contexte Gladys et capture ses retours."""

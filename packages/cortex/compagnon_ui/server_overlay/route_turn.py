@@ -49,7 +49,10 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"suis\s+antigravity|orchestre\s+antigravity|relay_handoff|sessions?\s+antigravity|"
     r"claude\s+code|local_coder_run|codeur\s+local)\b|"
     r"\b(?:v[eé]rifie\s+(?:sur\s+le\s+d[eé]p[oô]t|le\s+d[eé]p[oô]t|les\s+sessions?\s+antigravity|les\s+fichiers\s+modifi[eé]s)|"
-    r"audit\s+du\s+repo|cherche\s+sur\s+le\s+web|recherche\s+web)\b"
+    r"audit\s+du\s+repo|cherche\s+sur\s+le\s+web|recherche\s+web)\b|"
+    r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
+    r"\brea\b\s+(?:doctor|providers|status|commands|inspect|analyze|decompile|binaire|apk|asar|electron)\b|"
+    r"\b(?:godot[- ]?mcp|godot[- ]?forge|godot_game_forge|gltfpack|meshoptimizer|terrain3d|limboai|effekseer|jolt\s+physics|godot[- ]?sandbox)\b"
     r")"
 )
 

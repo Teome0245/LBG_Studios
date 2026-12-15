@@ -576,6 +576,80 @@ class GladysAgentLoopTests(unittest.TestCase):
         self.assertEqual(wf["7"]["inputs"]["reference_image"], ["6", 0])
         self.assertEqual(wf["7"]["inputs"]["strength"], 0.85)
 
+    def test_redact_secrets_masks_tokens_without_breaking_paths(self) -> None:
+        sample = (
+            "path=/home/lbg/projects/LBG_Studios/tools/gladys_agent_loop.py "
+            "openai=sk-proj_1234567890abcdef1234 "
+            "gh=ghp_1234567890abcdef1234567890 "
+            "slack=xoxb-123456789012-abcdef123456 "
+            "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 "
+            'api_key="my_super_secret_value_123"'
+        )
+        redacted = gal.redact_secrets(sample)
+        self.assertIn("/home/lbg/projects/LBG_Studios/tools/gladys_agent_loop.py", redacted)
+        self.assertNotIn("sk-proj_1234567890abcdef1234", redacted)
+        self.assertNotIn("ghp_1234567890abcdef1234567890", redacted)
+        self.assertNotIn("xoxb-123456789012-abcdef123456", redacted)
+        self.assertNotIn("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", redacted)
+        self.assertNotIn("my_super_secret_value_123", redacted)
+        self.assertIn("Bearer [REDACTED]", redacted)
+
+    def test_format_tool_result_and_compact_messages_preserves_prefix(self) -> None:
+        big = {"ok": True, "token": "hf_secretToken1234567890ab", "content": "A" * 1200}
+        formatted = gal.format_tool_result_for_llm(big, max_chars=450)
+        self.assertLessEqual(len(formatted), 450)
+        self.assertNotIn("hf_secretToken1234567890ab", formatted)
+        self.assertIn("tronqué:", formatted)
+
+        msgs = [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "go"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+            {"role": "tool", "tool_call_id": "1", "content": "OLD_" + ("X" * 900)},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "2"}]},
+            {"role": "tool", "tool_call_id": "2", "content": "NEW_" + ("Y" * 300)},
+        ]
+        # Sous le seuil -> aucune mutation (KV cache préfixe préservé)
+        untouched = gal.compact_messages_if_needed(msgs, max_total_chars=5000, old_tool_max_chars=250)
+        self.assertIs(untouched, msgs)
+
+        # Au-dessus du seuil -> seul l'ancien tour tool est compacté, le dernier tour reste intact
+        compacted = gal.compact_messages_if_needed(msgs, max_total_chars=800, old_tool_max_chars=250)
+        self.assertLessEqual(len(compacted[3]["content"]), 260)
+        self.assertIn("historique compacté", compacted[3]["content"])
+        self.assertEqual(compacted[5]["content"], msgs[5]["content"])
+
+    @patch("httpx.AsyncClient.post")
+    def test_cache_prompt_sent_to_llama_server_only(self, mock_post: AsyncMock) -> None:
+        sent_payloads: list[tuple[str, dict]] = []
+
+        async def _fake_post(url: str, json: dict | None = None, **kwargs):
+            sent_payloads.append((url, json or {}))
+            r = MagicMock()
+            r.status_code = 200
+            r.json.return_value = {"choices": [{"message": {"role": "assistant", "content": "OK", "tool_calls": []}}]}
+            return r
+
+        mock_post.side_effect = _fake_post
+
+        with (
+            patch.object(gal, "_resolve_gladys_turbo", new=AsyncMock(return_value=None)),
+            patch.object(gal, "_is_heavy_slot_busy", new=AsyncMock(return_value=False)),
+        ):
+            asyncio.run(gal.run_gladys_dev_agent("Ping", api_base_url="http://192.168.0.110:8085/v1"))
+
+        self.assertTrue(sent_payloads[0][1].get("cache_prompt") is True)
+
+        sent_payloads.clear()
+        asyncio.run(
+            gal.run_gladys_dev_agent(
+                "Ping ollama",
+                api_base_url="http://192.168.0.111:11434/v1",
+                model="huihui_ai/gemma-4-abliterated:E4b-qat",
+            )
+        )
+        self.assertNotIn("cache_prompt", sent_payloads[0][1])
+
 
 if __name__ == "__main__":
     unittest.main()

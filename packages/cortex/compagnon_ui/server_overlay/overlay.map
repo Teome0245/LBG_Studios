@@ -56,3 +56,4 @@ monitoring_llm.py	backend/src/services/monitoring_llm.py
 visio_stream.py	backend/src/services/visio_stream.py
 character/compagnon_v1.json	backend/src/config/character/compagnon_v1.json
 character/compagnon_v1.json	backend/src/services/character/compagnon_v1.json
+webhook_spool.py	backend/src/services/webhook_spool.py

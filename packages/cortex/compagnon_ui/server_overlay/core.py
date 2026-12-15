@@ -909,5 +909,84 @@ async def antigravity_orchestrate_route(
     )
 
 
+def _import_webhook_spool():
+    try:
+        from src.services import webhook_spool as ws
+    except ImportError:
+        import webhook_spool as ws  # type: ignore
+    return ws
+
+
+@router.get("/webhooks/events")
+@router.get("/webhooks/events/")
+async def webhooks_events_route(
+    request: Request,
+    limit: int = 30,
+    source: str | None = None,
+    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
+    x_webhook_token: str | None = Header(default=None, alias="X-Webhook-Token"),
+):
+    """Liste les événements récents du spool webhooks 0-LLM."""
+    ws = _import_webhook_spool()
+    client_host = request.client.host if request.client else None
+    token = x_webhook_token or x_gladys_token
+    if not ws.verify_webhook_token(token, client_host=client_host):
+        raise HTTPException(status_code=401, detail="Token webhook invalide.")
+
+    return {
+        "ok": True,
+        "events": ws.list_recent_events(limit=limit, source=source),
+        "stats": ws.get_spool_stats(),
+    }
+
+
+@router.post("/webhooks/{source}")
+@router.post("/webhooks/{source}/")
+async def webhooks_ingest_route(
+    source: str,
+    body: dict[str, Any],
+    request: Request,
+    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
+    x_webhook_token: str | None = Header(default=None, alias="X-Webhook-Token"),
+    x_gladys_hops: str | None = Header(default=None, alias="X-Gladys-Hops"),
+):
+    """Reçoit un webhook, le classe sans LLM et le persiste dans le spool borné."""
+    ws = _import_webhook_spool()
+    client_host = request.client.host if request.client else None
+    token = x_webhook_token or x_gladys_token
+    if not ws.verify_webhook_token(token, client_host=client_host):
+        raise HTTPException(status_code=401, detail="Token webhook invalide.")
+
+    if not ws.is_valid_source(source):
+        raise HTTPException(status_code=400, detail=f"Source webhook invalide: {source}")
+
+    payload = body if isinstance(body, dict) else {}
+    hops = 0
+    if x_gladys_hops is not None and x_gladys_hops.strip():
+        try:
+            hops = int(x_gladys_hops.strip())
+        except ValueError:
+            hops = 0
+    else:
+        try:
+            hops = int(payload.get("hops") or 0)
+        except (TypeError, ValueError):
+            hops = 0
+
+    res = ws.ingest_webhook(
+        source,
+        payload,
+        hops=hops,
+        dry_run=bool(payload.get("dry_run")),
+    )
+    if not res.get("ok") and res.get("reason") == "max_hops_exceeded":
+        raise HTTPException(
+            status_code=429,
+            detail=f"Boucle webhook bloquée (hops={res.get('hops')} >= {res.get('max_hops')}).",
+        )
+    return res
+
+
+
 
 

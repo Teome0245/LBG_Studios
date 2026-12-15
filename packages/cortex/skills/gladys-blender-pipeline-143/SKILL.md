@@ -19,8 +19,12 @@ Gladys délègue les tâches de modélisation 3D lourdes, de baking PBR et d'exp
 2. **Exécution Distribuée** :
    - Gladys déclenche Blender en tâche de fond sur `.143` via SSH :
      `ssh lbg@192.168.0.143 "blender --background --python <SCRIPT_PATH> -- <ARGS>"`
-3. **Récupération des Assets** :
-   - Les fichiers GLB / VRMA compilés sont rapatriés vers `packages/prime-client/assets/` ou déployés sur le serveur de patch `.246`.
+3. **Contrôle Visuel Automatisé (Boucle `vue.py`)** :
+   - Générer les 4 vues + planche contact via le harnais fixe :
+     `blender --background -P tools/studio_content_engine/blender_visual_check.py -- --glb <ASSET.glb> --out-dir <OUT_DIR> [--ref <REF.png>]`
+   - Appeler `inspect_image` sur la planche `*-contact.png` (ou `*-compare-*.png`), lister les 3 défauts majeurs et itérer avant validation.
+4. **Récupération des Assets** :
+   - Les fichiers GLB / VRMA compilés et validés sont rapatriés vers `packages/prime-client/assets/` ou déployés sur le serveur de patch `.246`.
 
 ## Commande CLI
 ```bash
