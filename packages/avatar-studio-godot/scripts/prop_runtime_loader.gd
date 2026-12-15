@@ -162,3 +162,57 @@ static func _build_builtin(kind: String) -> Node3D:
 			crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			root.add_child(crown)
 	return root
+
+
+static func get_default_slots_for_prop(
+	source: String,
+	prop_prefix: String,
+	world_pos: Vector3,
+	yaw_deg: float,
+	prop_scale: float = 1.0
+) -> Array[Dictionary]:
+	var src: String = source.strip_edges().to_lower()
+	var rot_y: Quaternion = Quaternion(Vector3.UP, deg_to_rad(yaw_deg))
+	var sc: float = maxf(0.15, prop_scale)
+	var out: Array[Dictionary] = []
+
+	if src.contains("armchair") or src.contains("chair") or src.contains("sofa") or src.contains("couch"):
+		var off: Vector3 = rot_y * (Vector3(0.0, 0.0, 0.06) * sc)
+		out.append({
+			"slot_id": "%s_sit" % prop_prefix,
+			"kind": "sit",
+			"world_pos": world_pos + off,
+			"yaw_deg": yaw_deg,
+			"pose": "sit",
+			"source": prop_prefix,
+		})
+	elif src.contains("table") or src.contains("desk") or src.contains("bar"):
+		var off_a: Vector3 = rot_y * (Vector3(0.0, 0.0, 0.78) * sc)
+		var off_b: Vector3 = rot_y * (Vector3(0.0, 0.0, -0.78) * sc)
+		out.append({
+			"slot_id": "%s_lean_front" % prop_prefix,
+			"kind": "lean",
+			"world_pos": world_pos + off_a,
+			"yaw_deg": wrapf(yaw_deg + 180.0, -180.0, 180.0),
+			"pose": "idolPose",
+			"source": prop_prefix,
+		})
+		out.append({
+			"slot_id": "%s_lean_back" % prop_prefix,
+			"kind": "lean",
+			"world_pos": world_pos + off_b,
+			"yaw_deg": yaw_deg,
+			"pose": "idolPose",
+			"source": prop_prefix,
+		})
+	else:
+		var off_s: Vector3 = rot_y * (Vector3(0.0, 0.0, 0.75) * sc)
+		out.append({
+			"slot_id": "%s_stand" % prop_prefix,
+			"kind": "stand",
+			"world_pos": world_pos + off_s,
+			"yaw_deg": wrapf(yaw_deg + 180.0, -180.0, 180.0),
+			"pose": "idle",
+			"source": prop_prefix,
+		})
+	return out

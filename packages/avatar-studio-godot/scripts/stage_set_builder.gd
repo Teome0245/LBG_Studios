@@ -461,3 +461,47 @@ static func _build_classroom_studio(rig: StageRig) -> void:
 	_add_box(rig.root, Vector3(4.8, 0.09, 0.14), Vector3(0.0, 1.04, -2.88), light_wood)
 	_add_box(rig.root, Vector3(1.85, 0.76, 0.88), Vector3(2.0, 0.38, -1.45), light_wood)
 	_add_box(rig.root, Vector3(1.3, 2.3, 0.42), Vector3(-3.1, 1.15, -2.75), light_wood)
+
+
+static func get_stage_slots(set_name: String) -> Array[Dictionary]:
+	match set_name:
+		"villa_terrace":
+			return [
+				{"slot_id": "stage_villa_center", "kind": "stand", "world_pos": Vector3(0.0, 0.0, 0.0), "yaw_deg": 0.0, "pose": "idolPose", "source": "stage"},
+				{"slot_id": "stage_villa_balustrade", "kind": "lean", "world_pos": Vector3(-1.4, 0.0, -1.35), "yaw_deg": 20.0, "pose": "idle", "source": "stage"},
+			]
+		"lounge_suite":
+			return [
+				{"slot_id": "stage_lounge_sofa_l", "kind": "sit", "world_pos": Vector3(-1.2, 0.0, -1.1), "yaw_deg": 18.0, "pose": "sit", "source": "stage"},
+				{"slot_id": "stage_lounge_sofa_r", "kind": "sit", "world_pos": Vector3(1.2, 0.0, -1.1), "yaw_deg": -18.0, "pose": "sit", "source": "stage"},
+			]
+		"library_candle":
+			return [
+				{"slot_id": "stage_biblio_candle", "kind": "stand", "world_pos": Vector3(-0.35, 0.0, 0.55), "yaw_deg": -35.0, "pose": "idle", "source": "stage"},
+				{"slot_id": "stage_biblio_shelf", "kind": "lean", "world_pos": Vector3(0.85, 0.0, -1.8), "yaw_deg": 0.0, "pose": "idolPose", "source": "stage"},
+			]
+		"classroom_studio":
+			return [
+				{"slot_id": "stage_classroom_desk", "kind": "lean", "world_pos": Vector3(1.15, 0.0, -1.2), "yaw_deg": -25.0, "pose": "idolPose", "source": "stage"},
+				{"slot_id": "stage_classroom_board", "kind": "stand", "world_pos": Vector3(0.0, 0.0, -1.9), "yaw_deg": 0.0, "pose": "idle", "source": "stage"},
+			]
+		"tech_stage":
+			return [
+				{"slot_id": "stage_tech_anchor", "kind": "stand", "world_pos": Vector3(0.0, 0.0, 0.0), "yaw_deg": 0.0, "pose": "idolPose", "source": "stage"},
+				{"slot_id": "stage_tech_cohost", "kind": "stand", "world_pos": Vector3(1.15, 0.0, 0.15), "yaw_deg": -15.0, "pose": "idle", "source": "stage"},
+			]
+		"cyber_concert":
+			return [
+				{"slot_id": "stage_concert_lead", "kind": "stand", "world_pos": Vector3(0.0, 0.0, 0.2), "yaw_deg": 0.0, "pose": "aeysaSinging", "source": "stage"},
+				{"slot_id": "stage_concert_side", "kind": "stand", "world_pos": Vector3(-1.35, 0.0, 0.0), "yaw_deg": 18.0, "pose": "cyberGroove", "source": "stage"},
+			]
+		"mmo_bridge":
+			return [
+				{"slot_id": "stage_bridge_captain", "kind": "stand", "world_pos": Vector3(0.0, 0.0, -0.35), "yaw_deg": 0.0, "pose": "idle", "source": "stage"},
+				{"slot_id": "stage_bridge_helm", "kind": "lean", "world_pos": Vector3(1.1, 0.0, 0.45), "yaw_deg": -22.0, "pose": "idolPose", "source": "stage"},
+			]
+		_:
+			return [
+				{"slot_id": "stage_viking_rune", "kind": "stand", "world_pos": Vector3(0.0, 0.0, 0.0), "yaw_deg": 0.0, "pose": "aeysaSinging", "source": "stage"},
+				{"slot_id": "stage_viking_flank", "kind": "stand", "world_pos": Vector3(1.25, 0.0, 0.25), "yaw_deg": -20.0, "pose": "idolPose", "source": "stage"},
+			]
