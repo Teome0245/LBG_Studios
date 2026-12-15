@@ -536,34 +536,35 @@ func _build_ui() -> void:
 	root_vbox.add_child(_top_bar)
 
 	var top_hbox := HBoxContainer.new()
-	top_hbox.add_theme_constant_override("separation", 10)
+	top_hbox.add_theme_constant_override("separation", 6)
 	_top_bar.add_child(top_hbox)
 
 	var title := Label.new()
-	title.text = "LBG STUDIO 3D · GODOT 4.6"
+	title.text = "LBG STUDIO 3D"
 	title.add_theme_color_override("font_color", Color(0.35, 0.95, 1.0))
-	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_font_size_override("font_size", 15)
 	top_hbox.add_child(title)
 
 	_status_badge = Label.new()
-	_status_badge.text = "CONNEXION .143..."
-	_status_badge.add_theme_font_size_override("font_size", 12)
+	_status_badge.text = ".143..."
+	_status_badge.add_theme_font_size_override("font_size", 11)
 	_status_badge.modulate = Color(1.0, 0.78, 0.30)
 	top_hbox.add_child(_status_badge)
 
 	var sp1 := Control.new(); sp1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(sp1)
 
-	_btn_mode_cas = _make_btn("🎨 Avatar CAS", true)
+	_btn_mode_cas = _make_btn("🎨 CAS", true)
 	_btn_mode_cas.pressed.connect(func() -> void: _set_studio_mode("cas"))
 	top_hbox.add_child(_btn_mode_cas)
 
-	_btn_mode_choreo = _make_btn("🎬 Chorégraphe 3D", false)
+	_btn_mode_choreo = _make_btn("🎬 Choréo", false)
 	_btn_mode_choreo.pressed.connect(func() -> void: _set_studio_mode("choreo"))
 	top_hbox.add_child(_btn_mode_choreo)
 
 	_avatar_select = OptionButton.new()
-	_avatar_select.custom_minimum_size = Vector2(180, 0)
+	_avatar_select.custom_minimum_size = Vector2(150, 0)
+	_avatar_select.clip_text = true
 	_avatar_select.item_selected.connect(func(idx: int) -> void:
 		if _syncing_actor_ui:
 			return
@@ -574,7 +575,8 @@ func _build_ui() -> void:
 	top_hbox.add_child(_avatar_select)
 
 	_stage_select = OptionButton.new()
-	_stage_select.custom_minimum_size = Vector2(190, 0)
+	_stage_select.custom_minimum_size = Vector2(145, 0)
+	_stage_select.clip_text = true
 	for i in range(STAGE_LIST.size()):
 		_stage_select.add_item(STAGE_LIST[i]["label"], i)
 		if STAGE_LIST[i]["id"] == _current_stage:
@@ -585,11 +587,11 @@ func _build_ui() -> void:
 	)
 	top_hbox.add_child(_stage_select)
 
-	var btn_drop_cam := _make_btn("🎥 Poser Cam", false)
+	var btn_drop_cam := _make_btn("🎥 Cam", false)
 	btn_drop_cam.pressed.connect(_place_stage_camera_here)
 	top_hbox.add_child(btn_drop_cam)
 
-	var btn_hud := _make_btn("👁️ HUD (H)", false)
+	var btn_hud := _make_btn("👁 HUD", false)
 	btn_hud.pressed.connect(func() -> void: _set_hud_visible(not _hud_visible))
 	top_hbox.add_child(btn_hud)
 
@@ -597,7 +599,7 @@ func _build_ui() -> void:
 	btn_snap.pressed.connect(_capture_png_interactive)
 	top_hbox.add_child(btn_snap)
 
-	var btn_save := _make_btn("💾 Sauver .143", true)
+	var btn_save := _make_btn("💾 Sauver", true)
 	btn_save.pressed.connect(func() -> void: _api.save_sequence(_sequence))
 	top_hbox.add_child(btn_save)
 
@@ -651,17 +653,26 @@ func _build_ui() -> void:
 
 func _build_cas_sidebar() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(305, 0)
+	panel.custom_minimum_size = Vector2(332, 0)
 	panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.08, 0.14, 0.96), Color(0.18, 0.72, 0.92, 0.35), 0, 1))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(scroll)
+
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_left", 4)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 4)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	scroll.add_child(pad)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 10)
-	scroll.add_child(vb)
+	pad.add_child(vb)
 
 	vb.add_child(_make_section_label("PROFILS RAPIDES (1-CLIC)"))
 	var prof_grid := GridContainer.new()
@@ -767,8 +778,7 @@ func _build_cas_sidebar() -> PanelContainer:
 		var bp := _make_btn(p["label"], p["id"] == "aeysaSinging")
 		var pose_id: String = p["id"]
 		bp.pressed.connect(func() -> void:
-			_animator.active_pose = pose_id
-			_show_toast("Pose active : " + pose_id)
+			_apply_sidebar_pose(pose_id)
 		)
 		vb.add_child(bp)
 
@@ -1041,7 +1051,94 @@ func _build_cas_sidebar() -> PanelContainer:
 	)
 	vb.add_child(_slider_amb_energy)
 
+	vb.add_child(_make_section_label("STUDIO V2 (LOTS 1–5)"))
+	var pfx_grid := GridContainer.new()
+	pfx_grid.columns = 3
+	pfx_grid.add_theme_constant_override("h_separation", 4)
+	pfx_grid.add_theme_constant_override("v_separation", 4)
+	vb.add_child(pfx_grid)
+	for pfx in [["Soft", "soft_studio"], ["Golden", "golden_hour"], ["Neon", "neon_club"], ["Candle", "candle_noir"], ["Cyber", "cyber_rim"]]:
+		var bpfx := _make_btn(String(pfx[0]), false)
+		var pid_v2: String = String(pfx[1])
+		bpfx.pressed.connect(func() -> void:
+			apply_remote_command({"action": "apply_lighting_preset", "preset_id": pid_v2})
+		)
+		pfx_grid.add_child(bpfx)
+
+	var chk_spring := CheckButton.new()
+	chk_spring.text = "Physique Cheveux / Vêt."
+	chk_spring.button_pressed = true
+	chk_spring.toggled.connect(func(on: bool) -> void:
+		apply_remote_command({"action": "set_spring_physics", "enabled": on})
+	)
+	vb.add_child(chk_spring)
+
+	var slot_row := HBoxContainer.new()
+	slot_row.add_theme_constant_override("separation", 6)
+	vb.add_child(slot_row)
+	var b_slot_auto := _make_btn("🪑 Slot Auto", false)
+	b_slot_auto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_slot_auto.pressed.connect(func() -> void:
+		var free_slots: Array[Dictionary] = _slot_manager.list_slots()
+		for sl in free_slots:
+			if String(sl.get("occupied_by", "")) == "":
+				apply_remote_command({"action": "assign_actor_slot", "slot_id": String(sl.get("slot_id", ""))})
+				return
+		_show_toast("Aucun slot libre sur ce décor")
+	)
+	slot_row.add_child(b_slot_auto)
+	var b_slot_rel := _make_btn("🔓 Libérer Slot", false)
+	b_slot_rel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_slot_rel.pressed.connect(func() -> void:
+		apply_remote_command({"action": "release_actor_slot", "actor_id": _resolve_actor_key({})})
+	)
+	slot_row.add_child(b_slot_rel)
+
+	var sb_row := HBoxContainer.new()
+	sb_row.add_theme_constant_override("separation", 6)
+	vb.add_child(sb_row)
+	var chk_sb := CheckButton.new()
+	chk_sb.text = "Bac à Sable IA"
+	chk_sb.button_pressed = _sandbox_director.is_enabled()
+	chk_sb.toggled.connect(func(on: bool) -> void:
+		apply_remote_command({"action": "set_sandbox_mode", "enabled": on, "autonomy_level": 0.4})
+	)
+	sb_row.add_child(chk_sb)
+	var b_demo_sc := _make_btn("▶ Scénario Démo", true)
+	b_demo_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_demo_sc.pressed.connect(func() -> void:
+		apply_remote_command({"action": "set_sandbox_mode", "enabled": true, "autonomy_level": 0.35})
+		chk_sb.button_pressed = true
+		apply_remote_command({
+			"action": "run_scenario",
+			"scenario_id": "ui_demo_v2",
+			"steps": [
+				{"type": "set_mood", "mood": "playful", "duration_s": 0.6},
+				{"type": "speak", "text": "Studio 3D v2 prêt !", "duration_s": 1.4},
+				{"type": "lighting_preset", "preset_id": "neon_club", "duration_s": 0.6},
+			],
+		})
+	)
+	sb_row.add_child(b_demo_sc)
+
 	return panel
+
+func _apply_sidebar_pose(pose_id: String) -> void:
+	if pose_id == "sit":
+		var slots: Array[Dictionary] = _slot_manager.list_slots("sit")
+		for sl in slots:
+			if String(sl.get("occupied_by", "")) == "":
+				apply_remote_command({"action": "assign_actor_slot", "slot_id": String(sl.get("slot_id", ""))})
+				return
+		if _active_prop_idx >= 0 and _active_prop_idx < _placed_props.size():
+			_sit_actor_on_prop(_active_prop_idx, _active_actor_idx)
+			return
+		var sp_idx := _spawn_stage_prop("builtin:armchair", "Fauteuil Studio", _avatar_pos_x, 0.0, _avatar_pos_z, _avatar_yaw_deg, 1.0)
+		if sp_idx >= 0:
+			_sit_actor_on_prop(sp_idx, _active_actor_idx)
+			return
+	_animator.active_pose = pose_id
+	_show_toast("Pose active : " + pose_id)
 
 func _build_choreo_sidebar() -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -1403,6 +1500,7 @@ func _mount_vrm_bytes_on_actor(actor_id: int, filename: String, bytes: PackedByt
 	if a_idx < 0:
 		return
 	var act: Dictionary = _actors[a_idx]
+	_spring_solver.reset_actor(_id_str(act.get("id", actor_id)))
 	var slot: Node3D = act["slot"]
 	for c in slot.get_children():
 		c.queue_free()

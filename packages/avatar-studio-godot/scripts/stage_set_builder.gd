@@ -58,7 +58,7 @@ static func build_stage(parent: Node3D, set_name: String) -> StageRig:
 			_build_mmo_bridge(rig)
 		"villa_terrace":
 			key.light_color = Color(1.0, 0.95, 0.85)
-			key.light_energy = 1.45
+			key.light_energy = 0.88
 			_build_villa_terrace(rig)
 		"lounge_suite":
 			key.light_color = Color(1.0, 0.84, 0.72)
@@ -346,10 +346,10 @@ static func _add_cyl(parent: Node3D, rt: float, rb: float, h: float, pos: Vector
 
 static func _build_villa_terrace(rig: StageRig) -> void:
 	rig.bg_color = Color(0.42, 0.68, 0.90)
-	rig.ambient_energy = 0.72
-	var tile_light := _make_mat(Color(0.86, 0.82, 0.74), 0.42, 0.05)
-	var tile_dark := _make_mat(Color(0.64, 0.59, 0.52), 0.48, 0.05)
-	var stone := _make_mat(Color(0.90, 0.86, 0.79), 0.72, 0.02)
+	rig.ambient_energy = 0.36
+	var tile_light := _make_mat(Color(0.56, 0.52, 0.46), 0.50, 0.05)
+	var tile_dark := _make_mat(Color(0.36, 0.33, 0.29), 0.54, 0.05)
+	var stone := _make_mat(Color(0.62, 0.58, 0.52), 0.78, 0.02)
 	var hedge := _make_mat(Color(0.16, 0.44, 0.20), 0.85, 0.0)
 	var wood_gold := _make_mat(Color(0.68, 0.48, 0.28), 0.45, 0.15)
 	var water := _make_mat(Color(0.10, 0.64, 0.82), 0.10, 0.22, Color(0.06, 0.36, 0.48), 0.35)
@@ -373,7 +373,7 @@ static func _build_villa_terrace(rig: StageRig) -> void:
 	var sun_bounce := OmniLight3D.new()
 	sun_bounce.position = Vector3(2.2, 2.4, 1.6)
 	sun_bounce.light_color = Color(1.0, 0.94, 0.82)
-	sun_bounce.light_energy = 1.6
+	sun_bounce.light_energy = 0.40
 	sun_bounce.omni_range = 10.0
 	rig.root.add_child(sun_bounce)
 	rig.dynamic_lights.append(sun_bounce)

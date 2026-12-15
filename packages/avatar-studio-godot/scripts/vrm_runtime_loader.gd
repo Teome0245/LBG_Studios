@@ -197,10 +197,29 @@ static func _build_handle(scene_root: Node, filename: String) -> AvatarHandle:
 				var mat := mi.get_active_material(surf)
 				if mat is StandardMaterial3D:
 					var dup := mat.duplicate() as StandardMaterial3D
+					var mat_low := dup.resource_name.to_lower()
+					if mat_low.contains("eyewhite"):
+						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						dup.render_priority = 0
+					elif mat_low.contains("eyeiris") or mat_low.contains("eyehighlight") or mat_low.contains("eyeextra"):
+						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup.render_priority = 3 if mat_low.contains("highlight") else 2
+					elif mat_low.contains("eyelash") or mat_low.contains("eyeline") or mat_low.contains("brow"):
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						dup.render_priority = 4
+					elif m_low.contains("hair") or mat_low.contains("hair"):
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						if dup.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+							dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+							dup.alpha_scissor_threshold = 0.35
 					mi.set_surface_override_material(surf, dup)
-					if m_low.contains("hair") or dup.resource_name.to_lower().contains("hair"):
+					if m_low.contains("hair") or mat_low.contains("hair"):
 						h.hair_materials.append(dup)
-					elif not m_low.contains("face") and not dup.resource_name.to_lower().contains("eye"):
+					elif not m_low.contains("face") and not mat_low.contains("face") and not mat_low.contains("eye"):
 						h.body_materials.append(dup)
 
 	return h

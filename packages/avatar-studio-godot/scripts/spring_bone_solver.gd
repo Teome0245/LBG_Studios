@@ -7,9 +7,14 @@ const SECONDARY_KEYWORDS: Array[String] = [
 	"hair", "ponytail", "bang", "ribbon", "skirt", "coat",
 	"cape", "tail", "ear", "tie", "scarf", "sleeve", "cloth",
 ]
+const EXCLUDED_KEYWORDS: Array[String] = [
+	"head", "neck", "spine", "chest", "hips", "shoulder",
+	"arm", "hand", "finger", "thumb", "leg", "foot", "toe", "eye", "jaw",
+]
 
 var _configs: Dictionary = {} # actor_id -> {enabled, stiffness, damping, wind, gravity_y, max_angle_deg}
 var _actor_bones: Dictionary = {} # actor_id -> Array[int]
+var _actor_skeleton_ids: Dictionary = {} # actor_id -> int (Skeleton3D instance_id)
 var _bone_states: Dictionary = {} # actor_id -> Dictionary(bone_idx -> {ang_x, ang_z, vel_x, vel_z, rest_q})
 var _last_root_pos: Dictionary = {} # actor_id -> Vector3
 var _last_stats: Dictionary = {"bones_updated": 0, "max_deflection_rad": 0.0, "stable": true}
@@ -66,11 +71,26 @@ func discover_secondary_bones(skeleton: Skeleton3D, exclude_indices: Array[int] 
 		if exclude_indices.has(i):
 			continue
 		var low: String = skeleton.get_bone_name(i).to_lower()
+		var blocked: bool = false
+		for ex_kw in EXCLUDED_KEYWORDS:
+			if low.contains(ex_kw):
+				blocked = true
+				break
+		if blocked:
+			continue
 		for kw in SECONDARY_KEYWORDS:
 			if low.contains(kw):
 				found.append(i)
 				break
 	return found
+
+
+func reset_actor(actor_id: String) -> void:
+	var aid: String = actor_id.strip_edges()
+	_actor_bones.erase(aid)
+	_bone_states.erase(aid)
+	_actor_skeleton_ids.erase(aid)
+	_last_root_pos.erase(aid)
 
 
 func register_actor_bones(actor_id: String, skeleton: Skeleton3D, bone_indices: Array[int]) -> int:
@@ -95,6 +115,11 @@ func step_actor(actor_id: String, h: VrmRuntimeLoader.AvatarHandle, delta: float
 	var cfg: Dictionary = _get_config(actor_id)
 	if not bool(cfg.get("enabled", true)):
 		return {"bones_updated": 0, "max_deflection_rad": 0.0, "stable": true}
+
+	var skel_id: int = h.skeleton.get_instance_id()
+	if int(_actor_skeleton_ids.get(actor_id, 0)) != skel_id:
+		reset_actor(actor_id)
+		_actor_skeleton_ids[actor_id] = skel_id
 
 	if not _actor_bones.has(actor_id):
 		var excl: Array[int] = []
