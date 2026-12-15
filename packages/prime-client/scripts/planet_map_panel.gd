@@ -9,6 +9,7 @@ const PLANET_LORE_PATH := "res://assets/maps/scrapaltai_planet_map.json"
 const HUB := Vector3(4749.0, 0.0, -737.0)
 const _Projection3D2D = preload("res://scripts/projection.gd")
 const _WaypointStore = preload("res://scripts/waypoint_store.gd")
+const _PlanetGlobe3DScript = preload("res://scripts/planet_globe_3d.gd")
 
 const WORLD_MIN := -32000.0
 const WORLD_MAX := 32000.0
@@ -41,10 +42,17 @@ func set_live_world_overlay(buildings: Array, trails: Array) -> void:
 	"""Reçoit /v1/world/urbanism et /v1/world/trails pour les afficher sur la carte Ctrl+M."""
 	_live_buildings = buildings.duplicate()
 	_live_trails = trails.duplicate()
+	if _globe_3d != null:
+		_globe_3d.set_live_overlays(_live_buildings, _live_trails)
 	if _open:
 		queue_redraw()
 var _show_grid: bool = false
 var _game_hour: float = 12.0
+var _globe_mode: bool = false
+var _globe_3d: SubViewportContainer = null
+var _mode_btn: Button = null
+var _globe_bar: HBoxContainer = null
+var _globe_extra_btns: Array[Button] = []
 
 @onready var _title: Label = $Panel/VBox/TitleLabel
 @onready var _hint: Label = $Panel/VBox/HintLabel
@@ -61,19 +69,139 @@ func _ready() -> void:
 	if _title:
 		_title.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72, 1))
 		_title.text = "Carte régionale — %s (64 km × 64 km)" % _planet_display
-	if _hint:
-		_hint.text = "Ctrl+M fermer · Molette zoom · Glisser déplacer · F centrer Lost Heaven · Shift+Clic waypoint · G grille"
-		_hint.add_theme_color_override("font_color", Color(0.72, 0.62, 0.48, 1))
+	_build_mode_toolbar()
+	_refresh_hint_label()
+
+func _build_mode_toolbar() -> void:
+	var vbox := get_node_or_null("Panel/VBox") as VBoxContainer
+	if vbox == null or _globe_bar != null:
+		return
+	_globe_bar = HBoxContainer.new()
+	_globe_bar.name = "GlobeToolbar"
+	_globe_bar.add_theme_constant_override("separation", 8)
+	vbox.add_child(_globe_bar)
+
+	_mode_btn = Button.new()
+	_mode_btn.name = "ToggleGlobeButton"
+	_mode_btn.text = "🌐 Globe 3D (3)"
+	_mode_btn.pressed.connect(toggle_globe_mode)
+	_globe_bar.add_child(_mode_btn)
+
+	_add_globe_toolbar_btn("Lost Heaven (F)", _on_globe_focus_hub_btn)
+	_add_globe_toolbar_btn("Ma position (P)", _on_globe_focus_player_btn)
+	_add_globe_toolbar_btn("Rotation (Espace)", _on_globe_toggle_rotate_btn)
+	_add_globe_toolbar_btn("Calques (T)", _on_globe_toggle_overlays_btn)
+
+func _add_globe_toolbar_btn(label: String, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = label
+	b.visible = false
+	b.pressed.connect(cb)
+	_globe_bar.add_child(b)
+	_globe_extra_btns.append(b)
+
+func _on_globe_focus_hub_btn() -> void:
+	if _globe_3d:
+		_globe_3d.focus_hub()
+
+func _on_globe_focus_player_btn() -> void:
+	if _globe_3d:
+		var px := _get_player_xz()
+		_globe_3d.focus_world_xz(px.x, px.y)
+
+func _on_globe_toggle_rotate_btn() -> void:
+	if _globe_3d:
+		_globe_3d.toggle_auto_rotate()
+
+func _on_globe_toggle_overlays_btn() -> void:
+	if _globe_3d:
+		_globe_3d.toggle_overlays()
+
+func _refresh_hint_label() -> void:
+	if _hint == null:
+		return
+	if _globe_mode:
+		_hint.text = "Ctrl+M fermer · 3 Carte 2D · Glisser orbite · Molette zoom · F Lost Heaven · P Moi · Espace rotation · T calques"
+	else:
+		_hint.text = "Ctrl+M fermer · 3 Globe 3D · Molette zoom · Glisser déplacer · F centrer Lost Heaven · Shift+Clic waypoint · G grille"
+	_hint.add_theme_color_override("font_color", Color(0.72, 0.62, 0.48, 1))
+
+func _ensure_globe_3d() -> void:
+	if _globe_3d != null and is_instance_valid(_globe_3d):
+		return
+	_globe_3d = _PlanetGlobe3DScript.new()
+	_globe_3d.name = "PlanetGlobe3D"
+	add_child(_globe_3d)
+	_sync_globe_3d_data()
+
+func _sync_globe_3d_data() -> void:
+	if _globe_3d == null:
+		return
+	_globe_3d.set_planet_texture(_texture)
+	_globe_3d.set_settlements(_settlements)
+	_globe_3d.set_live_overlays(_live_buildings, _live_trails)
+	_globe_3d.set_waypoints(_waypoints)
+	_globe_3d.set_game_hour(_current_game_hour())
+	var p_xz := _get_player_xz()
+	_globe_3d.update_player_marker(p_xz.x, p_xz.y, _get_player_display_name())
+
+func _layout_globe_3d() -> void:
+	if _globe_3d == null:
+		return
+	var rect := _globe_rect()
+	_globe_3d.position = rect.position
+	_globe_3d.size = rect.size
+
+func _globe_rect() -> Rect2:
+	if not is_inside_tree():
+		return Rect2(24.0, 104.0, 1232.0, 576.0)
+	var vp := get_viewport_rect().size
+	var margin := 24.0
+	var top := 104.0
+	var w := maxf(240.0, vp.x - margin * 2.0)
+	var h := maxf(200.0, vp.y - top - 40.0)
+	return Rect2(margin, top, w, h)
+
+func is_globe_mode() -> bool:
+	return _globe_mode
+
+func set_globe_mode(enabled: bool) -> void:
+	_globe_mode = enabled
+	if _mode_btn:
+		_mode_btn.text = "🗺️ Carte 2D (3)" if _globe_mode else "🌐 Globe 3D (3)"
+	for b in _globe_extra_btns:
+		b.visible = _globe_mode
+	_refresh_hint_label()
+	if _globe_mode:
+		_ensure_globe_3d()
+		_layout_globe_3d()
+		_sync_globe_3d_data()
+		var p_xz := _get_player_xz()
+		_globe_3d.focus_world_xz(p_xz.x, p_xz.y)
+		_globe_3d.set_active(_open)
+	elif _globe_3d != null:
+		_globe_3d.set_active(false)
+	queue_redraw()
+
+func toggle_globe_mode() -> void:
+	set_globe_mode(not _globe_mode)
 
 
 func _process(_delta: float) -> void:
 	if _open:
+		if _globe_mode and _globe_3d != null:
+			_layout_globe_3d()
+			var p_xz := _get_player_xz()
+			_globe_3d.update_player_marker(p_xz.x, p_xz.y, _get_player_display_name())
+			_globe_3d.set_game_hour(_current_game_hour())
 		queue_redraw()
 
 func reload_data() -> void:
 	_load_config()
 	_load_texture()
 	_load_data()
+	if _globe_3d != null:
+		_sync_globe_3d_data()
 	queue_redraw()
 
 func is_open() -> bool:
@@ -87,6 +215,11 @@ func open_map() -> void:
 	_waypoints = _WaypointStore.load_all()
 	_zoom = 1.0
 	_pan = Vector2.ZERO
+	if _globe_mode:
+		_ensure_globe_3d()
+		_layout_globe_3d()
+		_sync_globe_3d_data()
+		_globe_3d.set_active(true)
 	queue_redraw()
 
 func close_map() -> void:
@@ -94,6 +227,8 @@ func close_map() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sync_chrome()
+	if _globe_3d != null:
+		_globe_3d.set_active(false)
 
 func _sync_chrome() -> void:
 	if _chrome:
@@ -121,6 +256,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_3:
+			toggle_globe_mode()
+			get_viewport().set_input_as_handled()
+			return
+		if _globe_mode and _globe_3d != null:
+			if event.keycode == KEY_F or event.keycode == KEY_R:
+				_globe_3d.focus_hub()
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_P:
+				var p_xz := _get_player_xz()
+				_globe_3d.focus_world_xz(p_xz.x, p_xz.y)
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_SPACE:
+				_globe_3d.toggle_auto_rotate()
+				get_viewport().set_input_as_handled()
+				return
+			elif event.keycode == KEY_T:
+				_globe_3d.toggle_overlays()
+				get_viewport().set_input_as_handled()
+				return
 		if event.keycode == KEY_F:
 			_focus_hub()
 			get_viewport().set_input_as_handled()
@@ -130,7 +287,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _gui_input(event: InputEvent) -> void:
-	if not _open:
+	if not _open or _globe_mode:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -239,7 +396,7 @@ func _read_array(path: String, key: String) -> Array:
 func _map_rect() -> Rect2:
 	var vp := get_viewport_rect().size
 	var margin := 24.0
-	var top := 64.0
+	var top := 100.0
 	var avail_w := vp.x - margin * 2.0
 	var avail_h := vp.y - top - margin - 24.0
 	var side := minf(avail_w, avail_h)
@@ -359,6 +516,23 @@ func _draw() -> void:
 	if not _open:
 		return
 	draw_rect(get_viewport_rect(), Color(0.04, 0.03, 0.02, 0.94))
+	if _globe_mode:
+		var g_rect := _globe_rect()
+		draw_rect(g_rect, Color(0.78, 0.60, 0.35, 0.9), false, 2.5)
+		var p_xz_g := _get_player_xz()
+		var g_footer := "%s · Globe 3D Live · Position : X %.0f, Z %.0f · Bâtiments : %d · Pistes : %d" % [
+			_planet_display, p_xz_g.x, p_xz_g.y, _live_buildings.size(), _live_trails.size()
+		]
+		draw_string(
+			ThemeDB.fallback_font,
+			Vector2(g_rect.position.x + 8.0, get_viewport_rect().size.y - 14.0),
+			g_footer,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			13,
+			Color(0.95, 0.85, 0.65, 1)
+		)
+		return
 	var rect := _map_rect()
 	draw_rect(rect, Color(0.12, 0.09, 0.06, 1.0))
 
@@ -475,6 +649,8 @@ func _draw_grid_overlay(rect: Rect2) -> void:
 
 func set_world_clock(wc: Dictionary) -> void:
 	_game_hour = float(wc.get("game_hour", _game_hour))
+	if _globe_3d != null:
+		_globe_3d.set_game_hour(_current_game_hour())
 	if _open:
 		queue_redraw()
 

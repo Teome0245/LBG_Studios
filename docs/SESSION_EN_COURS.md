@@ -8,7 +8,57 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-07 / 2026-12-14)
+## Dernières actions réalisées (2026-12-07 / 2026-12-15)
+- 165. **O2 `prime-client` : Intégration Globe 3D interactif dans `Ctrl+M` (`PlanetMapPanel` ↔ `PlanetGlobe3D`) & Publication Patch `.246:8080`** :
+    - **Nouveau composant `packages/prime-client/scripts/planet_globe_3d.gd` (`class_name PlanetGlobe3D`)** :
+      * `SubViewportContainer` avec `own_world_3d = true` et `render_target_update_mode = UPDATE_DISABLED` quand fermé ou en mode 2D (**0 coût** hors mode Globe 3D), compatible `GL Compatibility`.
+      * Sphère `SurfaceTool` (72×36) alignée UV sur `scrapaltai_planet.jpg`, atmosphère, étoiles, éclairage solaire synchronisé sur `game_hour`, balises des colonies, `MultiMeshInstance3D` pour bâtiments émergents, pistes caravanes et waypoints, marqueur joueur vert pulsant, orbite/zoom souris.
+    - **Bascule 2D ↔ 3D dans `packages/prime-client/scripts/planet_map_panel.gd`** :
+      * Bouton `🌐 Globe 3D (3)` + raccourci `3` (`F`/`R` Lost Heaven, `P` Ma position, `Espace` rotation, `T` calques).
+    - **Validation & Publication LIVE `.246:8080`** :
+      * `--check-only` `planet_globe_3d.gd` & `planet_map_panel.gd` OK, `ci_godot_headless.sh --quick` **PASS**, smoke `PlanetMapPanel` 3D PASS.
+      * Patch publié sur `http://192.168.0.246:8080/patches/prime/manifest.json` (`version=2026-12-14T23:52:42Z`, `342` fichiers, HTTP 200 vérifié sur `planet_globe_3d.gd` & `planet_map_panel.gd`).
+
+- 164. **Test LIVE Gladys `godot_game_forge` & Prototype Globe 3D Scrapaltaï (`packages/godot-sandbox/scrapaltai_sphere_3d/`)** :
+    - **Test réel Gladys (`.100:5174` → worker `.143:8095`)** :
+      * `.10:8085` (GPU) hors ligne et `.110:8085` (CPU) saturé sur le premier mandat complexe (timeout 240 s après 1 tour) ; sur mandat ciblé (`init_project`), Gladys (`gladys_dev_agent` sur relais `.111` `gemma-4-abliterated:E4b-qat`) a sélectionné et exécuté `godot_game_forge(action="init_project", params={"name": "scrapaltai_sphere_3d", "physics": "jolt"})` en `460 ms` (`99,3 s` E2E).
+    - **Prototype `packages/godot-sandbox/scrapaltai_sphere_3d/` (zéro touche sur `prime-client`/`prime-hub`)** :
+      * Sphère 3D UV (`SurfaceTool` 96×48, `Jolt Physics`, atmosphère + champ d'étoiles) texturée avec `scrapaltai_planet.jpg`, 13 balises colonies/landmarks alignées au pixel sur `scrapaltai_planet_map.json`, caméra orbitale souris/molette + HUD cliquable.
+      * Données LIVE `.246:8787` (`/healthz`, `/v1/world/demographics`, `/v1/world/urbanism`, `/v1/world/trails?limit=1200`) : `Jour 268`, `310/600 PNJ`, `96` bâtiments terracotta et `1200` cellules de pistes ambre rendus par `MultiMeshInstance3D`.
+    - **Validation visuelle & headless** : `validate_project` **PASS** (`returncode=0`, `has_script_or_parse_error=false`) + capture Vulkan GTX 1050 Ti `1280×720` validée visuellement (`godot --path packages/godot-sandbox/scrapaltai_sphere_3d`).
+
+- 163. **Pack Gladys « Godot Game-Dev Forge » (Stack 10 dépôts YouTube Short adaptée Godot 4.6.3 + Sandbox isolé `packages/godot-sandbox/`)** :
+    - **Binaires hors dépôt `.143`** :
+      * `gltfpack` (`zeux/meshoptimizer` `v1.3`) installé dans `~/.local/bin/gltfpack` (compression/simplification `.glb`).
+      * `Coding-Solo/godot-mcp` cloné et compilé dans `~/.local/share/lbg-godot-tools/godot-mcp/build/index.js` (+ config optionnelle `~/.local/share/lbg-godot-tools/godot-mcp-config.json` sans toucher `~/.claude/settings.json`).
+    - **CLI unifiée & bac à sable (`tools/gladys_godot_forge.py`, `packages/godot-sandbox/starter_jolt/`)** :
+      * Actions `status`, `list_addons`, `init_project`, `enable_jolt` (Jolt Physics natif Godot 4.6), `install_addon` (`Terrain3D` `v1.1.0-stable`, `LimboAI` `v1.8.1` épinglé Godot 4.6, `EffekseerForGodot4` `1.80.5.1` — `voxel_tools` bloqué avec note explicite), `optimize_glb`, `mcp_tools`, `mcp_call` et `validate_project`.
+      * Garde-fou O2 prod strict : toute écriture sur `packages/prime-client` ou `packages/prime-hub` est refusée ; `.gitignore` et `.clineignore` mis à jour.
+    - **Câblage Gladys & Skill (`gladys_dev_tools.py`, `gladys_agent_loop.py`, `route_turn.py`, `gladys_code_mode.py`, `packages/cortex/skills/gladys-godot-forge/SKILL.md`)** :
+      * Nouvel outil `godot_game_forge` (catégorie `studio_3d`, groupe `godot_gamedev`, confirmation uniquement sur `install_addon` hors `dry_run`), routage `_DEV_AGENT_TRIGGERS_RE`, primitive `gladys.godot_forge(...)` en Code Mode, et skill conforme `20/20` à l'audit DoD.
+    - **Validation & Déploiement LIVE** :
+      * `status` (`Godot 4.6.3`, `gltfpack v1.3`, `godot-mcp`), `mcp_tools` (**14 outils MCP** via JSON-RPC stdio), `validate_project` sur `starter_jolt` **PASS**, `optimize_glb` live sur `cyber_visor.glb` (`9380 → 4012` octets, `-57,23 %`).
+      * `ruff check .` **All checks passed!**, `gladys_skill_factory.py --audit` **20/20 PASS**, `47/47` pytest Gladys (`test_gladys_godot_forge.py`, `test_gladys_agent.py`, `test_route_turn.py`) PASS, `154/154` `backend/tests` PASS.
+      * Worker `.143:8095` redémarré (`ok: true`) et CT `.100` déployé atomiquement (`deploy_compagnon_100.sh --smoke`, `package_sha=2e8776ec2659bd82…`, `UI :5174` + `API :3000` OK).
+
+- 162. **Intégration méthode OpenSource Lab Ép. 12 sur Gladys (Lots 1 → 3 → 2 → 4 : Vision `inspect_image`, Harness Blender/Godot, Profil `qwen4 --cpu-moe` & Télémétrie Queue)** :
+    - **Lot 1 — Outil Vision `inspect_image` (`gladys_dev_tools.py`, `gladys_agent_loop.py`)** :
+      * Encodage base64 auto-redimensionné (`_encode_image_for_vision`), comparaison optionnelle rendu vs maquette (`ref_path`), routage multimodal OpenAI `.10:8085/v1` / `:8086/v1` + fallback Ollama `.111:11434`, groupe `vision` + `studio_3d` + règle `8.` boucle visuelle (sans confirm, lecture seule).
+    - **Lot 3 — Harnais visuel fixe & Skill boucle visuelle (`tools/studio_content_engine/blender_visual_check.py`, `packages/cortex/skills/gladys-visual-review/SKILL.md`, `gladys-blender-pipeline-143/SKILL.md`, `packages/avatar-studio-godot/scripts/studio_main.gd`)** :
+      * `blender_visual_check.py` (mode pure-Python `--dry-run`, cadrage `compute_camera_framing` ≥ 72 %, planches `compose_comparison_sheet` / `compose_contact_sheet`, `visual_report.json`, et moteur `bpy` 6 vues + 3-point lighting).
+      * Support CLI `--vue <preset>` / `--vue=<preset>` sans HUD dans `avatar-studio-godot` + skill DoD `gladys-visual-review` (`100 %` conforme `gladys_skill_factory.py --audit`).
+    - **Lot 2 — Profil `qwen4` RTX 3060 (`tools/llama_win10/install_qwen4_bench_win10.ps1`, `packages/cortex/windows_agent/Agent_IA/llama_lifecycle.py`)** :
+      * Bascule de `--override-tensor` vers `--cpu-moe --moe-cache-mib` (`4096` avec `-WithVision`, `5411` sinon) + `-c 65536` + `-CustomModelPath`, génération de `start_qwen4_bench.ps1` (`:8086`) et `start_qwen4_win10.ps1` (`:8085`), et enregistrement du profil `"qwen4"` dans `MODEL_PROFILES`.
+    - **Lot 4 — Timeout dur & Télémétrie `mesures.jsonl` (`tools/claude_queue_runner.py`, `gladys_dev_tools.py`)** :
+      * Timeout dur (`DEFAULT_TASK_TIMEOUT_S=1800`, `hors_delai` / `rc=124`), extraction tokens/tours/cache (`extract_claude_usage`), journal JSONL `logs/claude_queue/mesures.jsonl`, sous-commande `metrics`, gabarit `build_atomic_prompt` et `manage_claude_queue(action="metrics")`.
+    - **Validation** : `docs/RELAY_HANDOFF.md` acquitté (`ack-handoff`), `ruff check .` **All checks passed!**, `54/54` tests ciblés PASS (`test_gladys_visual_and_queue.py`, `test_gladys_agent.py`, `test_gladys_lot4_lot5.py`, `test_qwen4_skills_animatic.py`, `test_llama_lifecycle.py`), `154/154` `backend/tests` PASS, `gladys_skill_factory.py --audit` **100 % PASS**, `test_avatar_studio_headless.gd` **PASS**.
+    - **Déploiement LIVE vérifié (2026-12-14 / 2026-12-15)** :
+      * **CT `.100`** (`deploy_compagnon_100.sh --smoke`) **PASS** : `54 fichiers appliqués`, `version=1.0.0+7bead34`, `package_sha=fc81f0f1457ae0cc…`, `UI :5174` + `API :3000/health` + `character`/`tts` OK.
+      * **Worker dev `.143:8095`** (`lbg-gladys-dev-worker.service` redémarré) **PASS** : `/health` `ok: true` (`inspect_image` + `manage_claude_queue` chargés).
+      * **Windows `.10` (`Qwen4-35B-A3B-UD-IQ3_XXS` + `mmproj-F16.gguf` sur `:8085`, `--cpu-moe --moe-cache-mib 3072 -c 32768 -ctk q4_0 -ctv q4_0`)** : `reachable: true`, `active_profile: "qwen4"`.
+      * **Smoke vision LIVE `inspect_image` sur `.10:8085/v1`** : **PASS** (lecture OCR exacte de la capture terminal et détection du port `8085`).
+      * **Benchmark LIVE Qwen4 `.10:8085/v1`** (`bench_qwen4_vs_local.py --targets 10`) : `16,5` tok/s prefill / `18,6–23,8` tok/s gen (`15,17 s` latence FR), **JSON strict OK** (`6,21 s`), `0/4` code sous `max_tokens=280` (thinking activé par défaut sans `--reasoning-budget 0` / `--no-reasoning-preserve`).
+
 - 161. **O2 Alignement 8 Colonies `64×64 km`, Locomotion PNJ (LOD 2 s), Avatars 3D VRM Animés + Bâtiments Émergents 3D & Patch Launchpad `.246:8080`** (`0790378`, `eacc628`, `b19793f`, `88af554`) :
     - **Carte planétaire `Ctrl+M` (`packages/prime-client/scripts/planet_map_panel.gd`)** : garde-fou position joueur élargi `12000 → WORLD_MAX (32000)` pour afficher la position réelle sur tout le `64 × 64 km` (ex. Oasis d'Al-Khali `29539, -17652`).
     - **Alignement canonique des 8 colonies & réveil LOD (`packages/prime-hub/scripts/hub_demographics.gd`, `hub_sim.gd`)** :
@@ -30,7 +80,10 @@
       * Ingestion déterministe 0-LLM `POST /webhooks/{source}` + consultation `GET /webhooks/events`, auth `LBG_WEBHOOK_TOKEN`/`verify_bridge_token`, garde anti-boucle `MAX_HOPS=3`, rotation JSONL `MAX_SPOOL_EVENTS=500`, notification Slack optionnelle.
     - **Validation** : `docs/RELAY_HANDOFF.md` acquitté (`ack-handoff`), `ruff check` **All checks passed!**, `11/11` `test_llama_lifecycle.py` PASS, `32/32` (`test_gladys_agent.py` + `test_webhook_spool.py`) PASS, `154/154` `packages/cortex/backend/tests` PASS.
     - **Déploiement LIVE CT `.100`** : `deploy_compagnon_100.sh --smoke` **PASS** (`54 fichiers appliqués`, `version=1.0.0+b19793f`, `package_sha=6a899c7ae6896861…`, `UI :5174` + `API :3000/health` + `character`/`tts` OK).
-    - **Suite Win `.10`** : `windows_install_inkling2_win10.ps1` corrigé (`ErrorActionPreference = "Continue"` sur `stderr` `llama-server --version` / `curl.exe` + arrêt `llama-server` avant extraction `b13267`) ; relancer `powershell -NoProfile -ExecutionPolicy Bypass -File A:\LBG_Studios\tools\windows_install_inkling2_win10.ps1 -Quant UD-Q3_K_XL -Port 8086 -LaunchNow`, puis `python3 tools/bench_qwen4_vs_local.py --targets 110,10,inkling2_10`.
+    - **Benchmark LIVE 3-voies Win `.10` (`b13267`) & `.110`** :
+      * `.110:8085` (`qwen3-coder-abliterated:30b`) : `3,8` prefill / `6,3` gen tok/s (`45,1 s` FR), **`4/4` code**, **JSON OK** (`19,68 s`).
+      * `.10:8085` (`Qwen2.5-Coder-14B-Instruct-IQ4_XS`) : `65,4` prefill / **`27,8` gen tok/s** (`7,07 s` FR, `29,1` tok/s code), **`4/4` code**, **JSON OK** (`2,14 s`).
+      * `.10:8086` (`Inkling-2-Mini-UD-Q3_K_XL`, `blk\.([0-5]|1[89]|2[0-3])\.ffn_.*_exps.=CPU`, `-ctk q4_0 -ctv q4_0`, `-ub 256`) : `29,6` prefill / **`22,4` gen tok/s** (`8,16 s` FR, **×3** vs offload global à `6,7` tok/s), **`0/4` code** et **JSON KO** à cause de `--reasoning-budget 0` qui déclenche des boucles `<|message_model|><|content_thinking|><|end_message|>` sur son template Jinja natif (`reasoning_effort`). `.10:8085` restauré sur `coder`.
 
 - 159. **O2 Anti-Lag AOI `prime-hub` `.246:8787` + Rendu Bâtiments Émergents & Pistes Procédurales dans `prime-client` + Lanceurs Win10 Cachés** :
     - **Fix lag MMO immédiat (`prime-hub`, déployé LIVE sur `.246:8787`)** :
