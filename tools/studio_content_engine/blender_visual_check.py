@@ -349,6 +349,7 @@ def _render_in_blender(args: argparse.Namespace) -> dict[str, Any]:  # pragma: n
     _add_sun("RimSun", (25.0, 0.0, 170.0), 1.8, (0.95, 0.80, 1.0))
 
     cam_data = bpy.data.cameras.new("VisualCheckCam")
+    cam_data.sensor_fit = "VERTICAL"
     cam_obj = bpy.data.objects.new("VisualCheckCam", cam_data)
     scene.collection.objects.link(cam_obj)
     scene.camera = cam_obj
@@ -385,6 +386,41 @@ def _render_in_blender(args: argparse.Namespace) -> dict[str, Any]:  # pragma: n
 
     contact_path = out_dir / f"{glb_path.stem}-contact.png"
     contact_res = compose_contact_sheet(view_paths, contact_path)
+    if not contact_res.get("ok") and contact_res.get("reason") == "pillow_unavailable":
+        py_venv = Path(__file__).resolve().parents[2] / "packages" / "cortex" / ".venv" / "bin" / "python"
+        py_bin = str(py_venv) if py_venv.is_file() else "python3"
+        import subprocess
+
+        helper_code = (
+            "import json, sys; from pathlib import Path; "
+            f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); "
+            "import blender_visual_check as bvc; "
+            "cfg = json.loads(sys.argv[1]); "
+            "cmp_out = []; "
+            "\nif cfg.get('ref') and cfg.get('first_view'):\n"
+            "  r = bvc.compose_comparison_sheet(Path(cfg['first_view']), Path(cfg['ref']), Path(cfg['cmp_out']));\n"
+            "  if r.get('ok'): cmp_out.append(cfg['cmp_out']);\n"
+            "c = bvc.compose_contact_sheet([Path(p) for p in cfg['views']], Path(cfg['contact']));\n"
+            "print(json.dumps({'cmp': cmp_out, 'contact': c}))"
+        )
+        cfg = {
+            "views": [str(p) for p in view_paths],
+            "contact": str(contact_path),
+            "ref": str(ref_path) if (ref_path and ref_path.is_file()) else "",
+            "first_view": str(view_paths[0]) if view_paths else "",
+            "cmp_out": str(out_dir / f"{glb_path.stem}-compare-{views[0]}.png") if views else "",
+        }
+        try:
+            sub = subprocess.run([py_bin, "-c", helper_code, json.dumps(cfg)], capture_output=True, text=True, timeout=30, check=False)
+            if sub.returncode == 0 and sub.stdout.strip():
+                parsed = json.loads(sub.stdout.strip().splitlines()[-1])
+                if parsed.get("contact", {}).get("ok"):
+                    contact_res = parsed["contact"]
+                for cp in parsed.get("cmp") or []:
+                    if cp not in comparison_sheets:
+                        comparison_sheets.append(cp)
+        except Exception:
+            pass
     contact_str = str(contact_path) if contact_res.get("ok") else ""
 
     stats = {

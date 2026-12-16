@@ -777,6 +777,157 @@ def build_wan_vace_multiref_workflow(
     return graph
 
 
+def build_wan_vace_flf_workflow(
+    start_image_name: str,
+    end_image_name: str,
+    prompt: str,
+    negative_prompt: str = "blurry, deformed face, swapped left right, low quality, watermark, jitter, static",
+    ref_image_name: str | None = None,
+    unet_name: str = "wan2.1_vace_1.3B_fp16.safetensors",
+    clip_name: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    vae_name: str = "wan_2.1_vae.safetensors",
+    width: int = 480,
+    height: int = 832,
+    frames: int = 33,
+    steps: int = 18,
+    cfg: float = 5.5,
+    shift: float = 5.0,
+    strength: float = 1.0,
+    seed: int = 42,
+    filename_prefix: str = "video/gladys_game_to_real",
+) -> dict[str, Any]:
+    """Workflow Wan 2.1 VACE First-Last-Frame (morphing 3D -> Live-Action) sans duplication."""
+    w16 = _align_multiple(width, 16, 256)
+    h16 = _align_multiple(height, 16, 256)
+    length = _align_wan_frames(max(9, int(frames)))
+    mid_frames = max(1, length - 2)
+
+    graph = build_wan_vace_multiref_workflow(
+        prompt=prompt,
+        negative_prompt=negative_prompt,
+        ref_image_name=ref_image_name or end_image_name,
+        ref_video_name=None,
+        unet_name=unet_name,
+        clip_name=clip_name,
+        vae_name=vae_name,
+        width=w16,
+        height=h16,
+        frames=length,
+        steps=steps,
+        cfg=cfg,
+        shift=shift,
+        strength=strength,
+        control_mode="raw",
+        seed=seed,
+        filename_prefix=filename_prefix,
+    )
+
+    graph.update(
+        {
+            "20": {
+                "class_type": "LoadImage",
+                "inputs": {"image": start_image_name},
+                "_meta": {"title": "First Frame (Capture 3D)"},
+            },
+            "20b": {
+                "class_type": "ImageScale",
+                "inputs": {
+                    "image": ["20", 0],
+                    "upscale_method": "lanczos",
+                    "width": w16,
+                    "height": h16,
+                    "crop": "center",
+                },
+                "_meta": {"title": "Resize First Frame"},
+            },
+            "21": {
+                "class_type": "LoadImage",
+                "inputs": {"image": end_image_name},
+                "_meta": {"title": "Last Frame (Cible Live-Action)"},
+            },
+            "21b": {
+                "class_type": "ImageScale",
+                "inputs": {
+                    "image": ["21", 0],
+                    "upscale_method": "lanczos",
+                    "width": w16,
+                    "height": h16,
+                    "crop": "center",
+                },
+                "_meta": {"title": "Resize Last Frame"},
+            },
+            "22a": {
+                "class_type": "SolidMask",
+                "inputs": {"value": 0.5, "width": w16, "height": h16},
+                "_meta": {"title": "Gris Neutre Intermédiaire"},
+            },
+            "22b": {
+                "class_type": "MaskToImage",
+                "inputs": {"mask": ["22a", 0]},
+                "_meta": {"title": "Image Grise Intermédiaire"},
+            },
+            "22c": {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": ["22b", 0], "amount": mid_frames},
+                "_meta": {"title": "Répétition Frames Transition"},
+            },
+            "23a": {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["20b", 0], "image2": ["22c", 0]},
+                "_meta": {"title": "First + Mid"},
+            },
+            "23b": {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["23a", 0], "image2": ["21b", 0]},
+                "_meta": {"title": "Control Video First-Mid-Last"},
+            },
+            "24a": {
+                "class_type": "SolidMask",
+                "inputs": {"value": 0.0, "width": w16, "height": h16},
+                "_meta": {"title": "Masque Verrouillé (0.0)"},
+            },
+            "24b": {
+                "class_type": "MaskToImage",
+                "inputs": {"mask": ["24a", 0]},
+                "_meta": {"title": "MaskToImage Verrouillé"},
+            },
+            "25a": {
+                "class_type": "SolidMask",
+                "inputs": {"value": 1.0, "width": w16, "height": h16},
+                "_meta": {"title": "Masque Génération (1.0)"},
+            },
+            "25b": {
+                "class_type": "MaskToImage",
+                "inputs": {"mask": ["25a", 0]},
+                "_meta": {"title": "MaskToImage Génération"},
+            },
+            "25c": {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": ["25b", 0], "amount": mid_frames},
+                "_meta": {"title": "Répétition Masque Transition"},
+            },
+            "26a": {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["24b", 0], "image2": ["25c", 0]},
+                "_meta": {"title": "Masques First + Mid"},
+            },
+            "26b": {
+                "class_type": "ImageBatch",
+                "inputs": {"image1": ["26a", 0], "image2": ["24b", 0]},
+                "_meta": {"title": "Masques First-Mid-Last"},
+            },
+            "27": {
+                "class_type": "ImageToMask",
+                "inputs": {"image": ["26b", 0], "channel": "red"},
+                "_meta": {"title": "Control Masks Wan VACE FLF"},
+            },
+        }
+    )
+    graph["7"]["inputs"]["control_video"] = ["23b", 0]
+    graph["7"]["inputs"]["control_masks"] = ["27", 0]
+    return graph
+
+
 def build_ltx2_av_workflow(
     prompt: str,
     negative_prompt: str = "low quality, worst quality, deformed, jittery, watermark, artifacts",

@@ -83,6 +83,10 @@ DEFAULT_TURN_TIMEOUT_S = float(os.getenv("LBG_GLADYS_TURN_TIMEOUT_S", "300"))
 DEFAULT_TOOL_RESULT_MAX_CHARS = 6000
 DEFAULT_OLD_TOOL_COMPACT_CHARS = 800
 DEFAULT_MAX_LOOP_CHARS = 36000
+DEFAULT_CONTEXT_TOKENS = 32768
+DEFAULT_LIGHT_CONTEXT_TOKENS = 16384
+DEFAULT_CHARS_PER_TOKEN = 4
+DEFAULT_COMPACT_RATIO = 0.58
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"), "[REDACTED]"),
@@ -104,6 +108,38 @@ def _env_int(name: str, default: int, min_val: int = 1) -> int:
         return max(min_val, int(os.getenv(name, str(default))))
     except ValueError:
         return default
+
+
+def _env_float(name: str, default: float, min_val: float, max_val: float) -> float:
+    try:
+        return max(min_val, min(max_val, float(os.getenv(name, str(default)))))
+    except ValueError:
+        return default
+
+
+def compute_compact_budget_chars(
+    *,
+    max_total_chars: int | None = None,
+    context_tokens: int | None = None,
+    compact_ratio: float | None = None,
+    tools_chars: int = 0,
+) -> int:
+    """Calcule le seuil de compaction (55–60 % du contexte par défaut pour éviter la falaise de prefill)."""
+    if max_total_chars is not None:
+        return max(500, int(max_total_chars))
+    env_cap = _env_int("LBG_GLADYS_MAX_LOOP_CHARS", DEFAULT_MAX_LOOP_CHARS, 500)
+    ctx_toks = (
+        max(2048, int(context_tokens))
+        if context_tokens is not None
+        else _env_int("LBG_GLADYS_CONTEXT_TOKENS", DEFAULT_CONTEXT_TOKENS, 2048)
+    )
+    ratio = (
+        max(0.30, min(0.85, float(compact_ratio)))
+        if compact_ratio is not None
+        else _env_float("LBG_GLADYS_COMPACT_RATIO", DEFAULT_COMPACT_RATIO, 0.30, 0.85)
+    )
+    ratio_budget = int(ctx_toks * DEFAULT_CHARS_PER_TOKEN * ratio) - max(0, int(tools_chars))
+    return max(2000, min(env_cap, ratio_budget))
 
 
 def redact_secrets(text: str) -> str:
@@ -140,12 +176,16 @@ def compact_messages_if_needed(
     *,
     max_total_chars: int | None = None,
     old_tool_max_chars: int | None = None,
+    context_tokens: int | None = None,
+    compact_ratio: float | None = None,
+    tools_chars: int = 0,
 ) -> list[dict[str, Any]]:
-    """Compacte les anciens retours d'outils uniquement si le budget total est dépassé (préserve le KV cache)."""
-    max_total = (
-        max(500, max_total_chars)
-        if max_total_chars is not None
-        else _env_int("LBG_GLADYS_MAX_LOOP_CHARS", DEFAULT_MAX_LOOP_CHARS, 500)
+    """Compacte les anciens retours d'outils dès ~58 % du contexte en préservant le préfixe KV cache."""
+    max_total = compute_compact_budget_chars(
+        max_total_chars=max_total_chars,
+        context_tokens=context_tokens,
+        compact_ratio=compact_ratio,
+        tools_chars=tools_chars,
     )
     old_max = (
         max(150, old_tool_max_chars)
@@ -171,6 +211,23 @@ def compact_messages_if_needed(
                 out.append({**msg, "content": compacted})
                 continue
         out.append(msg)
+
+    # Second passage si la fenêtre reste > seuil (préserve system [0], 1er prompt user [1] et 2 derniers échanges).
+    new_total = sum(len(str(m.get("content") or "")) for m in out)
+    if new_total > max_total:
+        protected_tail_start = max(2, len(out) - 4)
+        for idx in range(2, protected_tail_start):
+            if new_total <= max_total:
+                break
+            msg = out[idx]
+            role = msg.get("role")
+            if role in ("user", "assistant", "tool"):
+                content = str(msg.get("content") or "")
+                cap = min(old_max, 420) if role != "tool" else old_max
+                if len(content) > cap:
+                    compacted = _truncate_head_tail(content, cap, "(contexte 58% compacté)")
+                    new_total -= len(content) - len(compacted)
+                    out[idx] = {**msg, "content": compacted}
     return out
 
 
@@ -194,6 +251,15 @@ def _gladys_turbo_url() -> str:
 
 def _gladys_turbo_model() -> str:
     return os.getenv("LBG_GLADYS_TURBO_MODEL", "").strip()
+
+
+def _gladys_turbo_api_key() -> str:
+    return os.getenv("LBG_GLADYS_TURBO_API_KEY", "").strip()
+
+
+def _gladys_turbo_headers() -> dict[str, str]:
+    key = _gladys_turbo_api_key()
+    return {"Authorization": f"Bearer {key}"} if key else {}
 
 
 def _gladys_turbo_probe_timeout_s() -> float:
@@ -236,7 +302,10 @@ async def _resolve_gladys_turbo() -> tuple[str, str] | None:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(probe_s, connect=min(probe_s, 1.5))
         ) as client:
-            resp = await client.get(f"{turbo_url}/models")
+            resp = await client.get(
+                f"{turbo_url}/models",
+                headers=_gladys_turbo_headers() or None,
+            )
             if resp.status_code != 200:
                 _trip_gladys_turbo_cooldown(f"HTTP {resp.status_code} sur /models")
                 return None
@@ -616,7 +685,7 @@ async def _pick_fast_relay_gpu() -> tuple[str, str] | None:
         return None
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(1.5, connect=1.0)) as client:
-            resp = await client.get(f"{base}/models")
+            resp = await client.get(f"{base}/models", headers=_gladys_turbo_headers())
         if resp.status_code != 200:
             return None
         payload = resp.json()
@@ -822,14 +891,28 @@ async def run_gladys_dev_agent(
         url: str,
         payload_dict: dict[str, Any],
         timeout_s: float,
+        *,
+        use_turbo_auth: bool = False,
     ) -> httpx.Response:
+        headers = _gladys_turbo_headers() if use_turbo_auth else {}
         async with httpx.AsyncClient(timeout=timeout_s) as client:
-            return await client.post(f"{url.rstrip('/')}/chat/completions", json=payload_dict)
+            return await client.post(
+                f"{url.rstrip('/')}/chat/completions",
+                json=payload_dict,
+                headers=headers or None,
+            )
+
+    active_tools_chars = len(json.dumps(active_tools, ensure_ascii=False))
+    active_ctx_tokens = DEFAULT_LIGHT_CONTEXT_TOKENS if used_light_fallback else None
 
     for iteration in range(1, max_turns + 1):
         t_call = time.time()
         res_json: dict[str, Any] | None = None
-        messages = compact_messages_if_needed(messages)
+        messages = compact_messages_if_needed(
+            messages,
+            context_tokens=active_ctx_tokens,
+            tools_chars=active_tools_chars,
+        )
 
         for attempt in range(3):
             payload: dict[str, Any] = {
@@ -845,7 +928,7 @@ async def run_gladys_dev_agent(
             if using_turbo:
                 payload["chat_template_kwargs"] = {"enable_thinking": False}
             try:
-                resp = await _post_completion(active_url, payload, active_timeout_s)
+                resp = await _post_completion(active_url, payload, active_timeout_s, use_turbo_auth=using_turbo)
                 if resp.status_code != 200:
                     err_msg = f"Erreur HTTP {resp.status_code} de {active_url} : {resp.text[:300]}"
                     if using_turbo:
@@ -1036,7 +1119,12 @@ async def run_gladys_dev_agent(
                 synth_payload["cache_prompt"] = True
             if using_turbo:
                 synth_payload["chat_template_kwargs"] = {"enable_thinking": False}
-            resp_synth = await _post_completion(active_url, synth_payload, active_timeout_s)
+            resp_synth = await _post_completion(
+                active_url,
+                synth_payload,
+                active_timeout_s,
+                use_turbo_auth=using_turbo,
+            )
             if resp_synth.status_code == 200:
                 s_json = resp_synth.json()
                 s_choices = s_json.get("choices", [])

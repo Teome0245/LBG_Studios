@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import sys
 import time
 import urllib.request
 from datetime import datetime
@@ -21,6 +23,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gladys_webhook_emit import emit_webhook  # noqa: E402
+
 DEFAULT_OUT_DIR = REPO_ROOT / "docs" / "benchmarks"
 
 PRESET_TARGETS: dict[str, str] = {
@@ -28,23 +34,30 @@ PRESET_TARGETS: dict[str, str] = {
     "10": "http://192.168.0.10:8085/v1",
     "qwen4_10": "http://192.168.0.10:8086/v1",
     "inkling2_10": "http://192.168.0.10:8086/v1",
+    "strata_10": "http://192.168.0.10:8087/v1",
+    "strata_10_8080": "http://192.168.0.10:8080/v1",
 }
 
 
-def _http_get_json(url: str, timeout_s: float = 3.0) -> dict[str, Any]:
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+def _auth_headers(api_key: str = "") -> dict[str, str]:
+    key = (api_key or os.getenv("LBG_BENCH_API_KEY") or "").strip()
+    headers = {"Accept": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
+def _http_get_json(url: str, timeout_s: float = 3.0, api_key: str = "") -> dict[str, Any]:
+    req = urllib.request.Request(url, headers=_auth_headers(api_key))
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _http_post_json(url: str, payload: dict[str, Any], timeout_s: float = 120.0) -> dict[str, Any]:
+def _http_post_json(url: str, payload: dict[str, Any], timeout_s: float = 120.0, api_key: str = "") -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
-        method="POST",
-    )
+    headers = _auth_headers(api_key)
+    headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -131,9 +144,9 @@ def evaluate_json_tool_answer(raw_text: str) -> tuple[bool, str]:
     return False, f"Champs inattendus: {cleaned[:120]}"
 
 
-def _probe_model_id(base_url: str) -> str | None:
+def _probe_model_id(base_url: str, api_key: str = "") -> str | None:
     try:
-        data = _http_get_json(f"{base_url.rstrip('/')}/models", timeout_s=3.0)
+        data = _http_get_json(f"{base_url.rstrip('/')}/models", timeout_s=3.0, api_key=api_key)
         items = data.get("data") or data.get("models") or []
         for item in items:
             if isinstance(item, dict):
@@ -145,7 +158,14 @@ def _probe_model_id(base_url: str) -> str | None:
     return None
 
 
-def _chat_once(base_url: str, model: str, prompt: str, max_tokens: int = 240, timeout_s: float = 120.0) -> dict[str, Any]:
+def _chat_once(
+    base_url: str,
+    model: str,
+    prompt: str,
+    max_tokens: int = 240,
+    timeout_s: float = 120.0,
+    api_key: str = "",
+) -> dict[str, Any]:
     t0 = time.time()
     resp = _http_post_json(
         f"{base_url.rstrip('/')}/chat/completions",
@@ -156,24 +176,29 @@ def _chat_once(base_url: str, model: str, prompt: str, max_tokens: int = 240, ti
             "max_tokens": max_tokens,
         },
         timeout_s=timeout_s,
+        api_key=api_key,
     )
     elapsed = round(time.time() - t0, 2)
     choices = resp.get("choices") or []
     content = str((choices[0].get("message") or {}).get("content") or "") if choices else ""
     timings = resp.get("timings") or {}
     usage = resp.get("usage") or {}
+    comp_toks = int(usage.get("completion_tokens") or 0)
+    gen_tok_s = round(float(timings.get("predicted_per_second") or 0.0), 1)
+    if gen_tok_s <= 0.0 and comp_toks > 0 and elapsed > 0.0:
+        gen_tok_s = round(comp_toks / elapsed, 1)
     return {
         "content": content,
         "elapsed_s": elapsed,
         "prompt_tok_s": round(float(timings.get("prompt_per_second") or 0.0), 1),
-        "gen_tok_s": round(float(timings.get("predicted_per_second") or 0.0), 1),
-        "completion_tokens": int(usage.get("completion_tokens") or 0),
+        "gen_tok_s": gen_tok_s,
+        "completion_tokens": comp_toks,
     }
 
 
-def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0) -> dict[str, Any]:
+def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0, api_key: str = "") -> dict[str, Any]:
     """Exécute les 3 épreuves sur un endpoint OpenAI-compatible."""
-    model_id = _probe_model_id(base_url)
+    model_id = _probe_model_id(base_url, api_key=api_key)
     if not model_id:
         return {"label": label, "url": base_url, "online": False, "error": "Injoignable ou aucun modèle actif"}
 
@@ -184,6 +209,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0) -> d
         "Explique en 5 phrases concises l'intérêt du Mixture-of-Experts (MoE) pour faire tourner un LLM local sans GPU massif.",
         max_tokens=220,
         timeout_s=timeout_s,
+        api_key=api_key,
     )
 
     # 2. Code Python exécutable
@@ -197,6 +223,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0) -> d
         ),
         max_tokens=280,
         timeout_s=timeout_s,
+        api_key=api_key,
     )
     code_score, code_note = evaluate_code_answer(r_code["content"])
 
@@ -210,6 +237,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0) -> d
         ),
         max_tokens=120,
         timeout_s=timeout_s,
+        api_key=api_key,
     )
     json_ok, json_note = evaluate_json_tool_answer(r_json["content"])
 
@@ -261,6 +289,8 @@ def main() -> int:
     parser.add_argument("--url", action="append", default=[], help="URL OpenAI-compatible custom (label=url ou url)")
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     parser.add_argument("--timeout", type=float, default=120.0)
+    parser.add_argument("--api-key", default="", help="Clé Bearer optionnelle (ou env LBG_BENCH_API_KEY)")
+    parser.add_argument("--emit-webhook", action="store_true", help="Émet un résumé vers le spool QG Gladys (.100:5174)")
     args = parser.parse_args()
 
     jobs: list[tuple[str, str]] = []
@@ -275,7 +305,7 @@ def main() -> int:
         else:
             jobs.append((f"custom_{idx + 1}", u.strip()))
 
-    results = [benchmark_endpoint(lbl, url, timeout_s=args.timeout) for lbl, url in jobs]
+    results = [benchmark_endpoint(lbl, url, timeout_s=args.timeout, api_key=args.api_key) for lbl, url in jobs]
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     md = render_markdown_report(results)
@@ -283,6 +313,24 @@ def main() -> int:
     (out_dir / "bench_local_llm_latest.json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    if args.emit_webhook:
+        ok_rows = [r for r in results if r.get("online")]
+        summary_parts = [
+            f"{r['label']}:{r.get('speed_fr', {}).get('gen_tok_s', 0)}tok/s "
+            f"code={r.get('code_exec', {}).get('score', 0)}/{r.get('code_exec', {}).get('max', 4)} "
+            f"json={'OK' if r.get('json_tool', {}).get('ok') else 'KO'}"
+            for r in ok_rows
+        ]
+        emit_webhook(
+            "strata_bench",
+            {
+                "event": "bench_done" if ok_rows else "bench_unreachable",
+                "status": "ok" if ok_rows else "warning",
+                "severity": "info" if ok_rows else "warning",
+                "no_wake": True,
+                "message": " | ".join(summary_parts) if summary_parts else "Aucune cible LLM joignable",
+            },
+        )
     print(json.dumps({"ok": True, "results": results, "report_md": str(out_dir / "bench_local_llm_latest.md")}, indent=2, ensure_ascii=False))
     return 0
 

@@ -7,6 +7,7 @@ extends SubViewportContainer
 class_name WorldGround3D
 
 signal player_moved_3d(new_pos: Vector3)
+signal player_footstep_3d(surface: String, is_sprinting: bool)
 signal entity_clicked_3d(entity_id: String, entity_type: String)
 signal terrain_clicked_3d(target_pos: Vector3)
 signal terrain_right_clicked_3d(screen_pos: Vector2, target_pos: Vector3)
@@ -71,6 +72,7 @@ var _entity_3d_meta: Dictionary = {} # oid -> {rig, skel, bones, walk_cycle, has
 var _npc_vrm_templates: Dictionary = {} # path -> Node3D template (hors scène, cloné par duplicate)
 var _vrm_load_failed: Dictionary = {}
 var _emergent_structures_raw: Array = []
+var _emergent_mats: Dictionary = {}
 
 # --- Contrôles de Caméra ---
 var current_camera_mode: CameraMode = CameraMode.THIRD_PERSON
@@ -104,6 +106,18 @@ var _walk_cycle: float = 0.0
 var _idle_timer: float = 0.0
 var _is_moving: bool = false
 
+# --- Traces persistantes dans le sable & physique par surface ---
+const MAX_SAND_TRACKS: int = 160
+const TRACK_STEP_DIST: float = 0.85
+const TRAIL_CELL_SIZE_M: float = 12.0
+var _trail_surface_grid: Dictionary = {}
+var _tracks_multimesh: MultiMeshInstance3D = null
+var _tracks_data: Array[Dictionary] = []
+var _track_cursor: int = 0
+var _track_left_foot: bool = true
+var _last_track_pos: Vector3 = Vector3.ZERO
+var _has_last_track_pos: bool = false
+
 
 func _init() -> void:
 	name = "WorldGround3D"
@@ -116,6 +130,7 @@ func _init() -> void:
 	_setup_lost_heaven_city()
 	_setup_player_avatar()
 	_setup_sand_particles()
+	_setup_sand_tracks()
 	_entities_root = Node3D.new()
 	_entities_root.name = "Entities3D"
 	_world_root.add_child(_entities_root)
@@ -129,6 +144,7 @@ func _ready() -> void:
 		_setup_lost_heaven_city()
 		_setup_player_avatar()
 		_setup_sand_particles()
+		_setup_sand_tracks()
 		_entities_root = Node3D.new()
 		_entities_root.name = "Entities3D"
 		_world_root.add_child(_entities_root)
@@ -1274,10 +1290,20 @@ func _physics_process(delta: float) -> void:
 			if _target_marker != null:
 				_target_marker.visible = false
 
+	if _player_node.is_on_floor() and not _has_last_track_pos:
+		_last_track_pos = _player_node.position
+		_has_last_track_pos = true
+
+	var surface: String = get_surface_at(_player_node.position)
+	var surf_phys: Dictionary = _get_surface_physics(surface)
+	var eff_speed: float = cur_speed * float(surf_phys["speed_mult"])
+	var accel: float = float(surf_phys["accel"])
+	var decel: float = float(surf_phys["decel"])
+
 	if move_vec != Vector3.ZERO:
 		_is_moving = true
-		_player_node.velocity.x = move_vec.x * cur_speed
-		_player_node.velocity.z = move_vec.z * cur_speed
+		_player_node.velocity.x = move_toward(_player_node.velocity.x, move_vec.x * eff_speed, eff_speed * delta * accel)
+		_player_node.velocity.z = move_toward(_player_node.velocity.z, move_vec.z * eff_speed, eff_speed * delta * accel)
 
 		# Orientation rigoureuse face à la destination de marche (vers l'avant)
 		var target_angle := atan2(-move_vec.x, -move_vec.z)
@@ -1290,11 +1316,21 @@ func _physics_process(delta: float) -> void:
 			_vrm_avatar.position.y = abs(sin(_walk_cycle * 2.0)) * 0.05
 			_vrm_avatar.rotation.z = sin(_walk_cycle) * 0.035
 			_apply_avatar_walk_pose(_walk_cycle)
+
+		if _player_node.is_on_floor():
+			var flat_now := Vector2(_player_node.position.x, _player_node.position.z)
+			var flat_last := Vector2(_last_track_pos.x, _last_track_pos.z)
+			if not _has_last_track_pos or flat_now.distance_to(flat_last) >= TRACK_STEP_DIST:
+				_last_track_pos = _player_node.position
+				_has_last_track_pos = true
+				if bool(surf_phys["leaves_tracks"]):
+					_stamp_sand_track(_player_node.position, _player_mesh.rotation.y, surface)
+				player_footstep_3d.emit(surface, is_sprinting)
 	else:
 		_is_moving = false
 		_idle_timer += delta
-		_player_node.velocity.x = move_toward(_player_node.velocity.x, 0.0, cur_speed * delta * 8.0)
-		_player_node.velocity.z = move_toward(_player_node.velocity.z, 0.0, cur_speed * delta * 8.0)
+		_player_node.velocity.x = move_toward(_player_node.velocity.x, 0.0, eff_speed * delta * decel)
+		_player_node.velocity.z = move_toward(_player_node.velocity.z, 0.0, eff_speed * delta * decel)
 
 		if _vrm_avatar != null:
 			_vrm_avatar.position.y = lerp(_vrm_avatar.position.y, sin(_idle_timer * 1.6) * 0.012, delta * 6.0)
@@ -1745,8 +1781,41 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		_entity_3d_meta.erase(oid)
 
 
+func _get_emergent_mat(key: String, color: Color, roughness: float = 0.88, metallic: float = 0.05, emission_energy: float = 0.0) -> StandardMaterial3D:
+	if _emergent_mats.has(key):
+		return _emergent_mats[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	if emission_energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = emission_energy
+	_emergent_mats[key] = mat
+	return mat
+
+
+func _add_emergent_part(parent: Node3D, mesh: Mesh, mat: StandardMaterial3D, pos: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+
+
+func get_emergent_buildings_3d_count() -> int:
+	if _emergent_3d_root == null:
+		return 0
+	var count: int = 0
+	for ch in _emergent_3d_root.get_children():
+		if not ch.is_queued_for_deletion():
+			count += 1
+	return count
+
+
 func set_emergent_buildings_3d(structures: Array) -> void:
-	"""Instancie les bâtiments émergents PNJ (/v1/world/urbanism) en volumes 3D dans le monde Full 3D."""
+	"""Instancie les bâtiments émergents PNJ (/v1/world/urbanism) en volumes 3D architecturés."""
 	_emergent_structures_raw = structures.duplicate()
 	if _world_root == null:
 		return
@@ -1756,37 +1825,224 @@ func set_emergent_buildings_3d(structures: Array) -> void:
 		_world_root.add_child(_emergent_3d_root)
 	for ch in _emergent_3d_root.get_children():
 		ch.queue_free()
+
+	var m_adobe := _get_emergent_mat("adobe", Color(0.82, 0.72, 0.56), 0.92, 0.02)
+	var m_parapet := _get_emergent_mat("parapet", Color(0.73, 0.62, 0.46), 0.94, 0.02)
+	var m_wood := _get_emergent_mat("wood", Color(0.28, 0.20, 0.14), 0.9, 0.05)
+	var m_metal := _get_emergent_mat("metal", Color(0.45, 0.49, 0.54), 0.48, 0.72)
+	var m_awning := _get_emergent_mat("awning", Color(0.78, 0.34, 0.22), 0.85, 0.0)
+	var m_lantern := _get_emergent_mat("lantern", Color(1.0, 0.72, 0.26), 0.3, 0.0, 1.8)
+	var m_cyan := _get_emergent_mat("cyan_trim", Color(0.12, 0.85, 0.96), 0.25, 0.1, 1.5)
+
 	for s_v in _emergent_structures_raw:
 		if not s_v is Dictionary:
 			continue
 		var st: Dictionary = s_v
 		if not bool(st.get("active", true)):
 			continue
-		var wx := float(st.get("pos_x", 0.0))
-		var wz := float(st.get("pos_z", 0.0))
+		var wx: float = float(st.get("pos_x", 0.0))
+		var wz: float = float(st.get("pos_z", 0.0))
 		var p3 := Vector3(wx - LH_ANCHOR_X, 0.0, -(wz - LH_ANCHOR_Z))
-		var stype := str(st.get("struct_type", "adobe_house"))
-		var b_node := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		var mat := StandardMaterial3D.new()
-		mat.roughness = 0.85
+		var stype: String = str(st.get("struct_type", "adobe_house"))
+
+		var root := Node3D.new()
+		root.name = "Bldg_%s" % stype
+		root.position = p3
+		root.rotation.y = fmod(absf(wx * 0.031 + wz * 0.017), TAU)
+
 		match stype:
 			"craft_workshop":
-				box.size = Vector3(8.5, 4.2, 6.5)
-				mat.albedo_color = Color(0.68, 0.56, 0.42)
+				var body := BoxMesh.new()
+				body.size = Vector3(8.5, 4.0, 6.5)
+				_add_emergent_part(root, body, m_parapet, Vector3(0.0, 2.0, 0.0))
+				var roof := BoxMesh.new()
+				roof.size = Vector3(8.9, 0.35, 6.9)
+				_add_emergent_part(root, roof, m_metal, Vector3(0.0, 4.15, 0.0))
+				var chim := CylinderMesh.new()
+				chim.top_radius = 0.42
+				chim.bottom_radius = 0.55
+				chim.height = 2.4
+				_add_emergent_part(root, chim, m_metal, Vector3(2.8, 5.2, -1.8))
+				var sign_bar := BoxMesh.new()
+				sign_bar.size = Vector3(3.2, 0.32, 0.18)
+				_add_emergent_part(root, sign_bar, m_cyan, Vector3(0.0, 3.3, 3.35))
 			"merchant_stall":
-				box.size = Vector3(5.0, 3.0, 4.2)
-				mat.albedo_color = Color(0.84, 0.62, 0.36)
+				var counter := BoxMesh.new()
+				counter.size = Vector3(4.6, 1.15, 2.0)
+				_add_emergent_part(root, counter, m_wood, Vector3(0.0, 0.58, 0.8))
+				var post := CylinderMesh.new()
+				post.top_radius = 0.1
+				post.bottom_radius = 0.12
+				post.height = 3.0
+				for px in [-2.2, 2.2]:
+					for pz in [-1.8, 1.8]:
+						_add_emergent_part(root, post, m_wood, Vector3(px, 1.5, pz))
+				var canopy := BoxMesh.new()
+				canopy.size = Vector3(5.2, 0.22, 4.4)
+				_add_emergent_part(root, canopy, m_awning, Vector3(0.0, 3.05, 0.0))
+				var lamp := SphereMesh.new()
+				lamp.radius = 0.22
+				_add_emergent_part(root, lamp, m_lantern, Vector3(0.0, 2.75, 1.85))
 			"harvester_outpost":
-				box.size = Vector3(6.0, 5.5, 6.0)
-				mat.albedo_color = Color(0.54, 0.58, 0.62)
+				var base := BoxMesh.new()
+				base.size = Vector3(5.4, 2.2, 5.4)
+				_add_emergent_part(root, base, m_metal, Vector3(0.0, 1.1, 0.0))
+				var spire := CylinderMesh.new()
+				spire.top_radius = 0.55
+				spire.bottom_radius = 1.1
+				spire.height = 4.2
+				_add_emergent_part(root, spire, m_metal, Vector3(0.0, 4.3, 0.0))
+				var beacon := TorusMesh.new()
+				beacon.inner_radius = 0.72
+				beacon.outer_radius = 0.95
+				_add_emergent_part(root, beacon, m_cyan, Vector3(0.0, 6.2, 0.0))
 			_:
-				box.size = Vector3(7.0, 3.6, 6.0)
-				mat.albedo_color = Color(0.82, 0.72, 0.56)
-		b_node.mesh = box
-		b_node.material_override = mat
-		b_node.position = Vector3(p3.x, box.size.y * 0.5, p3.z)
-		_emergent_3d_root.add_child(b_node)
+				var wall := BoxMesh.new()
+				wall.size = Vector3(7.0, 3.4, 6.0)
+				_add_emergent_part(root, wall, m_adobe, Vector3(0.0, 1.7, 0.0))
+				var rim := BoxMesh.new()
+				rim.size = Vector3(7.3, 0.35, 6.3)
+				_add_emergent_part(root, rim, m_parapet, Vector3(0.0, 3.55, 0.0))
+				var door := BoxMesh.new()
+				door.size = Vector3(1.2, 2.1, 0.16)
+				_add_emergent_part(root, door, m_wood, Vector3(0.0, 1.05, 3.05))
+				var torch := SphereMesh.new()
+				torch.radius = 0.18
+				_add_emergent_part(root, torch, m_lantern, Vector3(1.1, 2.25, 3.15))
+
+		_emergent_3d_root.add_child(root)
+
+
+func _setup_sand_tracks() -> void:
+	if _world_root == null or _tracks_multimesh != null:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = MAX_SAND_TRACKS
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.24, 0.42)
+	qm.orientation = PlaneMesh.FACE_Y
+	mm.mesh = qm
+
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mat.roughness = 1.0
+	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_tracks_multimesh = MultiMeshInstance3D.new()
+	_tracks_multimesh.name = "SandFootprintTracks"
+	_tracks_multimesh.multimesh = mm
+	_tracks_multimesh.material_override = mat
+	_tracks_multimesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var zero_xf := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
+	_tracks_data.clear()
+	for i in range(MAX_SAND_TRACKS):
+		mm.set_instance_transform(i, zero_xf)
+		mm.set_instance_color(i, Color(0.42, 0.30, 0.18, 0.0))
+		_tracks_data.append({"active": false, "xf": zero_xf, "base_col": Color(0.42, 0.30, 0.18, 0.45)})
+
+	_world_root.add_child(_tracks_multimesh)
+
+
+func set_world_trails_3d(cells: Array) -> void:
+	"""Indexe les pistes procédurales (/v1/world/trails) pour physique par surface et empreintes."""
+	_trail_surface_grid.clear()
+	var prio: Dictionary = {"footpath": 1, "caravan_track": 2, "packed_road": 3}
+	for c_v: Variant in cells:
+		if not c_v is Dictionary:
+			continue
+		var c: Dictionary = c_v
+		var wx: float = float(c.get("world_x", c.get("x", 0.0)))
+		var wz: float = float(c.get("world_z", c.get("z", 0.0)))
+		var lx: float = wx - LH_ANCHOR_X
+		var lz: float = -(wz - LH_ANCHOR_Z)
+		var ttype: String = str(c.get("trail_type", "footpath"))
+		var key: String = "%d:%d" % [int(floor(lx / TRAIL_CELL_SIZE_M)), int(floor(lz / TRAIL_CELL_SIZE_M))]
+		var prev: String = str(_trail_surface_grid.get(key, ""))
+		if int(prio.get(ttype, 0)) >= int(prio.get(prev, 0)):
+			_trail_surface_grid[key] = ttype
+
+
+func get_surface_at(world_pos: Vector3) -> String:
+	"""Détermine la surface 3D sous les pieds (plaza, packed_road, caravan_track, rock, sand)."""
+	var dist_plaza: float = Vector2(world_pos.x, world_pos.z).length()
+	if dist_plaza <= 35.0:
+		return "plaza"
+
+	var gx: int = int(floor(world_pos.x / TRAIL_CELL_SIZE_M))
+	var gz: int = int(floor(world_pos.z / TRAIL_CELL_SIZE_M))
+	var best_trail: String = ""
+	var best_rank: int = 0
+	var prio: Dictionary = {"footpath": 1, "caravan_track": 2, "packed_road": 3}
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var k: String = "%d:%d" % [gx + dx, gz + dz]
+			if _trail_surface_grid.has(k):
+				var t: String = str(_trail_surface_grid[k])
+				var r: int = int(prio.get(t, 0))
+				if r > best_rank:
+					best_rank = r
+					best_trail = t
+	if best_trail == "packed_road" or best_trail == "caravan_track":
+		return best_trail
+
+	var mesa_centers: Array[Vector2] = [
+		Vector2(-750.0, -950.0), Vector2(850.0, -800.0),
+		Vector2(-1100.0, 650.0), Vector2(980.0, 920.0),
+		Vector2(-450.0, 1250.0), Vector2(1200.0, 200.0),
+	]
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	for mc in mesa_centers:
+		if p2.distance_to(mc) <= 135.0:
+			return "rock"
+	return "sand"
+
+
+func _get_surface_physics(surface: String) -> Dictionary:
+	match surface:
+		"plaza", "packed_road":
+			return {"speed_mult": 1.08, "accel": 14.0, "decel": 14.0, "leaves_tracks": false}
+		"caravan_track":
+			return {"speed_mult": 1.02, "accel": 10.5, "decel": 10.0, "leaves_tracks": true}
+		"rock":
+			return {"speed_mult": 1.00, "accel": 12.0, "decel": 12.0, "leaves_tracks": false}
+		_:
+			return {"speed_mult": 0.92, "accel": 6.5, "decel": 6.0, "leaves_tracks": true}
+
+
+func _stamp_sand_track(pos: Vector3, heading_yaw: float, surface: String) -> void:
+	if _tracks_multimesh == null or _tracks_multimesh.multimesh == null:
+		return
+	var mm: MultiMesh = _tracks_multimesh.multimesh
+	var side_sign: float = -1.0 if _track_left_foot else 1.0
+	_track_left_foot = not _track_left_foot
+
+	var right_vec := Vector3(cos(heading_yaw), 0.0, -sin(heading_yaw))
+	var track_pos := Vector3(pos.x, 0.028, pos.z) + right_vec * (0.14 * side_sign)
+	var basis := Basis(Vector3.UP, heading_yaw)
+	var xf := Transform3D(basis, track_pos)
+	var col := Color(0.40, 0.28, 0.16, 0.44) if surface == "sand" else Color(0.48, 0.36, 0.24, 0.28)
+
+	var slot: int = _track_cursor % MAX_SAND_TRACKS
+	_track_cursor = (_track_cursor + 1) % MAX_SAND_TRACKS
+	_tracks_data[slot] = {"active": true, "xf": xf, "base_col": col}
+	mm.set_instance_transform(slot, xf)
+	mm.set_instance_color(slot, col)
+
+	# Atténuation douce des empreintes anciennes selon l'âge relatif dans le ring buffer
+	for age in range(1, MAX_SAND_TRACKS):
+		var idx: int = (_track_cursor - 1 - age + MAX_SAND_TRACKS) % MAX_SAND_TRACKS
+		var entry: Dictionary = _tracks_data[idx]
+		if not bool(entry.get("active", false)):
+			continue
+		var base_c: Color = entry["base_col"]
+		var fade: float = maxf(0.06, 1.0 - (float(age) / float(MAX_SAND_TRACKS)))
+		mm.set_instance_color(idx, Color(base_c.r, base_c.g, base_c.b, base_c.a * fade))
 
 
 func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vector3) -> Node3D:

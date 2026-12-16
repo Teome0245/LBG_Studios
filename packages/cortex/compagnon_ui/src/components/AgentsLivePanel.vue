@@ -218,6 +218,72 @@
         </div>
       </button>
 
+      <section class="xl:col-span-3 pt-2 mt-1 border-t border-white/5" aria-label="Webhooks 0-LLM">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 mb-1.5">
+          <h3 class="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+            Webhooks 0-LLM
+            <span class="normal-case tracking-normal text-slate-500 font-mono">
+              · {{ webhookStats.total ?? webhookEvents.length }}
+            </span>
+            <span v-if="webhookAlertCount" class="normal-case tracking-normal text-amber-300 font-mono">
+              · {{ webhookAlertCount }} alerte{{ webhookAlertCount === 1 ? '' : 's' }}
+            </span>
+          </h3>
+          <div v-if="webhookSources.length" class="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              class="rounded px-1.5 py-0.5 text-[9px] transition-colors"
+              :class="!selectedWebhookSource ? 'bg-teal-500/20 text-teal-200 border border-teal-400/30' : 'text-slate-400 hover:bg-white/5 border border-white/10'"
+              @click="selectedWebhookSource = ''"
+            >
+              Tous
+            </button>
+            <button
+              v-for="src in webhookSources"
+              :key="src"
+              type="button"
+              class="rounded px-1.5 py-0.5 text-[9px] font-mono transition-colors"
+              :class="selectedWebhookSource === src ? 'bg-teal-500/20 text-teal-200 border border-teal-400/30' : 'text-slate-400 hover:bg-white/5 border border-white/10'"
+              @click="selectedWebhookSource = src"
+            >
+              {{ src }}
+            </button>
+          </div>
+        </div>
+        <ul v-if="filteredWebhookEvents.length" class="space-y-1">
+          <li
+            v-for="ev in filteredWebhookEvents"
+            :key="ev.id"
+            class="rounded-md border border-white/8 bg-white/[0.02] px-2.5 py-1.5 text-[10px] text-slate-300"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span
+                  class="h-1.5 w-1.5 rounded-full shrink-0"
+                  :class="webhookSeverityDotClass(ev.severity, ev.action)"
+                  aria-hidden="true"
+                />
+                <span class="rounded bg-white/5 px-1.5 py-0.5 text-[8px] font-mono text-slate-200 shrink-0">
+                  {{ ev.source }}
+                </span>
+                <span class="text-[8px] font-mono text-slate-400 shrink-0">
+                  {{ webhookActionLabel(ev.action) }}
+                </span>
+              </div>
+              <span class="text-[9px] text-slate-500 shrink-0">
+                {{ ev.tsEpoch ? relativeJobTime(ev.tsEpoch) : '' }}
+              </span>
+            </div>
+            <p class="mt-0.5 pl-3 text-[9px] text-slate-400 truncate" :title="ev.summary">
+              {{ ev.summary }}
+            </p>
+          </li>
+        </ul>
+        <p v-else class="text-[9px] text-slate-500 italic px-1 py-1">
+          Aucun événement webhook reçu · 0 token LLM
+        </p>
+      </section>
+
       <section v-if="busMessages.length" class="xl:col-span-3 pt-2 mt-1 border-t border-white/5">
         <h3 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-1 mb-1.5">
           Bus
@@ -256,12 +322,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAgentsLive } from '../composables/useAgentsLive'
 import { useChat } from '../composables/useChat'
 import { statusDotClass, statusLabel } from '../lib/agentsLive.js'
 import { formatBusLine } from '../lib/teamBus.js'
 import { PILOT_LINKS } from '../lib/pilotLinks.js'
+import { webhookActionLabel, webhookSeverityDotClass } from '../lib/webhooksFeed.js'
 
 const { appendMention } = useChat()
 const {
@@ -276,10 +343,29 @@ const {
   opsHealth,
   l2PendingCount,
   busMessages,
+  webhookEvents,
+  webhookStats,
+  webhookAlertCount,
   busyCount,
   inboxCount,
   refresh,
 } = useAgentsLive()
+
+const selectedWebhookSource = ref('')
+
+const webhookSources = computed(() => {
+  const bySource = webhookStats.value?.by_source
+  if (bySource && typeof bySource === 'object' && Object.keys(bySource).length) {
+    return Object.keys(bySource).sort()
+  }
+  return [...new Set(webhookEvents.value.map((e) => e.source).filter(Boolean))].sort()
+})
+
+const filteredWebhookEvents = computed(() => {
+  const src = selectedWebhookSource.value
+  const list = src ? webhookEvents.value.filter((e) => e.source === src) : webhookEvents.value
+  return list.slice(0, 6)
+})
 
 const summary = computed(() => {
   const m = metrics.value || {}

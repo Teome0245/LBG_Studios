@@ -29,6 +29,7 @@ if str(REPO_ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import gladys_cinematic_pipeline as gcp  # noqa: E402
+from gladys_webhook_emit import emit_webhook  # noqa: E402
 
 DEFAULT_INPUT_VIDEO = REPO_ROOT / "tools" / "clip_nexura_domina_v3_perfect.mp4"
 DEFAULT_STYLE_VIDEO = REPO_ROOT / "transfert_temp" / "kling_20261112_VIDEO_singing_pa_1835_0.mp4"
@@ -793,6 +794,15 @@ def run_full_v2v(
             state["error"] = last_err
             state["updated_at"] = _utc_iso()
             _save_state_atomic(state_path, state)
+            emit_webhook(
+                "comfyui",
+                {
+                    "event": "v2v_error",
+                    "status": "error",
+                    "no_wake": True,
+                    "message": f"V2V bloqué au segment {idx:02d}/{len(segments)}: {last_err[:180]}",
+                },
+            )
             if notify_slack:
                 _notify_slack_dm(
                     f"❌ *V2V V2 interrompu au segment {idx:02d}/{len(segments)}*\n"
@@ -872,6 +882,15 @@ def run_full_v2v(
         state["status"] = "error"
         state["error"] = err
         _save_state_atomic(state_path, state)
+        emit_webhook(
+            "comfyui",
+            {
+                "event": "v2v_error",
+                "status": "error",
+                "no_wake": True,
+                "message": f"V2V concat échoué: {err[:180]}",
+            },
+        )
         if notify_slack:
             _notify_slack_dm(f"❌ *V2V V2 : échec concaténation*\n`{err}`")
         return {"ok": False, "error": err}
@@ -955,6 +974,15 @@ def run_full_v2v(
         }
     )
     _save_state_atomic(state_path, state)
+
+    emit_webhook(
+        "comfyui",
+        {
+            "event": "batch_done",
+            "status": "ok",
+            "message": f"V2V {style_preset} ({out_dest.name}) terminé: {len(segments)}/{len(segments)} segments en {elapsed_min} min ({size_mb} Mo)",
+        },
+    )
 
     if notify_slack:
         _notify_slack_dm(

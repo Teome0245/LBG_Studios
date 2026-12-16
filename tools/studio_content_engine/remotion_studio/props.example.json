@@ -1,0 +1,15 @@
+{
+  "title": "SCRAPALTAÏ LIVE",
+  "subtitle": "Monde persistant 64×64 km · Simulation temps réel",
+  "day": 268,
+  "active_npcs": 310,
+  "target_npcs": 600,
+  "colonies_count": 8,
+  "buildings_count": 96,
+  "trails_count": 1411,
+  "highlights": [
+    "8 colonies alignées et reliées par caravanes autonomes",
+    "Traces persistantes dans le sable & audio procédural",
+    "Avatars 3D VRM animés + bâtiments émergents PNJ"
+  ]
+}

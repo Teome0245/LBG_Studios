@@ -347,6 +347,8 @@ func _apply_live_world_layers() -> void:
 	var wg3d: Node = main.get("world_ground_3d") as Node if "world_ground_3d" in main else null
 	if wg3d != null and wg3d.has_method("set_emergent_buildings_3d"):
 		wg3d.call("set_emergent_buildings_3d", _live_urbanism_cache)
+	if wg3d != null and wg3d.has_method("set_world_trails_3d"):
+		wg3d.call("set_world_trails_3d", _live_trails_cache)
 
 
 func on_ws_disconnected(reason: String) -> void:

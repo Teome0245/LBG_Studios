@@ -13,8 +13,13 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
-REPO_ROOT = "/home/lbg/Projets/LBG_Studios"
+REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if str(Path(__file__).resolve().parent) not in __import__("sys").path:
+    __import__("sys").path.insert(0, str(Path(__file__).resolve().parent))
+from gladys_webhook_emit import emit_webhook  # noqa: E402
+
 NOW = datetime.datetime.now()
 DATE_STR = NOW.strftime("%Y-%m-%d")
 TIME_STR = NOW.strftime("%H:%M:%S")
@@ -72,6 +77,7 @@ def audit_round():
     entries.append("| :--- | :---: | :---: | :--- |")
 
     hub_data = None
+    ko_nodes = []
     for name, url in lan_targets:
         res = probe_http(url)
         if res.get("ok"):
@@ -83,6 +89,7 @@ def audit_round():
                 extra = f"Uptime {hub_data.get('uptime_s', 0)}s, PNJ: {hub_data.get('npc_count')}, Bots: {hub_data.get('bot_count')}"
             entries.append(f"| {name} | {status_str} | {ms_str} | {extra} |")
         else:
+            ko_nodes.append(name)
             entries.append(f"| {name} | **KO** | - | {res.get('error', 'Erreur')} |")
 
     # 2. Vérification statique du code (Ruff)
@@ -105,6 +112,32 @@ def audit_round():
             f.write("> Ronde automatique cadencée entre 00:30 et 07:00.\n")
             f.write("> Mode Read-Only non-destructif pour la stabilité du runtime.\n\n")
         f.write("\n".join(entries) + "\n")
+
+    # 5. Émission webhook 0-LLM vers Gladys (best-effort)
+    critical_ko = any("Prime Hub" in n or "Llama.cpp Heavy" in n for n in ko_nodes)
+    ruff_ok = ruff["returncode"] == 0
+    if critical_ko:
+        wh_status, wh_sev = "error", "critical"
+    elif ko_nodes or not ruff_ok:
+        wh_status, wh_sev = "warning", "warning"
+    else:
+        wh_status, wh_sev = "ok", "info"
+    wh_msg = (
+        f"Ronde {TIME_STR} : {len(lan_targets) - len(ko_nodes)}/{len(lan_targets)} LAN OK"
+        + (f" · KO={', '.join(ko_nodes)}" if ko_nodes else "")
+        + (" · Ruff KO" if not ruff_ok else " · Ruff OK")
+    )
+    emit_webhook(
+        "nocturnal_audit",
+        {
+            "event": "audit_round",
+            "status": wh_status,
+            "severity": wh_sev,
+            "ko_nodes": ko_nodes,
+            "ruff_ok": ruff_ok,
+            "message": wh_msg,
+        },
+    )
 
     print(f"Ronde d'audit complétée à {TIME_STR}. Rapport mis à jour : {REPORT_PATH}")
 

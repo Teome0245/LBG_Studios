@@ -1,6 +1,6 @@
 # Sujets ouverts — LBG Studios
 
-**Mis à jour** : 2026-12-04  
+**Mis à jour** : 2026-12-16  
 **Rôle** : liste des sujets **pas encore traités** (hors tickets déjà `done`).  
 **Pas** un plan d’exécution détaillé — juste le backlog explicite.  
 Quand un sujet est clos : le déplacer en § Clos (avec date) ou le supprimer.
@@ -10,6 +10,16 @@ Canon session : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) · priorités : [`P
 ---
 
 ## Ouverts
+
+### Plan de route Veille Vidéos (2026-12-15 — O1 → O2 → Studio → O4)
+
+_O1-VEILLE-CTX-TECHLEAD-STRATA, O2-PRIME-FEELING-AUDIO-GLB et O1-STUDIO-GAME2REAL-REMOTION clos le 2026-12-16._
+
+- **O4-INCARNATION-PHYSIQUE** *(plus tard / en réserve)* : Phase 1 boîtier ESP32 bureau (statut/micro → webhooks Gladys), Phase 2 robotique modulaire open-source (veille Kéemix / ESP32 contrôleur neuronal).
+
+### O1 — Automatisation & Résilience Gladys au reboot *(semaine prochaine — 2026-12-21+)*
+
+- **O1-GLADYS-REBOOT-AUTORUN** *(planifié semaine prochaine)* : résoudre tous les problèmes d'automatisation de Gladys au reboot (démarrage fiable et maintien actif après redémarrage Windows `.10` pour `Agent_IA :5005`, `llama-server :8085` / Strata `:8087`, SSH WSL `:2222`, ComfyUI `:8188`, plus vérification watchdog / reconnexion auto worker `.143` et CT `.100`).
 
 ### O1 — Studio Content & Incarnation Lia (Garde-robe Modulaire)
 
@@ -63,6 +73,9 @@ _Aucun sujet ouvert — O-UX-DND clos 2026-10-14._
 
 | ID | Sujet | Clos |
 |----|--------|------|
+| O1-VEILLE-CTX-TECHLEAD-STRATA | Compaction 58 %, Tech Lead lecture seule & Strata `.10:8080` LIVE CT `.100` | **2026-12-16** · `gladys_agent_loop.py` + `claude_queue_runner.py` (`--review`, `--backend strata`) + kit Win `.10` (`install_strata_qwen4_win10.ps1`, `TEST_STRATA_QWEN4_WIN10.cmd`) · CT `.100` déployé atomiquement (`package_sha=b86692caeadd26f9…`) sur Strata `.10:8080` (`qwen4-35b-a3b-ud-iq3_xxs`, smoke LIVE `26,89 s`) |
+| O2-PRIME-FEELING-AUDIO-GLB | Traces sable, 5 surfaces, 8 WAV procéduraux, GLB `-33 %` & 4 archétypes 3D | **2026-12-16** · `world_ground_3d.gd`, `client_net_world.gd`, `swg_audio_synthesizer.gd`, `prime_o2_feeling_selftest.gd` (CI headless 2 s) + 8 WAV + 5 GLB `gltfpack -noq` (`-33,17 %`) · publié LIVE `.246:8080` (`2026-12-16T14:13:50Z`, `351` fichiers) |
+| O1-STUDIO-GAME2REAL-REMOTION | Pipeline Wan 2.1 VACE FLF + Studio Remotion piloté `.246:8787` | **2026-12-16** · `game_to_real_pipeline.py` (rendu `.10:8188` `morph_vace_raw.mp4`) + `remotion_studio/` + `remotion_director.py` (rendu `1080×1920` `570 Ko`, revue Tech Lead `.110` `VERDICT: VALIDE`) |
 | O-DOC-PILLARS | Canon O1 Compagnon / O2 MMO banc / O3 Joueurs IA | **2026-10-14** · [`OBJECTIVES.md`](../OBJECTIVES.md) + [`PRIORITES_ACTUELLES.md`](PRIORITES_ACTUELLES.md) · règle mutations dures · README / REGISTRE / AGENTS alignés |
 | O-D8-AVATAR | Avatar bridge Desktop (SSE loopback + VRM) | **2026-10-14** · `avatar_bridge.js` `:8765` · overlay `vrm`/`face` · contrat [`avatar_presence_events_v1.md`](../packages/cortex/docs/avatar_presence_events_v1.md) · adapters `.10` — **préparé** (smoke Mate/liqu optionnel) |
 | O-UX-DND | Inventaire drag & drop & Quêtes des villages (Zalem & Ksar) | **2026-10-14** · Drag & drop natif Godot 4 (`InventorySlotBtn`, `HotbarSlotBtn`), swap de slots, stacking automatique (même id), assignation vers Hotbar slot 3 (objet rapide), feedback toast + préservation clic utilisation directe · 4 quêtes de villages (`zalem_patrouille_route`, `zalem_pieces_relais`, `ksar_source_oasis`, `ksar_herbes_sables`) + dialogues / suggestions complétés pour Capitaine Vael, Soren Kray, Ancien Nadir et Miran Sael · tests headless Godot 100% verts. |

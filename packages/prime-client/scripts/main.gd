@@ -1034,6 +1034,8 @@ func toggle_3d_mode(enable: Variant = null) -> void:
 			ui_node.add_child(world_ground_3d)
 			ui_node.move_child(world_ground_3d, 0)
 		world_ground_3d.player_moved_3d.connect(_on_3d_player_moved)
+		if world_ground_3d.has_signal("player_footstep_3d"):
+			world_ground_3d.player_footstep_3d.connect(_on_3d_player_footstep)
 		world_ground_3d.terrain_clicked_3d.connect(_on_3d_terrain_clicked)
 		world_ground_3d.entity_clicked_3d.connect(_on_3d_entity_clicked)
 		if world_ground_3d.has_signal("terrain_right_clicked_3d"):
@@ -1049,6 +1051,8 @@ func toggle_3d_mode(enable: Variant = null) -> void:
 
 	if world_ground_3d:
 		world_ground_3d.visible = is_3d_mode
+		if swg_audio and swg_audio.has_method("set_desert_ambience"):
+			swg_audio.set_desert_ambience(is_3d_mode)
 		if is_3d_mode and entity_manager:
 			var e: Node = entity_manager.get_entity(_possessed_id)
 			if e:
@@ -1109,6 +1113,11 @@ func _on_3d_player_moved(new_pos: Vector3) -> void:
 			if camera and not camera_free_pan:
 				camera.position = e.position
 				_cam_target = e.position
+
+
+func _on_3d_player_footstep(surface: String, is_sprinting: bool) -> void:
+	if swg_audio and swg_audio.has_method("play_footstep"):
+		swg_audio.play_footstep(surface, is_sprinting)
 
 
 func _on_3d_terrain_clicked(target_pos: Vector3) -> void:

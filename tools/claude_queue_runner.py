@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gladys_webhook_emit import emit_webhook  # noqa: E402
+
 DEFAULT_QUEUE_PATH = REPO_ROOT / "docs" / "claude_queue.json"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs" / "claude_queue"
 DEFAULT_MESURES_PATH = DEFAULT_LOG_DIR / "mesures.jsonl"
@@ -32,8 +37,10 @@ VALID_WIN10_PROFILES = ("coder", "qwen3", "gemma4", "inkling2", "qwen4")
 SLOTS_URL = os.environ.get("LBG_CLAUDE_SLOTS_URL", "http://192.168.0.110:8085/slots")
 WIN10_OLLAMA_URL = os.environ.get("LBG_WIN10_LLAMA_URL", "http://192.168.0.10:8085/v1/models")
 WIN10_AGENT_URL = os.environ.get("LBG_WIN10_AGENT_URL", "http://192.168.0.10:5005")
+STRATA_URL = os.environ.get("LBG_STRATA_URL", "http://192.168.0.10:8080")
 CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
 CLAUDE_SETTINGS_WIN10 = os.path.expanduser("~/.claude/settings-win10.json")
+CLAUDE_SETTINGS_STRATA = os.path.expanduser("~/.claude/settings-strata.json")
 
 
 def _now_iso() -> str:
@@ -100,6 +107,38 @@ def check_win10_gpu(timeout_s: float = 2.0) -> dict[str, Any]:
         return {"reachable": False, "busy": True, "backend": "win10", "error": str(exc)}
 
 
+def _read_strata_token() -> str:
+    env_tok = (os.environ.get("LBG_STRATA_API_KEY") or "").strip()
+    if env_tok:
+        return env_tok
+    cfg_path = Path(CLAUDE_SETTINGS_STRATA)
+    if cfg_path.is_file():
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            tok = str((data.get("env") or {}).get("ANTHROPIC_AUTH_TOKEN") or "").strip()
+            return tok
+        except Exception:
+            return ""
+    return ""
+
+
+def check_strata_gpu(timeout_s: float = 2.0) -> dict[str, Any]:
+    """Vérifie si Strata GPU (.10:8080) est joignable (sans jamais exposer le token)."""
+    url = STRATA_URL.rstrip("/") + "/v1/models"
+    headers = {"Accept": "application/json"}
+    token = _read_strata_token()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        models = [m.get("id") or m.get("name", "") for m in (data.get("data") or data.get("models") or [])]
+        return {"reachable": True, "busy": False, "backend": "strata", "models_count": len(models), "models": models}
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+        return {"reachable": False, "busy": True, "backend": "strata", "error": str(exc)}
+
+
 def switch_win10_profile(profile: str = "coder", timeout_s: float = 45.0) -> dict[str, Any]:
     """Demande à Agent_IA (.10:5005) de basculer llama-server sur le profil souhaité (coder/qwen3/gemma4)."""
     url = WIN10_AGENT_URL.rstrip("/") + "/llama/switch"
@@ -135,12 +174,20 @@ def _resolve_claude_bin() -> str:
     return found or "claude"
 
 
+def _settings_for_backend(backend: str) -> str:
+    if backend == "win10":
+        return CLAUDE_SETTINGS_WIN10
+    if backend == "strata":
+        return CLAUDE_SETTINGS_STRATA
+    return CLAUDE_SETTINGS
+
+
 def build_claude_cmd(
     prompt: str,
     allowed_tools: str = "Read,Edit,Write,Glob,Grep,Bash",
     backend: str = "110",
 ) -> list[str]:
-    settings_path = CLAUDE_SETTINGS_WIN10 if backend == "win10" else CLAUDE_SETTINGS
+    settings_path = _settings_for_backend(backend)
     return [
         _resolve_claude_bin(),
         "--bare",
@@ -159,6 +206,155 @@ def build_claude_cmd(
         "-p",
         prompt,
     ]
+
+
+def build_tech_lead_review_cmd(prompt: str, backend: str = "110") -> list[str]:
+    """Construit la commande Claude CLI en mode Tech Lead lecture seule (aucun droit Edit/Write/Bash)."""
+    settings_path = _settings_for_backend(backend)
+    return [
+        _resolve_claude_bin(),
+        "--bare",
+        "--strict-mcp-config",
+        "--settings",
+        settings_path,
+        "--permission-mode",
+        "plan",
+        "--allowedTools",
+        "Read,Glob,Grep",
+        "--output-format",
+        "json",
+        "--no-session-persistence",
+        "-p",
+        prompt,
+    ]
+
+
+def build_tech_lead_review_prompt(
+    task: dict[str, Any],
+    diff_stat: str,
+    diff_excerpt: str,
+    verify_summary: str = "",
+) -> str:
+    """Construit le mandat du relecteur Tech Lead sans droit de modification."""
+    title = str(task.get("title") or task.get("id") or "tâche")
+    mandate = str(task.get("prompt") or "").strip()[:1500]
+    parts = [
+        f"RÔLE : Tech Lead sceptique (LECTURE SEULE). Tu n'as AUCUN droit de modifier les fichiers pour '{title}'.",
+        f"MANDAT INITIAL :\n{mandate}",
+        f"GIT DIFF --STAT :\n{diff_stat.strip() or '(aucun diff)'}",
+        f"EXTRAIT GIT DIFF (borné) :\n{diff_excerpt[:12000].strip() or '(aucun diff)'}",
+    ]
+    if verify_summary.strip():
+        parts.append(f"STATUT CI :\n{verify_summary.strip()[:1200]}")
+    parts.append(
+        "CONSIGNE : vérifie les risques (types/null, sécurité, règles AGENTS.md, régressions, duplication). "
+        "Ne modifie rien. Termine OBLIGATOIREMENT par une ligne exacte :\n"
+        "VERDICT: VALIDE\nou\nVERDICT: A_REFAIRE\n"
+        "suivie de 3 à 6 puces factuelles."
+    )
+    return "\n\n".join(parts)
+
+
+def parse_tech_lead_verdict(raw_output: str) -> dict[str, Any]:
+    """Extrait le verdict structuré d'une sortie JSON ou texte du Tech Lead."""
+    raw = (raw_output or "").strip()
+    text = raw
+    if raw:
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict) and isinstance(obj.get("result"), str):
+                text = obj["result"]
+        except Exception:
+            for line in reversed(raw.splitlines()):
+                line_s = line.strip()
+                if line_s.startswith("{") and line_s.endswith("}"):
+                    try:
+                        obj = json.loads(line_s)
+                        if isinstance(obj, dict) and isinstance(obj.get("result"), str):
+                            text = obj["result"]
+                            break
+                    except Exception:
+                        continue
+
+    match = re.search(r"VERDICT\s*:\s*(VALID[EÉ]|A_REFAIRE|À_REFAIRE|A\s+REFAIRE)\b", text, flags=re.IGNORECASE)
+    if not match:
+        return {"verdict": "inconnu", "passed": False, "summary": text[-600:].strip()}
+    token = match.group(1).upper().replace("É", "E").replace("À", "A").replace(" ", "_")
+    verdict = "valide" if token == "VALIDE" else "a_refaire"
+    return {"verdict": verdict, "passed": verdict == "valide", "summary": text[-800:].strip()}
+
+
+def run_tech_lead_review(
+    task: dict[str, Any],
+    *,
+    backend: str = "110",
+    env: dict[str, str],
+    timeout_s: int = 300,
+    verify_summary: str = "",
+) -> dict[str, Any]:
+    """Exécute la passe Tech Lead lecture seule sur le diff courant."""
+    diff_stat_proc = subprocess.run(
+        ["git", "diff", "--stat"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    diff_proc = subprocess.run(
+        ["git", "diff"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    review_prompt = build_tech_lead_review_prompt(
+        task,
+        diff_stat_proc.stdout or "",
+        (diff_proc.stdout or "")[:12000],
+        verify_summary=verify_summary,
+    )
+    cmd = build_tech_lead_review_cmd(review_prompt, backend=backend)
+    timed_out = False
+    stdout_text = ""
+    stderr_text = ""
+    rc = 1
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=max(30, int(timeout_s)),
+            check=False,
+        )
+        rc = proc.returncode
+        stdout_text = proc.stdout or ""
+        stderr_text = proc.stderr or ""
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        rc = 124
+        stdout_text = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr_text = (
+            (exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or ""))
+            + f"\n[TIMEOUT REVIEW] Dépassement du délai ({timeout_s}s)."
+        )
+
+    parsed = parse_tech_lead_verdict(stdout_text)
+    ok = (not timed_out) and rc == 0 and bool(parsed["passed"])
+    return {
+        "ok": ok,
+        "verdict": parsed["verdict"],
+        "rc": rc,
+        "timed_out": timed_out,
+        "summary": parsed["summary"],
+        "stdout": stdout_text,
+        "stderr": stderr_text,
+    }
 
 
 def extract_claude_usage(stdout: str) -> dict[str, Any]:
@@ -327,6 +523,8 @@ def run_task(
     verify_timeout_s: int = DEFAULT_VERIFY_TIMEOUT_S,
     profile: str = "",
     mesures_path: Path = DEFAULT_MESURES_PATH,
+    review_pass: bool = False,
+    review_timeout_s: int = 300,
 ) -> bool:
     tid = str(task["id"])
     DEFAULT_LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -388,6 +586,7 @@ def run_task(
 
     verify_ok = not timed_out
     verify_timed_out = False
+    verify_summary = ""
     verify_cmd = str(task.get("verify_cmd") or "").strip()
     if not timed_out and rc == 0 and verify_cmd:
         print(f"[{_now_iso()}] Vérification CI ({tid}) : {verify_cmd}", flush=True)
@@ -403,6 +602,7 @@ def run_task(
                 check=False,
             )
             verify_ok = vproc.returncode == 0
+            verify_summary = f"verify_cmd={verify_cmd} rc={vproc.returncode}\n{(vproc.stdout or '')[-500:]}"
             log_text += f"\n=== VERIFY ({verify_cmd}) RC: {vproc.returncode} ===\n"
             log_text += f"{vproc.stdout}\n{vproc.stderr}\n"
         except subprocess.TimeoutExpired as exc:
@@ -410,18 +610,44 @@ def run_task(
             verify_timed_out = True
             v_out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
             v_err = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+            verify_summary = f"verify_cmd={verify_cmd} TIMEOUT ({eff_verify_timeout}s)"
             log_text += f"\n=== VERIFY TIMEOUT ({eff_verify_timeout}s) ===\n{v_out}\n{v_err}\n"
+
+    do_review = bool(review_pass or task.get("review_pass", False))
+    review_ok = True
+    review_timed_out = False
+    review_verdict = "skipped"
+    review_summary = ""
+    if do_review and not timed_out and rc == 0 and verify_ok:
+        print(f"[{_now_iso()}] Passe Tech Lead lecture seule ({tid})...", flush=True)
+        review_res = run_tech_lead_review(
+            task,
+            backend=backend,
+            env=env,
+            timeout_s=review_timeout_s,
+            verify_summary=verify_summary,
+        )
+        review_ok = bool(review_res.get("ok"))
+        review_timed_out = bool(review_res.get("timed_out"))
+        review_verdict = str(review_res.get("verdict") or "inconnu")
+        review_summary = str(review_res.get("summary") or "")
+        log_text += (
+            f"\n=== TECH LEAD REVIEW (verdict={review_verdict}, rc={review_res.get('rc')}) ===\n"
+            f"{review_res.get('stdout', '')}\n{review_res.get('stderr', '')}\n"
+        )
 
     duree_s = round(time.monotonic() - t0, 2)
     log_file.write_text(log_text, encoding="utf-8")
 
-    ok = (not timed_out) and rc == 0 and verify_ok
-    if timed_out or verify_timed_out:
+    ok = (not timed_out) and rc == 0 and verify_ok and review_ok
+    if timed_out or verify_timed_out or review_timed_out:
         fin = "hors_delai"
     elif ok:
         fin = "ok"
     elif rc == 0 and not verify_ok:
         fin = "echec_verify"
+    elif rc == 0 and verify_ok and not review_ok:
+        fin = "rejet_tech_lead"
     else:
         fin = "plantage"
 
@@ -436,6 +662,7 @@ def run_task(
             "fin": fin,
             "exit_code": rc,
             "verify_ok": verify_ok,
+            "review_verdict": review_verdict,
             "requetes": usage_stats["requetes"],
             "entree": usage_stats["entree"],
             "sortie": usage_stats["sortie"],
@@ -457,8 +684,26 @@ def run_task(
     target_task["fin"] = fin
     target_task["exit_code"] = rc
     target_task["verify_ok"] = verify_ok
+    if do_review:
+        target_task["review_verdict"] = review_verdict
+        target_task["review_summary"] = review_summary
     target_task["log_file"] = log_file_str
     save_queue(latest_data, queue_path)
+    emit_webhook(
+        "claude_queue",
+        {
+            "event": "job_done" if ok else "job_failed",
+            "status": "ok" if ok else ("timeout" if fin == "hors_delai" else "error"),
+            "severity": "info" if ok else "warning",
+            "no_wake": True,
+            "task_id": tid,
+            "backend": backend,
+            "profile": eff_profile,
+            "duree_s": duree_s,
+            "fin": fin,
+            "message": f"{tid} ({backend}/{eff_profile}) -> {fin} en {duree_s}s",
+        },
+    )
     print(f"[{_now_iso()}] Fin tâche {tid} -> {target_task['status']} ({fin}, {duree_s}s, log: {log_file})", flush=True)
     return ok
 
@@ -495,6 +740,8 @@ def cmd_add(args: argparse.Namespace) -> int:
         new_entry["timeout_s"] = int(args.timeout)
     if getattr(args, "profile", ""):
         new_entry["model_profile"] = str(args.profile).strip()
+    if getattr(args, "review", False):
+        new_entry["review_pass"] = True
     tasks.append(new_entry)
     save_queue(q, qpath)
     print(f"Tâche '{args.id}' ajoutée à {qpath}.")
@@ -537,6 +784,11 @@ def cmd_run(args: argparse.Namespace) -> int:
                 if not st.get("reachable"):
                     print(f"Backend win10 indisponible ({st}).", file=sys.stderr)
                     return 3
+            elif args.backend == "strata":
+                st = check_strata_gpu()
+                if not st.get("reachable"):
+                    print(f"Backend strata indisponible ({st}).", file=sys.stderr)
+                    return 3
             else:
                 free = wait_for_free_slot(poll_seconds=args.poll, max_wait_seconds=args.max_wait)
                 if not free:
@@ -552,6 +804,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             timeout_s=int(getattr(args, "timeout", DEFAULT_TASK_TIMEOUT_S) or DEFAULT_TASK_TIMEOUT_S),
             profile=eff_profile,
             mesures_path=Path(getattr(args, "mesures", str(DEFAULT_MESURES_PATH))),
+            review_pass=bool(getattr(args, "review", False)),
         )
         if not args.all:
             return 0 if ok else 1
@@ -594,6 +847,7 @@ def main(argv: list[str] | None = None) -> int:
     p_add.add_argument("--verify-cmd", default="")
     p_add.add_argument("--timeout", type=int, default=0, help="Timeout dur (s) spécifique à la tâche")
     p_add.add_argument("--profile", default="", help="Profil modèle Win10 optionnel (coder/qwen3/gemma4/inkling2/qwen4)")
+    p_add.add_argument("--review", action="store_true", help="Active la passe Tech Lead lecture seule après vérification CI")
     p_add.set_defaults(func=cmd_add)
 
     p_set = sub.add_parser("set-status", help="Change le statut d'une tâche (pending/done/skipped/failed)")
@@ -602,7 +856,7 @@ def main(argv: list[str] | None = None) -> int:
     p_set.set_defaults(func=cmd_set_status)
 
     p_run = sub.add_parser("run", help="Exécute la prochaine tâche (ou toute la file avec --all)")
-    p_run.add_argument("--backend", choices=["110", "win10"], default="110", help="Backend LLM (.110 CPU H24 ou win10 RTX 3060 GPU)")
+    p_run.add_argument("--backend", choices=["110", "win10", "strata"], default="110", help="Backend LLM (.110 CPU H24, win10 :8085 ou strata :8080 RTX 3060 GPU)")
     p_run.add_argument("--profile", choices=["auto", *VALID_WIN10_PROFILES], default="coder", help="Profil modèle Win10 GPU (bascule auto via Agent_IA :5005)")
     p_run.add_argument("--all", action="store_true", help="Enchaîne toutes les tâches pending")
     p_run.add_argument("--poll", type=int, default=15, help="Intervalle (s) de vérification du slot .110")
@@ -610,6 +864,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--timeout", type=int, default=DEFAULT_TASK_TIMEOUT_S, help="Timeout dur (s) par tâche (défaut 1800)")
     p_run.add_argument("--mesures", default=str(DEFAULT_MESURES_PATH), help="Chemin du journal JSONL de mesures")
     p_run.add_argument("--stop-on-error", action="store_true", help="Arrête la file si une tâche échoue")
+    p_run.add_argument("--review", action="store_true", help="Force la passe Tech Lead lecture seule après CI")
     p_run.add_argument("--dry-run", action="store_true")
     p_run.set_defaults(func=cmd_run)
 

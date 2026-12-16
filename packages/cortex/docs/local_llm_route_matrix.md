@@ -1,6 +1,6 @@
 # Matrice de routage LLM locale (source de vérité)
 
-**Date** : 2026-09-20  
+**Date** : 2026-12-16  
 **Statut** : canonique — inventaire ≤12B abliterated (filtre [HF Ollama trending ≤12B](https://huggingface.co/models?num_parameters=min:0,max:12B&apps=ollama&sort=trending))  
 **Code** : `orchestrator/team/reason_llm.py` → `reason_route_matrix()`  
 **Audit** : `orchestrator/team/ollama_audit.py` (Atlas / admin_infra)  
@@ -57,7 +57,7 @@ Sur `.110`, ne pas lancer `ollama pull` : Ollama est volontairement arrêté; le
 
 | Hôte | Rôle | Modèles routés |
 |------|------|----------------|
-| **`.10` Turbo GPU** *(opportuniste — RTX 3060 12 Go)* | Accélération Compagnon, Visio & Gladys quand le poste Windows `.10` est allumé (`llama-server :8085/v1` CUDA, Ollama OFF sur `.10`, `--sleep-idle-seconds 300`, circuit-breaker 120 s ; installeur `tools/llama_win10/INSTALL_LLAMA_SERVER_WIN10.cmd`) | `huihui_ai/gemma-4-abliterated:E4b-qat` (`gemma4-e4b-96k:latest`, ~74,8 tok/s, 0 bug manifeste Ollama) |
+| **`.10` Turbo GPU** *(opportuniste — RTX 3060 12 Go + 32 Go DDR4-2667 dual-channel, Ollama OFF)* | **Gladys Dev Agent** : **Strata `.10:8080/v1`** (auth Bearer hors Git, circuit-breaker 120 s, kit `tools/TEST_STRATA_QWEN4_WIN10.cmd`).<br>**Compagnon & Visio** : `llama-server :8085/v1` CUDA quand lancé (`--sleep-idle-seconds 300`, installeur `tools/llama_win10/INSTALL_LLAMA_SERVER_WIN10.cmd`), fallback auto `.111:11434` si Strata occupe la GPU. | **`qwen4-35b-a3b-ud-iq3_xxs`** (128K, `24–33 tok/s` gen, `enable_thinking: false`) pour Gladys Dev Agent ; `huihui_ai/gemma-4-abliterated:E4b-qat` (`gemma4-e4b-96k:latest`, ~74,8 tok/s) pour Compagnon/Visio si `:8085` actif |
 | **110** heavy | Team REASON via `llama-server :8085/v1` (CPU only; Ollama `:11434` OFF) | Modèle unique actif `huihui_ai/qwen3-coder-abliterated:30b`, partagé entre tous les profils REASON heavy |
 | **111** light (NUC) | H24 délestage latence / **Compagnon LAB** / PNJ (`:11434`) | **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill & fallback H24 de `.10` via `LBG_OLLAMA_E4B_HOST=111`), **`prime-npc:custom`** (PNJ Tier 1), **`lfm3`** (1.7B), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
 
@@ -68,7 +68,7 @@ Déployé sur CT `.100` (`/opt/orchestrateur/.env`), validé par `packages/corte
 | Composant | Variables clés | Comportement |
 |-----------|----------------|--------------|
 | **Compagnon (`LocalLLMProvider` + `visio_stream.py`)** | `LBG_OLLAMA_TURBO_ENABLED=1`, `LBG_OLLAMA_TURBO_URL=http://192.168.0.10:8085/v1`, `LBG_OLLAMA_TURBO_PROBE_TIMEOUT_S=1.5`, `LBG_OLLAMA_TURBO_CHAT_TIMEOUT_S=45`, `LBG_OLLAMA_TURBO_COOLDOWN_S=120`, `LBG_OLLAMA_E4B_HOST=111` | Détecte automatiquement `/v1` (`llama-server`) vs Ollama : probe `/v1/models` 1,5 s, chat/stream `/v1/chat/completions`, `--sleep-idle-seconds 300` libère la VRAM pour ComfyUI. Sur erreur/timeout : circuit-breaker 120 s et bascule transparente H24 vers `.111:11434`. |
-| **Gladys Dev Agent (`gladys_agent_loop.py`)** | `LBG_GLADYS_TURBO_ENABLED=1`, `LBG_GLADYS_TURBO_URL=http://192.168.0.10:8085/v1`, `LBG_GLADYS_TURBO_MODEL`, `LBG_GLADYS_TURBO_PROBE_TIMEOUT_S=1.5`, `LBG_GLADYS_TURBO_TURN_TIMEOUT_S=60`, `LBG_GLADYS_TURBO_COOLDOWN_S=120` | Sélectionne un modèle `coder` sur `.10` uniquement si présent (et `gemma4-e4b-96k` en relais rapide si `.110` occupé) ; sinon fallback transparent vers `.110:8085` (`qwen3-coder-abliterated:30b`). |
+| **Gladys Dev Agent (`gladys_agent_loop.py`)** | `LBG_GLADYS_TURBO_ENABLED=1`, `LBG_GLADYS_TURBO_URL=http://192.168.0.10:8080/v1`, `LBG_GLADYS_TURBO_MODEL=qwen4-35b-a3b-ud-iq3_xxs`, `LBG_GLADYS_TURBO_API_KEY` *(hors Git)*, `LBG_GLADYS_TURBO_PROBE_TIMEOUT_S=1.5`, `LBG_GLADYS_TURBO_TURN_TIMEOUT_S=90`, `LBG_GLADYS_TURBO_COOLDOWN_S=120` | Sonde `/models` + `/chat/completions` avec `Authorization: Bearer` et `chat_template_kwargs: {"enable_thinking": false}` ; sélectionne `LBG_GLADYS_TURBO_MODEL` si présent sur Strata `.10:8080`, sinon fallback transparent H24 vers `.110:8085` (`qwen3-coder-abliterated:30b`). |
 
 > `.110` sans GPU : préférer **E4b/2B/9b** pour l’interactif ; **14B/12b-qat** = batch / patient. Qualité type heavy en PoC → Colab T4 (`LBG_REASON_EPHEMERAL_*`, défaut `qwen3.5-abliterated:9b`).
 

@@ -920,19 +920,11 @@ def _import_webhook_spool():
 @router.get("/webhooks/events")
 @router.get("/webhooks/events/")
 async def webhooks_events_route(
-    request: Request,
     limit: int = 30,
     source: str | None = None,
-    x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
-    x_webhook_token: str | None = Header(default=None, alias="X-Webhook-Token"),
 ):
-    """Liste les événements récents du spool webhooks 0-LLM."""
+    """Liste les événements récents du spool webhooks 0-LLM (lecture seule LAN, secrets déjà masqués)."""
     ws = _import_webhook_spool()
-    client_host = request.client.host if request.client else None
-    token = x_webhook_token or x_gladys_token
-    if not ws.verify_webhook_token(token, client_host=client_host):
-        raise HTTPException(status_code=401, detail="Token webhook invalide.")
-
     return {
         "ok": True,
         "events": ws.list_recent_events(limit=limit, source=source),

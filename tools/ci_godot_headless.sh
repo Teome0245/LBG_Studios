@@ -119,6 +119,7 @@ elif [[ "${MODE}" == "quick" ]]; then
   run_test "Persistance & Économie (SQLite WAL, auth, state)" "res://tools/db_selftest.gd"
   run_client_test "Client Prime modulaire & Inventaire DnD" "res://tools/client_modular_selftest.gd"
   run_client_test "World Terrain Builder & Scatter Procédural" "res://tools/terrain_builder_selftest.gd"
+  run_client_test "Feeling O2 (Traces sable, Surfaces, SFX, Bâtiments 3D, GLB)" "res://tools/prime_o2_feeling_selftest.gd"
 
 else
   run_test "Simulateur HubSim (combat, présence, ticks)" "res://tools/sim_selftest.gd"
@@ -152,6 +153,7 @@ else
   run_test "Pistes & Routes Procédurales & Érosion Tempête (O2)" "res://tools/trails_selftest.gd"
   run_client_test "Client Prime modulaire & Inventaire DnD" "res://tools/client_modular_selftest.gd"
   run_client_test "World Terrain Builder & Scatter Procédural" "res://tools/terrain_builder_selftest.gd"
+  run_client_test "Feeling O2 (Traces sable, Surfaces, SFX, Bâtiments 3D, GLB)" "res://tools/prime_o2_feeling_selftest.gd"
 fi
 
 TOTAL_DURATION=$(( $(date +%s) - START_TS ))

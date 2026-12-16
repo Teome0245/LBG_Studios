@@ -247,6 +247,52 @@ class GladysDevAgentTurboTests(unittest.TestCase):
         self.assertIn("Sauvé par .110", out["content"])
         self.assertGreater(gal._TURBO_COOLDOWN_UNTIL, 0.0)
 
+    @patch("httpx.AsyncClient.post")
+    @patch("httpx.AsyncClient.get")
+    @patch.dict(
+        "os.environ",
+        {
+            "LBG_GLADYS_TURBO_URL": "http://192.168.0.10:8080/v1",
+            "LBG_GLADYS_TURBO_MODEL": "qwen4-35b-a3b-ud-iq3_xxs",
+            "LBG_GLADYS_TURBO_API_KEY": "sk-test-strata",
+            "LBG_GLADYS_TURBO_ENABLED": "1",
+        },
+        clear=False,
+    )
+    def test_gladys_sends_bearer_auth_to_strata_turbo(
+        self, mock_get: MagicMock, mock_post: MagicMock
+    ) -> None:
+        r_models = MagicMock(status_code=200)
+        r_models.json.return_value = {
+            "data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]
+        }
+        mock_get.return_value = r_models
+
+        r_chat = MagicMock(status_code=200)
+        r_chat.json.return_value = {
+            "choices": [{"message": {"role": "assistant", "content": "OK Strata", "tool_calls": []}}]
+        }
+        mock_post.return_value = r_chat
+
+        out = asyncio.run(gal.run_gladys_dev_agent("Statut rapide."))
+        self.assertTrue(out["ok"])
+        self.assertTrue(out["turbo"])
+        self.assertEqual(out["provider"], "turbo_gpu_10")
+        self.assertEqual(out["model_used"], "qwen4-35b-a3b-ud-iq3_xxs")
+        self.assertEqual(mock_get.call_args.args[0], "http://192.168.0.10:8080/v1/models")
+        self.assertEqual(
+            mock_get.call_args.kwargs.get("headers"),
+            {"Authorization": "Bearer sk-test-strata"},
+        )
+        self.assertEqual(
+            mock_post.call_args.args[0],
+            "http://192.168.0.10:8080/v1/chat/completions",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs.get("headers"),
+            {"Authorization": "Bearer sk-test-strata"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-14  
+**Mis à jour** : 2026-12-16  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,74 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-07 / 2026-12-15)
+## Dernières actions réalisées (2026-12-07 / 2026-12-16)
+- **À planifier semaine prochaine (2026-12-21+)** : **`O1-GLADYS-REBOOT-AUTORUN`** (voir [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)) — fiabiliser l'automatisation complète de Gladys au reboot (`.10` `Agent_IA :5005`, `:8085`/Strata `:8087`, SSH WSL `:2222`, ComfyUI `:8188` + reconnexion auto `.143`/`.100`).
+- **Bascule LIVE Gladys Turbo CT `.100` → Strata `.10:8080` (`qwen4-35b-a3b-ud-iq3_xxs`)** :
+  * Fix Bearer auth dans `packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py` (`_resolve_gladys_turbo()` `/models` + synthèse finale) + test unitaire `test_gladys_sends_bearer_auth_to_strata_turbo` (`32/32` `compagnon_ui`, `7/7` `tools/tests/test_o1_context_and_tech_lead.py`, `ruff check` OK).
+  * `/opt/orchestrateur/.env` sur CT `.100` sauvegardé (`/opt/orchestrateur/.env.bak.20261216_143851`) puis mis à jour (`LBG_GLADYS_TURBO_URL=http://192.168.0.10:8080/v1`, `LBG_GLADYS_TURBO_MODEL=qwen4-35b-a3b-ud-iq3_xxs`, `LBG_GLADYS_TURBO_TURN_TIMEOUT_S=90`, clé Bearer sans trace Git) — `LBG_OLLAMA_TURBO_*` (`:8085`) laissé inchangé pour la visio.
+  * Déploiement atomique `deploy_compagnon_100.sh --smoke` **OK** (`package_sha=b86692caeadd26f9…`) + smoke LIVE `POST http://192.168.0.100:5174/api/ask` (`agent="code"`, `conversation_id="smoke-strata-1"`) **PASS en `26,89 s`** (`provider=turbo_gpu_10`, `model_used=qwen4-35b-a3b-ud-iq3_xxs`, `turbo=True`, appel outil `list_dir` exécuté en `43 ms` + synthèse `9,39 s`) + webhook QG `deploy_o1` émis.
+- **Benchmark LIVE Strata `.10:8080` + RAM Win `.10` optimisée (`16+16 Go dual-channel @ 2667 MHz`)** :
+  * `qwen4-35b-a3b-ud-iq3_xxs` (128K, `3984` experts en VRAM RTX 3060) : **`24,1–33,6 tok/s`** en génération (vs `18,6–23,8 tok/s` avant sur `llama-server` en RAM `2133 MHz` asymétrique), **JSON strict OK** (`10,04 s`), **`4/4` code** dès qu'on passe `enable_thinking: false` (`9,85 s`, `26,5 tok/s`) ou `max_tokens=1024` (`28,86 s`, `33,6 tok/s`) — sous `max_tokens=280` avec thinking actif par défaut, `0/4` car le raisonnement consomme les 280 tokens. Règle pare-feu `Strata LLM LAN 8080` ajoutée sur `.10`.
+
+- 169. **O1 Câblage Strata GPU `.10:8080` + O2 Bâtiments Émergents 3D Architecturés & Selftest CI + Patch `.246:8080`** :
+    - **O1 Strata GPU (`tools/claude_queue_runner.py`, `gladys_agent_loop.py`, `~/.claude/settings-strata.json` hors repo)** :
+      * Ajout de `--backend strata` (`check_strata_gpu()`, `_settings_for_backend()`) dans `claude_queue_runner.py` et support Bearer `LBG_GLADYS_TURBO_API_KEY` (`_gladys_turbo_headers()`) dans `gladys_agent_loop.py`.
+      * Constat empirique sur Strata `/v1/messages` : `thinking` actif par défaut + prefill système `claude` (~15k tokens à 11 tok/s) dépasse 180 s à froid, tandis que `/v1/chat/completions` avec `enable_thinking: false` répond proprement en **28–49 s** sur diff complet.
+    - **O2 Prime Client (`world_ground_3d.gd`, `packages/prime-client/tools/prime_o2_feeling_selftest.gd`, `tools/ci_godot_headless.sh`)** :
+      * `set_emergent_buildings_3d` enrichi en **4 archétypes 3D architecturés** à matériaux partagés (`_emergent_mats` : `adobe_house`, `craft_workshop`, `merchant_stall`, `harvester_outpost`) + `get_emergent_buildings_3d_count()`.
+      * Nouveau selftest `prime_o2_feeling_selftest.gd` intégré à `ci_godot_headless.sh` (`5 surfaces + 4 archétypes 3D + 8 WAV + 5 GLB` **PASS en 2 s**).
+    - **Validation & Déploiement LIVE** :
+      * `ruff check .` **All checks passed!**, `10/10` (`test_o1_context_and_tech_lead.py` `7/7` + `test_studio_video_pipelines.py` `3/3`), `33/33` `compagnon_ui`, `154/154` `backend/tests`, `world_ground_3d.gd --check-only` OK, `ci_godot_headless.sh --quick` **PASS** (12 s).
+      * Revue Tech Lead Strata GPU (`.10:8080`, `enable_thinking=False`, `49,6 s`) : Types/Null, Sécurité/Robustesse, Duplication (`_get_emergent_mat`/`_add_emergent_part`) et Régressions tous **OK** (sortie tronquée à `700` tokens avant la ligne `VERDICT`).
+      * Patch `prime-client` publié LIVE sur `.246:8080` (`version=2026-12-16T14:13:50Z`, `351` fichiers, HTTP 200 vérifié) + webhooks `prime_patch` & `strata_tech_lead` émis.
+
+- 168. **Plan de route Veille Vidéos exécuté (Lots O1 Gladys → O2 Prime → Studio Vidéo) & Acquittement `RELAY_HANDOFF.md`** :
+    - **Lot 0 — Relais & Plan de route (`docs/RELAY_HANDOFF.md`, `docs/SUJETS_OUVERTS.md`)** :
+      * Validation `spring_bone_solver.gd` (`--check-only` OK, `test_lot2_slots_and_physics.gd` PASS) et acquittement `ack-handoff` (`REVIEWED`).
+      * Plan de route `O1 → O2 → Studio → O4` ajouté dans `docs/SUJETS_OUVERTS.md`.
+    - **Lot 1 — O1 Gladys (`gladys_agent_loop.py`, `claude_queue_runner.py`, `tools/llama_win10/`)** :
+      * Compaction précoce 58 % (`compute_compact_budget_chars`, prise en compte `tools_chars` et `context_tokens`, préservation `system` + dernier tour KV-cache) pour éviter la falaise des 60 % de prefill.
+      * Passe **Tech Lead lecture seule** (`build_tech_lead_review_cmd` avec `--permission-mode plan --allowedTools Read,Glob,Grep`, `parse_tech_lead_verdict`, `run_tech_lead_review`, statut `rejet_tech_lead`, flags `--review` sur `add`/`run`).
+      * Kit test **Strata + MTP OFF** Win `.10` (`install_strata_qwen4_win10.ps1`, `TEST_STRATA_QWEN4_WIN10.cmd`, port isolé `:8087`, détection RAM single/dual-channel `Win32_PhysicalMemory`, pack `balanced`, `--mtp off`).
+    - **Lot 2 — O2 Prime (`world_ground_3d.gd`, `client_net_world.gd`, `swg_audio_synthesizer.gd`, `main.gd`, `tools/generate_prime_procedural_sfx.py`, `tools/optimize_prime_glbs.py`)** :
+      * Traces persistantes dans le sable (`SandFootprintTracks`, `MultiMeshInstance3D` ring buffer 160 empreintes avec fondu progressif) + physique/friction par surface (`plaza`, `packed_road`, `caravan_track`, `rock`, `sand`) indexée sur `/v1/world/trails`.
+      * Générateur Python 0 dépendance de **8 WAV PCM16 mono 22050 Hz** (`packages/prime-client/assets/audio/sfx/`, `429,3 Ko` : pas sable/roche/route + vent désert + ambiance colonie bouclables) et lecteur RIFF sans dépendance `.import` dans `SwgAudioSynthesizer` (`play_footstep`, `set_desert_ambience`).
+      * Batch sécurisé `gltfpack -noq -kn -ke` avec garde-fou `GLTFDocument` Godot (`--verify-godot`) sur `packages/prime-client/assets/models/*.glb` : **5/5 modèles validés et réduits de `402 600` → `269 060` octets (`-33,17 %`)**.
+    - **Lot 3 — Studio Vidéo (`gladys_cinematic_pipeline.py`, `game_to_real_pipeline.py`, `remotion_studio/`, `remotion_director.py`)** :
+      * Pipeline 3D → Live-Action (`build_wan_vace_flf_workflow` + `game_to_real_pipeline.py`, First-Last-Frame Wan 2.1 VACE pour `.10:8188`).
+      * Gabarit Remotion `remotion_studio/` (`PrimeWorldPulsePortrait` / `PrimeWorldPulseLandscape`) + `remotion_director.py` (stats live `.246:8787` avec fallback + commande `claude -p` locale 0 €).
+    - **Validation globale CI & Déploiement LIVE (O1 `.100`, O2 `.246:8080`, Studio `.10:8188` & `.110:8085`)** :
+      * `ruff check .` **All checks passed!**, `13/13` pytest (`test_o1_context_and_tech_lead.py`, `test_studio_video_pipelines.py`, `test_gladys_v2v_consistency.py`), `33/33` pytest `compagnon_ui` (`test_gladys_agent.py`, `test_gladys_visual_and_queue.py`), `154/154` `backend/tests` PASS.
+      * `--check-only` OK sur les 4 scripts `prime-client` modifiés + smoke runtime `PRIME_O2_SMOKE_OK` + `test_lot2_slots_and_physics.gd` PASS + `ci_godot_headless.sh --quick` **PASS** (10 s).
+      * **O1 LIVE CT `.100`** (`deploy_compagnon_100.sh --smoke`) : `version=1.0.0+a1e23b2`, `package_sha=ae43878eb3bec206…`, UI `:5174` + API `:3000/health` + `character` + `tts` OK ; wrapper `tools/TEST_STRATA_QWEN4_WIN10.cmd` vérifié en dry-run via `win10_run_lbg_script` ; requête LIVE `POST .100:5174/api/ask` (`agent=code` → `gladys_dev_agent` / `turbo_gpu_10` `.10:8085` en `49,26 s`, `ok: true`) ; 4 webhooks 0-LLM (`deploy_o1`, `prime_patch`, `comfyui`, `remotion_studio`) vérifiés dans `GET /api/webhooks/events`.
+      * **O2 LIVE Patch `.246:8080`** : manifeste `2026-12-15T22:33:18Z` (`350` fichiers) synchronisé sur `.246:/home/lbg/lbg-client-patches/patches/prime/` et vérifié HTTP 200 (`manifest.json`, `world_ground_3d.gd`, `step_sand_01.wav`, `alien_beast_crawler.glb`).
+      * **Studio Vidéo LIVE (`.10:8188` + Remotion + `.110:8085`)** :
+        - Capture 3D `transfert_temp/g2r_start_portrait.png` (`384×672`) → cible live-action Canny `transfert_temp/g2r_end_real.png` → morphing Wan 2.1 VACE FLF `transfert_temp/game_to_real_pilot/morph_vace_raw.mp4` (`384×672`, `16 fps`, `1,56 s`, `174 Ko`) + planche `preview_transition.jpg` validée visuellement.
+        - Rendu Remotion LIVE `transfert_temp/prime_world_pulse_portrait.mp4` (`1080×1920`, `30 fps`, `10,0 s`, `570 Ko`, stats live `.246:8787` `J+268`, `310 PNJ`, `8 colonies`, `96 bât.`, `1411 pistes`) + `prime_world_pulse_preview.jpg` validé visuellement.
+        - Revue **Tech Lead lecture seule 0 € (`claude -p` `.110:8085`)** sur `PrimeWorldPulse.tsx` + `props.json` : **`VERDICT: VALIDE`** (3 tours, `0 modification`).
+
+- 167. **O1 Gladys REA (`rea_analyze`) + Montage SMB `/mnt/win10_j` + Avatar Studio 3D v2 Lots 1 → 5 (`packages/avatar-studio-godot/`)** :
+    - **REA & Montage RO `.143`** : intégration `morluto/rea@6.7.0` via `tools/gladys_rea_bridge.py` (`rea_runner.sh`, allowlist strict O1 lecture seule) + outil Gladys `rea_analyze` (`gladys_dev_tools.py`, `gladys_agent_loop.py`, `route_turn.py`, `router_prompts.py`) + montage CIFS permanent lecture seule `//192.168.0.10/j$` → `/mnt/win10_j` (`x-systemd.automount`).
+    - **Spécification & Runner (`docs/SPEC_AVATAR_STUDIO_3D_V2.md`, `tools/claude_queue_runner.py`)** : spec clean-room 5 lots + fix résolution `claude`/`PATH` sous systemd.
+    - **Avatar Studio 3D v2 — Lots 1 à 5 implémentés et validés lot par lot** :
+      * **Lot 1** : `pose_sequencer.gd`, `vrma_bvh_importer.gd`, extension `custom_pose_loader.gd` (`coupled_poses`), `test_lot1_pose_sequencer.gd` (`load_sequence`, `play_sequence`, `blend_pose`, `set_actor_look_at`, `import_motion`).
+      * **Lot 2** : `interaction_slot_manager.gd`, `spring_bone_solver.gd`, slots sur `prop_runtime_loader.gd` + `stage_set_builder.gd` (8 décors), `test_lot2_slots_and_physics.gd` (`list_slots`, `assign_actor_slot`, `release_actor_slot`, `set_spring_physics`).
+      * **Lot 3** : `avatar_morph_controller.gd`, `wardrobe_manager.gd`, `test_lot3_cas_v2.gd` (`list_morphs`, `set_morphs`, `equip_item`, `unequip_item`, `set_material_params`, `save_avatar_profile`, `load_avatar_profile`).
+      * **Lot 4** : `camera_director.gd`, `postfx_lighting_manager.gd`, `test_lot4_camera_postfx.gd` (`set_timeline_keyframe`, `play_timeline`, `set_dof`, `apply_lighting_preset`, `render_shot_list`).
+      * **Lot 5** : `actor_behavior_controller.gd`, `sandbox_director.gd`, `test_lot5_sandbox_director.gd` (`set_sandbox_mode`, `set_actor_goal`, `set_actor_mood`, `speak_line`, `run_scenario`).
+    - **Validation globale** : `--check-only` 0 erreur, `test_avatar_studio_headless.gd` + `test_lot1..lot5` (`6/6` **PASS**), `bash tools/ci_godot_headless.sh --quick` **PASS** (10 s).
+
+- 166. **O1 Gladys : Câblage Producteurs Webhooks 0-LLM & Vue QG `AgentsLivePanel.vue` (Déployé LIVE `.100`)** :
+    - **Émetteur best-effort (`tools/gladys_webhook_emit.py`)** : POST non bloquant vers `.100:5174/api/webhooks/{source}` (`X-Gladys-Hops`, `X-Gladys-Token`/`X-Webhook-Token` lus depuis `gladys_dev_worker.env` / env) + CLI directe.
+    - **Producteurs câblés (0 token LLM)** :
+      * `tools/nocturnal_gladys_auditor.py` (fix `REPO_ROOT` dynamique → émet `nocturnal_audit` `critical`/`warning`/`info` selon nœuds LAN et Ruff).
+      * `tools/claude_queue_runner.py` (émet `claude_queue` `job_done`/`job_failed` en fin de tâche).
+      * `tools/gladys_v2v_full_clip.py` (émet `comfyui` `batch_done`/`v2v_error`).
+    - **QG Compagnon (`core.py`, `src/lib/webhooksFeed.js`, `useAgentsLive.js`, `AgentsLivePanel.vue`)** :
+      * `GET /webhooks/events` ouvert en lecture seule LAN (secrets déjà masqués dans le spool, `POST` strictement protégé par token).
+      * Section **« Webhooks 0-LLM »** avec compteurs, pastilles sévérité, filtres par source et 6 derniers événements.
+    - **Validation & Déploiement LIVE `.100`** : `ruff check .` **All checks passed!**, `17/17` pytest (`test_gladys_webhook_emit.py`, `test_webhook_spool.py`, `test_gladys_visual_and_queue.py`) PASS, `154/154` `backend/tests` PASS, `5/5` Node tests PASS, `vite build` OK, `deploy_compagnon_100.sh --smoke` **PASS** (`package_sha=c01f75820ecf10a8…`), et smoke E2E `gladys_webhook_emit.py smoke_test` → `GET /api/webhooks/events` **HTTP 200** OK.
+
 - 165. **O2 `prime-client` : Intégration Globe 3D interactif dans `Ctrl+M` (`PlanetMapPanel` ↔ `PlanetGlobe3D`) & Publication Patch `.246:8080`** :
     - **Nouveau composant `packages/prime-client/scripts/planet_globe_3d.gd` (`class_name PlanetGlobe3D`)** :
       * `SubViewportContainer` avec `own_world_3d = true` et `render_target_update_mode = UPDATE_DISABLED` quand fermé ou en mode 2D (**0 coût** hors mode Globe 3D), compatible `GL Compatibility`.

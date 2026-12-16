@@ -1,0 +1,21 @@
+{
+  "name": "lbg-prime-remotion-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gabarit motion design Remotion pour devlogs et stats live Scrapaltai (pilote par claude -p local 0 EUR)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:portrait": "remotion render src/index.ts PrimeWorldPulsePortrait out/prime_pulse_portrait.mp4 --props=props.json",
+    "render:landscape": "remotion render src/index.ts PrimeWorldPulseLandscape out/prime_pulse_landscape.mp4 --props=props.json"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.240"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.240",
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2"
+  }
+}
