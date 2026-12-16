@@ -10,6 +10,9 @@
 
 ## Dernières actions réalisées (2026-12-07 / 2026-12-16)
 - **À planifier semaine prochaine (2026-12-21+)** : **`O1-GLADYS-REBOOT-AUTORUN`** (voir [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)) — fiabiliser l'automatisation complète de Gladys au reboot (`.10` `Agent_IA :5005`, `:8085`/Strata `:8087`, SSH WSL `:2222`, ComfyUI `:8188` + reconnexion auto `.143`/`.100`).
+- **O1 Studio 3D — Garde-robe modulaire Lia (`O-LIA-WARDROBE`, clos)** :
+  * `packages/avatar-studio-godot/scripts/wardrobe_manager.gd` + `studio_main.gd` + `tests/test_lot3_cas_v2.gd` : 6 pièces techwear carbone + LED cyan (`builtin:cyber_visor`, `tech_collar`, `shoulder_rig`, `holo_wrist`, `utility_belt`, `studio_headset`), 4 presets (`android_raw` pour Drop 21h30, `techwear_cyber`, `studio_engineer`, `stealth_night`), actions distantes `list_wardrobe_presets` / `apply_wardrobe_preset`.
+  * Validation Godot `--check-only` OK, `test_lot3_cas_v2.gd` **PASS**, `ci_godot_headless.sh --quick` **PASS** (11 s).
 - **Bascule LIVE Gladys Turbo CT `.100` → Strata `.10:8080` (`qwen4-35b-a3b-ud-iq3_xxs`)** :
   * Fix Bearer auth dans `packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py` (`_resolve_gladys_turbo()` `/models` + synthèse finale) + test unitaire `test_gladys_sends_bearer_auth_to_strata_turbo` (`32/32` `compagnon_ui`, `7/7` `tools/tests/test_o1_context_and_tech_lead.py`, `ruff check` OK).
   * `/opt/orchestrateur/.env` sur CT `.100` sauvegardé (`/opt/orchestrateur/.env.bak.20261216_143851`) puis mis à jour (`LBG_GLADYS_TURBO_URL=http://192.168.0.10:8080/v1`, `LBG_GLADYS_TURBO_MODEL=qwen4-35b-a3b-ud-iq3_xxs`, `LBG_GLADYS_TURBO_TURN_TIMEOUT_S=90`, clé Bearer sans trace Git) — `LBG_OLLAMA_TURBO_*` (`:8085`) laissé inchangé pour la visio.

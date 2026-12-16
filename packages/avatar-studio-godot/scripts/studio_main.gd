@@ -3255,6 +3255,17 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 		"unequip_item":
 			return _wardrobe.unequip_item(_resolve_actor_key(cmd), String(cmd.get("slot", "head")))
 
+		"list_wardrobe_presets":
+			return _wardrobe.list_wardrobe_presets()
+
+		"apply_wardrobe_preset":
+			var aid: String = _resolve_actor_key(cmd)
+			return _wardrobe.apply_wardrobe_preset(
+				aid,
+				_resolve_actor_handle(aid),
+				String(cmd.get("preset", "techwear_cyber"))
+			)
+
 		"set_material_params":
 			var aid: String = _resolve_actor_key(cmd)
 			var p_dict: Dictionary = cmd.get("params", {}) if cmd.get("params") is Dictionary else {}

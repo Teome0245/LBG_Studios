@@ -107,5 +107,53 @@ func _run_all() -> void:
 		DirAccess.remove_absolute(saved_path)
 	print("[+] Profil CAS v2 save/load aller-retour validé")
 
+	# 4. Garde-robe modulaire Lia (O-LIA-WARDROBE)
+	var presets_res: Dictionary = wm.list_wardrobe_presets()
+	var presets_map: Dictionary = presets_res.get("presets", {})
+	if not bool(presets_res.get("ok", false)) or presets_map.size() < 4:
+		_fail("list_wardrobe_presets invalide: %s" % str(presets_res))
+		return
+	for expected_preset in ["android_raw", "techwear_cyber", "studio_engineer", "stealth_night"]:
+		if not presets_map.has(expected_preset):
+			_fail("Preset manquant: " + expected_preset)
+			return
+
+	var techwear_kinds: Array[String] = [
+		"builtin:cyber_visor",
+		"builtin:tech_collar",
+		"builtin:shoulder_rig",
+		"builtin:holo_wrist",
+		"builtin:utility_belt",
+		"builtin:studio_headset",
+	]
+	for kind in techwear_kinds:
+		var acc: Node3D = _WardrobeMgr._build_builtin_accessory(kind)
+		if acc == null:
+			_fail("Accessoire null pour " + kind)
+			return
+		var meshes: Array[Node] = acc.find_children("*", "MeshInstance3D", true, false)
+		acc.queue_free()
+		if meshes.is_empty():
+			_fail("Aucun MeshInstance3D pour " + kind)
+			return
+
+	var ap_tech: Dictionary = wm.apply_wardrobe_preset("lia", h, "techwear_cyber")
+	var tech_slots: Array = ap_tech.get("equipped_slots", [])
+	if not bool(ap_tech.get("ok", false)) or tech_slots.size() != 4:
+		_fail("apply_wardrobe_preset techwear_cyber invalide: %s" % str(ap_tech))
+		return
+
+	var ap_raw: Dictionary = wm.apply_wardrobe_preset("lia", h, "android_raw")
+	var raw_slots: Array = ap_raw.get("equipped_slots", [])
+	if not bool(ap_raw.get("ok", false)) or not raw_slots.is_empty():
+		_fail("apply_wardrobe_preset android_raw invalide: %s" % str(ap_raw))
+		return
+
+	var ap_bad: Dictionary = wm.apply_wardrobe_preset("lia", h, "inexistant")
+	if bool(ap_bad.get("ok", true)):
+		_fail("Preset inconnu aurait dû échouer: %s" % str(ap_bad))
+		return
+	print("[+] Garde-robe modulaire Lia (6 pièces techwear + 4 presets) validée")
+
 	print("PASS: Lot 3 CAS v2 Morphs & Wardrobe OK")
 	quit(0)

@@ -5,6 +5,56 @@ extends RefCounted
 const VALID_SLOTS: Array[String] = ["head", "neck", "chest", "leftHand", "rightHand", "hips"]
 const VALID_ZONES: Array[String] = ["skin", "hair", "outfit", "accent"]
 
+const LIA_WARDROBE_PRESETS: Dictionary = {
+	"android_raw": {
+		"label": "Androïde brut (Drop 21h30)",
+		"description": "Peau cybernétique cyan brute sans équipement",
+		"slots": {},
+		"materials": {
+			"outfit": {"albedo_color": "#0d1824", "roughness": 0.25, "metallic": 0.65, "emission_energy": 0.9, "emission_color": "#0de6ff"},
+			"accent": {"albedo_color": "#0de6ff", "emission_energy": 1.8, "emission_color": "#0de6ff"},
+		},
+	},
+	"techwear_cyber": {
+		"label": "Techwear Cyber LBG",
+		"description": "Harnais ouvert carbone + visière et col LED cyan laissant apparaître la peau cybernétique",
+		"slots": {
+			"head": "builtin:cyber_visor",
+			"neck": "builtin:tech_collar",
+			"chest": "builtin:shoulder_rig",
+			"hips": "builtin:utility_belt",
+		},
+		"materials": {
+			"outfit": {"albedo_color": "#12161f", "roughness": 0.45, "metallic": 0.40, "emission_energy": 1.1, "emission_color": "#0de6ff"},
+		},
+	},
+	"studio_engineer": {
+		"label": "Ingénieure Studio",
+		"description": "Micro-casque LBG, harnais léger et holo-console poignet",
+		"slots": {
+			"head": "builtin:studio_headset",
+			"chest": "builtin:shoulder_rig",
+			"leftHand": "builtin:holo_wrist",
+			"hips": "builtin:utility_belt",
+		},
+		"materials": {
+			"outfit": {"albedo_color": "#1b2230", "roughness": 0.50, "metallic": 0.25, "emission_energy": 0.7, "emission_color": "#0de6ff"},
+		},
+	},
+	"stealth_night": {
+		"label": "Stealth Nocturne",
+		"description": "Carbone mat discret et accents cyan tamisés",
+		"slots": {
+			"head": "builtin:cyber_visor",
+			"neck": "builtin:tech_collar",
+			"rightHand": "builtin:holo_wrist",
+		},
+		"materials": {
+			"outfit": {"albedo_color": "#0a0c10", "roughness": 0.65, "metallic": 0.30, "emission_energy": 0.35, "emission_color": "#09a8cc"},
+		},
+	},
+}
+
 var _equipped: Dictionary = {} # actor_id -> Dictionary(slot -> {meta, attachment_node})
 var _materials: Dictionary = {} # actor_id -> Dictionary(zone -> params)
 var _mesh_vis: Dictionary = {} # actor_id -> Dictionary(mesh_name -> bool)
@@ -20,6 +70,22 @@ static func _to_vec3(raw: Variant) -> Vector3:
 	return Vector3.ZERO
 
 
+static func _add_acc_part(
+	parent: Node3D,
+	mesh: Mesh,
+	mat: Material,
+	pos: Vector3,
+	rot_deg: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
 static func _build_builtin_accessory(kind: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Acc_" + kind.replace(":", "_")
@@ -27,51 +93,118 @@ static func _build_builtin_accessory(kind: String) -> Node3D:
 	gold.albedo_color = Color(0.92, 0.74, 0.28)
 	gold.metallic = 0.85
 	gold.roughness = 0.22
+	var carbon := StandardMaterial3D.new()
+	carbon.albedo_color = Color(0.08, 0.09, 0.12)
+	carbon.metallic = 0.35
+	carbon.roughness = 0.45
 	var neon := StandardMaterial3D.new()
 	neon.albedo_color = Color(0.05, 0.90, 1.0)
 	neon.emission_enabled = true
 	neon.emission = Color(0.05, 0.90, 1.0)
 	neon.emission_energy_multiplier = 2.2
+	var visor_mat := StandardMaterial3D.new()
+	visor_mat.albedo_color = Color(0.05, 0.90, 1.0, 0.48)
+	visor_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	visor_mat.emission_enabled = true
+	visor_mat.emission = Color(0.05, 0.90, 1.0)
+	visor_mat.emission_energy_multiplier = 1.6
 
 	match kind:
 		"builtin:glasses":
 			for sx in [-0.032, 0.032]:
-				var lens := MeshInstance3D.new()
 				var bx := BoxMesh.new()
 				bx.size = Vector3(0.052, 0.026, 0.008)
-				lens.mesh = bx
-				lens.position = Vector3(sx, 0.04, 0.11)
-				lens.material_override = neon
-				root.add_child(lens)
+				_add_acc_part(root, bx, neon, Vector3(sx, 0.04, 0.11))
 		"builtin:crown":
-			var ring := MeshInstance3D.new()
 			var tor := TorusMesh.new()
 			tor.inner_radius = 0.075
 			tor.outer_radius = 0.095
-			ring.mesh = tor
-			ring.position = Vector3(0.0, 0.16, 0.0)
-			ring.material_override = gold
-			root.add_child(ring)
+			_add_acc_part(root, tor, gold, Vector3(0.0, 0.16, 0.0))
 		"builtin:necklace":
-			var neck := MeshInstance3D.new()
-			var tor := TorusMesh.new()
-			tor.inner_radius = 0.065
-			tor.outer_radius = 0.082
-			neck.mesh = tor
-			neck.position = Vector3(0.0, 0.02, 0.01)
-			neck.material_override = gold
-			root.add_child(neck)
+			var tor_n := TorusMesh.new()
+			tor_n.inner_radius = 0.065
+			tor_n.outer_radius = 0.082
+			_add_acc_part(root, tor_n, gold, Vector3(0.0, 0.02, 0.01))
+		"builtin:cyber_visor":
+			var frame := BoxMesh.new()
+			frame.size = Vector3(0.145, 0.016, 0.045)
+			_add_acc_part(root, frame, carbon, Vector3(0.0, 0.055, 0.105))
+			var shield := BoxMesh.new()
+			shield.size = Vector3(0.138, 0.036, 0.012)
+			_add_acc_part(root, shield, visor_mat, Vector3(0.0, 0.040, 0.122))
+			for sx in [-0.074, 0.074]:
+				var temple := BoxMesh.new()
+				temple.size = Vector3(0.010, 0.016, 0.090)
+				_add_acc_part(root, temple, carbon, Vector3(sx, 0.050, 0.065))
+		"builtin:tech_collar":
+			var collar := CylinderMesh.new()
+			collar.top_radius = 0.072
+			collar.bottom_radius = 0.082
+			collar.height = 0.048
+			_add_acc_part(root, collar, carbon, Vector3(0.0, 0.018, 0.0))
+			var led_ring := TorusMesh.new()
+			led_ring.inner_radius = 0.069
+			led_ring.outer_radius = 0.075
+			_add_acc_part(root, led_ring, neon, Vector3(0.0, 0.041, 0.0))
+		"builtin:shoulder_rig":
+			for sx in [-0.175, 0.175]:
+				var pad := BoxMesh.new()
+				pad.size = Vector3(0.085, 0.028, 0.115)
+				_add_acc_part(root, pad, carbon, Vector3(sx, 0.115, 0.0), Vector3(0.0, 0.0, -12.0 * signf(sx)))
+				var strap := BoxMesh.new()
+				strap.size = Vector3(0.022, 0.120, 0.095)
+				_add_acc_part(root, strap, carbon, Vector3(sx * 0.65, 0.060, 0.0))
+			var spine_mod := BoxMesh.new()
+			spine_mod.size = Vector3(0.070, 0.140, 0.028)
+			_add_acc_part(root, spine_mod, carbon, Vector3(0.0, 0.050, -0.105))
+			var spine_led := BoxMesh.new()
+			spine_led.size = Vector3(0.014, 0.105, 0.010)
+			_add_acc_part(root, spine_led, neon, Vector3(0.0, 0.052, -0.118))
+		"builtin:holo_wrist":
+			var cuff := CylinderMesh.new()
+			cuff.top_radius = 0.036
+			cuff.bottom_radius = 0.038
+			cuff.height = 0.055
+			_add_acc_part(root, cuff, carbon, Vector3(0.0, 0.0, 0.0))
+			var screen := BoxMesh.new()
+			screen.size = Vector3(0.048, 0.032, 0.008)
+			_add_acc_part(root, screen, neon, Vector3(0.0, 0.0, 0.042), Vector3(-18.0, 0.0, 0.0))
+		"builtin:utility_belt":
+			var belt := CylinderMesh.new()
+			belt.top_radius = 0.128
+			belt.bottom_radius = 0.132
+			belt.height = 0.044
+			_add_acc_part(root, belt, carbon, Vector3(0.0, 0.020, 0.0))
+			var buckle := BoxMesh.new()
+			buckle.size = Vector3(0.054, 0.032, 0.014)
+			_add_acc_part(root, buckle, neon, Vector3(0.0, 0.020, 0.134))
+			for sx in [-0.136, 0.136]:
+				var pouch := BoxMesh.new()
+				pouch.size = Vector3(0.026, 0.058, 0.068)
+				_add_acc_part(root, pouch, carbon, Vector3(sx, 0.010, 0.012))
+		"builtin:studio_headset":
+			var band := TorusMesh.new()
+			band.inner_radius = 0.088
+			band.outer_radius = 0.098
+			_add_acc_part(root, band, carbon, Vector3(0.0, 0.110, -0.010), Vector3(90.0, 0.0, 0.0))
+			for sx in [-0.096, 0.096]:
+				var cup := CylinderMesh.new()
+				cup.top_radius = 0.028
+				cup.bottom_radius = 0.028
+				cup.height = 0.020
+				_add_acc_part(root, cup, carbon, Vector3(sx, 0.035, 0.0), Vector3(0.0, 0.0, 90.0))
+			var boom := BoxMesh.new()
+			boom.size = Vector3(0.006, 0.006, 0.095)
+			_add_acc_part(root, boom, carbon, Vector3(-0.082, 0.005, 0.048), Vector3(12.0, -25.0, 0.0))
+			var mic_tip := BoxMesh.new()
+			mic_tip.size = Vector3(0.012, 0.012, 0.016)
+			_add_acc_part(root, mic_tip, neon, Vector3(-0.058, -0.005, 0.092))
 		_:
-			var badge := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = 0.04
 			cyl.bottom_radius = 0.04
 			cyl.height = 0.012
-			badge.mesh = cyl
-			badge.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-			badge.position = Vector3(0.06, 0.04, 0.11)
-			badge.material_override = neon
-			root.add_child(badge)
+			_add_acc_part(root, cyl, neon, Vector3(0.06, 0.04, 0.11), Vector3(90.0, 0.0, 0.0))
 	return root
 
 
@@ -327,6 +460,63 @@ func get_actor_wardrobe(actor_id: String) -> Dictionary:
 		"equipped": eq_meta,
 		"materials": _materials.get(actor_id, {}),
 		"mesh_visibility": _mesh_vis.get(actor_id, {}),
+	}
+
+
+func list_wardrobe_presets() -> Dictionary:
+	var presets_out: Dictionary = {}
+	for key in LIA_WARDROBE_PRESETS.keys():
+		var spec: Dictionary = LIA_WARDROBE_PRESETS[key]
+		presets_out[String(key)] = {
+			"label": String(spec.get("label", key)),
+			"description": String(spec.get("description", "")),
+			"slots": (spec.get("slots", {}) as Dictionary).duplicate(true),
+		}
+	return {"ok": true, "presets": presets_out}
+
+
+func apply_wardrobe_preset(
+	actor_id: String,
+	h: VrmRuntimeLoader.AvatarHandle,
+	preset_name: String
+) -> Dictionary:
+	var aid: String = actor_id.strip_edges()
+	var preset_key: String = preset_name.strip_edges()
+	if aid == "":
+		return {"ok": false, "error": "actor_id requis"}
+	if not LIA_WARDROBE_PRESETS.has(preset_key):
+		return {"ok": false, "error": "preset inconnu: " + preset_key}
+
+	for sl in VALID_SLOTS:
+		unequip_item(aid, sl)
+
+	var spec: Dictionary = LIA_WARDROBE_PRESETS[preset_key]
+	var mats_raw: Variant = spec.get("materials", {})
+	if mats_raw is Dictionary:
+		var mats_map: Dictionary = mats_raw as Dictionary
+		for zone in mats_map.keys():
+			if mats_map[zone] is Dictionary:
+				set_material_params(aid, h, String(zone), (mats_map[zone] as Dictionary).duplicate(true))
+
+	var equipped_slots: Array[String] = []
+	var slots_raw: Variant = spec.get("slots", {})
+	if slots_raw is Dictionary:
+		var slots_map: Dictionary = slots_raw as Dictionary
+		for sl in slots_map.keys():
+			var asset_path: String = String(slots_map[sl]).strip_edges()
+			if asset_path == "":
+				continue
+			var eq_res: Dictionary = equip_item(aid, h, String(sl), asset_path)
+			if not bool(eq_res.get("ok", false)):
+				return eq_res
+			equipped_slots.append(String(sl))
+
+	return {
+		"ok": true,
+		"actor_id": aid,
+		"preset": preset_key,
+		"label": String(spec.get("label", preset_key)),
+		"equipped_slots": equipped_slots,
 	}
 
 

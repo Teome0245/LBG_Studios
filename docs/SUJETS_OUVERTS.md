@@ -23,7 +23,7 @@ _O1-VEILLE-CTX-TECHLEAD-STRATA, O2-PRIME-FEELING-AUDIO-GLB et O1-STUDIO-GAME2REA
 
 ### O1 — Studio Content & Incarnation Lia (Garde-robe Modulaire)
 
-- **O-LIA-WARDROBE** : Conception d'une garde-robe modulaire pour Lia (techwear cyberpunk / ingénieure LBG Studios) pouvant habiller son modèle 3D tout en révélant sa peau cybernétique cyan selon les besoins des vidéos et thématiques de production. (Drop de 21h30 maintenu en androïde brut).
+_O-LIA-WARDROBE clos le 2026-12-16._
 
 ### O1 — Feeling Compagnon / présence
 
@@ -73,6 +73,7 @@ _Aucun sujet ouvert — O-UX-DND clos 2026-10-14._
 
 | ID | Sujet | Clos |
 |----|--------|------|
+| O-LIA-WARDROBE | Garde-robe modulaire techwear Lia (`WardrobeManager` + presets CAS v2) | **2026-12-16** · 6 pièces primitives carbone/cyan (`cyber_visor`, `tech_collar`, `shoulder_rig`, `holo_wrist`, `utility_belt`, `studio_headset`) + 4 presets (`android_raw` Drop 21h30, `techwear_cyber`, `studio_engineer`, `stealth_night`) + commandes `list_wardrobe_presets` / `apply_wardrobe_preset` dans `studio_main.gd` · `test_lot3_cas_v2.gd` & `ci_godot_headless.sh --quick` **PASS** |
 | O1-VEILLE-CTX-TECHLEAD-STRATA | Compaction 58 %, Tech Lead lecture seule & Strata `.10:8080` LIVE CT `.100` | **2026-12-16** · `gladys_agent_loop.py` + `claude_queue_runner.py` (`--review`, `--backend strata`) + kit Win `.10` (`install_strata_qwen4_win10.ps1`, `TEST_STRATA_QWEN4_WIN10.cmd`) · CT `.100` déployé atomiquement (`package_sha=b86692caeadd26f9…`) sur Strata `.10:8080` (`qwen4-35b-a3b-ud-iq3_xxs`, smoke LIVE `26,89 s`) |
 | O2-PRIME-FEELING-AUDIO-GLB | Traces sable, 5 surfaces, 8 WAV procéduraux, GLB `-33 %` & 4 archétypes 3D | **2026-12-16** · `world_ground_3d.gd`, `client_net_world.gd`, `swg_audio_synthesizer.gd`, `prime_o2_feeling_selftest.gd` (CI headless 2 s) + 8 WAV + 5 GLB `gltfpack -noq` (`-33,17 %`) · publié LIVE `.246:8080` (`2026-12-16T14:13:50Z`, `351` fichiers) |
 | O1-STUDIO-GAME2REAL-REMOTION | Pipeline Wan 2.1 VACE FLF + Studio Remotion piloté `.246:8787` | **2026-12-16** · `game_to_real_pipeline.py` (rendu `.10:8188` `morph_vace_raw.mp4`) + `remotion_studio/` + `remotion_director.py` (rendu `1080×1920` `570 Ko`, revue Tech Lead `.110` `VERDICT: VALIDE`) |
