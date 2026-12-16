@@ -35,6 +35,7 @@ def test_ensure_starts_and_waits_until_ready() -> None:
     with (
         patch.object(ll, "is_llama_reachable", side_effect=[False, False, True]),
         patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
         patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
         patch.object(ll.time, "sleep"),
     ):
@@ -50,6 +51,7 @@ def test_ensure_reports_clean_timeout() -> None:
     with (
         patch.object(ll, "is_llama_reachable", return_value=False),
         patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
         patch.object(ll.subprocess, "Popen", return_value=fake_proc),
         patch.object(ll.time, "sleep"),
     ):
@@ -108,6 +110,7 @@ def test_switch_llama_model_stops_old_and_starts_new() -> None:
     with (
         patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
         patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
         patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_qwen25_coder_win10.ps1", True)),
         patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
         patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
@@ -140,6 +143,7 @@ def test_switch_llama_model_to_inkling2() -> None:
     with (
         patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
         patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
         patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_inkling2_win10.ps1", True)),
         patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
         patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
@@ -172,6 +176,7 @@ def test_switch_llama_model_to_qwen4() -> None:
     with (
         patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
         patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
         patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_qwen4_win10.ps1", True)),
         patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
         patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
@@ -182,3 +187,39 @@ def test_switch_llama_model_to_qwen4() -> None:
     assert res["active_profile"] == "qwen4"
     stop_mock.assert_called_once()
     popen_mock.assert_called_once()
+
+
+def test_is_strata_active_detects_200_401_and_down() -> None:
+    resp_ok = MagicMock(status=200)
+    resp_ok.__enter__.return_value = resp_ok
+    with patch.object(ll.urllib.request, "urlopen", return_value=resp_ok):
+        assert ll.is_strata_active() is True
+
+    err_401 = ll.urllib.error.HTTPError("http://127.0.0.1:8080/v1/models", 401, "Unauthorized", None, None)
+    with patch.object(ll.urllib.request, "urlopen", side_effect=err_401):
+        assert ll.is_strata_active() is True
+
+    with patch.object(ll.urllib.request, "urlopen", side_effect=OSError("refused")):
+        assert ll.is_strata_active() is False
+
+
+def test_ensure_defers_when_strata_active() -> None:
+    with (
+        patch.object(ll, "is_llama_reachable", return_value=False),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=True),
+    ):
+        res = ll.ensure_llama_server()
+    assert res["ok"] is False
+    assert res["busy_strata"] is True
+
+
+def test_switch_llama_model_defers_when_strata_active() -> None:
+    with (
+        patch.object(ll, "get_active_llama_info", return_value={"reachable": False, "active_profile": None}),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=True),
+    ):
+        res = ll.switch_llama_model("coder")
+    assert res["ok"] is False
+    assert res["busy_strata"] is True

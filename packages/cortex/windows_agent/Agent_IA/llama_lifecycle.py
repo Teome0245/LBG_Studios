@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_LLAMA_URL = "http://127.0.0.1:8085"
+DEFAULT_STRATA_URL = "http://127.0.0.1:8080"
 DEFAULT_COMFYUI_URL = "http://127.0.0.1:8188"
 DEFAULT_LAUNCHER_PS1 = r"C:\llama_cpp\start_gemma4_12b_96k.ps1"
 
@@ -114,6 +115,7 @@ def get_active_llama_info(base_url: str = DEFAULT_LLAMA_URL, *, timeout_s: float
 def llama_status(
     base_url: str = DEFAULT_LLAMA_URL,
     comfy_url: str = DEFAULT_COMFYUI_URL,
+    strata_url: str = DEFAULT_STRATA_URL,
 ) -> dict[str, Any]:
     """État complet du serveur llama.cpp Win .10 + profils installés."""
     info = get_active_llama_info(base_url)
@@ -131,6 +133,7 @@ def llama_status(
         "ok": True,
         "base_url": base_url,
         "comfyui_busy": is_comfyui_busy(comfy_url),
+        "strata_active": is_strata_active(strata_url),
         "profiles": installed,
         **info,
     }
@@ -173,6 +176,7 @@ def switch_llama_model(
     *,
     base_url: str = DEFAULT_LLAMA_URL,
     comfy_url: str = DEFAULT_COMFYUI_URL,
+    strata_url: str = DEFAULT_STRATA_URL,
     wait_s: float = 35.0,
     poll_s: float = 1.0,
 ) -> dict[str, Any]:
@@ -203,6 +207,15 @@ def switch_llama_model(
             "profile": prof,
             "base_url": base_url,
             "detail": "ComfyUI actif sur RTX 3060 12 Go — bascule de modèle différée (anti-OOM).",
+        }
+
+    if is_strata_active(strata_url):
+        return {
+            "ok": False,
+            "busy_strata": True,
+            "profile": prof,
+            "base_url": base_url,
+            "detail": "Strata actif sur RTX 3060 12 Go (:8080) — démarrage llama-server différé (anti-OOM).",
         }
 
     launcher_ps1, is_exact = _resolve_profile_launcher(prof)
@@ -281,15 +294,29 @@ def is_comfyui_busy(comfy_url: str = DEFAULT_COMFYUI_URL, *, timeout_s: float = 
         return False
 
 
+def is_strata_active(strata_url: str = DEFAULT_STRATA_URL, *, timeout_s: float = 1.5) -> bool:
+    """Retourne True si Strata (:8080) occupe déjà la RTX 3060 12 Go (HTTP 200 ou 401/403)."""
+    url = strata_url.rstrip("/") + "/v1/models"
+    try:
+        req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return 200 <= getattr(resp, "status", 200) < 300
+    except urllib.error.HTTPError as exc:
+        return exc.code in (401, 403)
+    except Exception:
+        return False
+
+
 def ensure_llama_server(
     *,
     launcher_ps1: str = DEFAULT_LAUNCHER_PS1,
     base_url: str = DEFAULT_LLAMA_URL,
     comfy_url: str = DEFAULT_COMFYUI_URL,
+    strata_url: str = DEFAULT_STRATA_URL,
     wait_s: float = 25.0,
     poll_s: float = 1.5,
 ) -> dict[str, Any]:
-    """Démarre llama-server (:8085) à la demande si absent et si ComfyUI n'occupe pas la RTX 3060."""
+    """Démarre llama-server (:8085) à la demande si absent et si ComfyUI/Strata n'occupent pas la RTX 3060."""
     if is_llama_reachable(base_url):
         return {"ok": True, "already_running": True, "base_url": base_url}
 
@@ -299,6 +326,14 @@ def ensure_llama_server(
             "busy_comfyui": True,
             "base_url": base_url,
             "detail": "ComfyUI actif sur RTX 3060 12 Go — démarrage llama-server différé (anti-OOM).",
+        }
+
+    if is_strata_active(strata_url):
+        return {
+            "ok": False,
+            "busy_strata": True,
+            "base_url": base_url,
+            "detail": "Strata actif sur RTX 3060 12 Go (:8080) — démarrage llama-server différé (anti-OOM).",
         }
 
     launcher_path = Path(launcher_ps1)

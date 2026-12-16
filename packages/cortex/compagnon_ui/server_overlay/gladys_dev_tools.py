@@ -2685,13 +2685,25 @@ def _resolve_vision_endpoints(endpoint_url: str = "") -> list[dict[str, str]]:
         if not base or base in seen:
             continue
         seen.add(base)
-        is_openai = base.endswith("/v1") or ":8085" in base or ":8086" in base
+        is_openai = base.endswith("/v1") or ":8085" in base or ":8086" in base or ":8080" in base
         resolved.append({
             "base": base if (not is_openai or base.endswith("/v1")) else f"{base}/v1",
             "kind": "openai" if is_openai else "ollama",
             "default_model": default_model,
         })
     return resolved
+
+
+def _vision_auth_headers(base_url: str, api_key: str = "") -> dict[str, str]:
+    """Construit le header Bearer pour les endpoints OpenAI protégés (ex. Strata :8080)."""
+    token = (
+        (api_key or "").strip()
+        or (os.getenv("LBG_GLADYS_VISION_API_KEY") or "").strip()
+        or (os.getenv("LBG_GLADYS_TURBO_API_KEY") or "").strip()
+    )
+    if not token:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
 
 
 async def inspect_image(
@@ -2701,6 +2713,7 @@ async def inspect_image(
     max_dim: int = 1024,
     endpoint_url: str = "",
     model: str = "",
+    api_key: str = "",
     timeout_s: float = 60.0,
     dry_run: bool = False,
 ) -> dict[str, Any]:
@@ -2782,9 +2795,10 @@ async def inspect_image(
             used_model = (model or "").strip() or ep["default_model"]
             try:
                 if kind == "openai":
+                    auth_headers = _vision_auth_headers(base, api_key=api_key)
                     if not used_model:
                         try:
-                            m_resp = await client.get(f"{base}/models", timeout=1.8)
+                            m_resp = await client.get(f"{base}/models", headers=auth_headers or None, timeout=1.8)
                             if m_resp.status_code == 200:
                                 m_data = m_resp.json()
                                 first = ((m_data.get("data") or m_data.get("models") or [{}])[0]) or {}
@@ -2809,7 +2823,11 @@ async def inspect_image(
                         "temperature": 0.2,
                         "chat_template_kwargs": {"enable_thinking": False},
                     }
-                    resp = await client.post(f"{base}/chat/completions", json=payload)
+                    resp = await client.post(
+                        f"{base}/chat/completions",
+                        json=payload,
+                        headers=auth_headers or None,
+                    )
                     if resp.status_code != 200:
                         attempts.append({"endpoint": base, "status": resp.status_code, "detail": resp.text[:200]})
                         continue

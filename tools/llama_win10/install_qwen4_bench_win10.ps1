@@ -9,6 +9,9 @@ param(
     [switch]$WithVision,
     [int]$MoeCacheMiB = 0,
     [int]$CtxSize = 32768,
+    [int]$ImageMinTokens = 1024,
+    [switch]$EnableThinking,
+    [switch]$UseMmap,
     [string]$CustomModelPath = "",
     [string]$ModelsDir = "E:\llama_models\qwen4",
     [string]$InstallDir = "C:\llama_cpp",
@@ -147,10 +150,14 @@ if ($CustomModelPath -and (Test-Path $CustomModelPath)) {
 }
 
 $mmprojArg = ""
+$visionMinTokensArg = ""
 if ($WithVision) {
     $mmDest = Join-Path $ModelsDir "mmproj-F16.gguf"
     Download-Resumable -Url "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf" -DestPath $mmDest -ExpectedBytes 899283200 -Label "mmproj-F16.gguf"
     $mmprojArg = " --mmproj `"$mmDest`""
+    if ($ImageMinTokens -gt 0) {
+        $visionMinTokensArg = " --image-min-tokens $ImageMinTokens"
+    }
 }
 
 # 3. Pare-feu LAN TCP $Port
@@ -163,6 +170,8 @@ if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContin
 # 4. Generer C:\llama_cpp\start_qwen4_bench.ps1 (:$Port) et start_qwen4_win10.ps1 (:8085 switchable)
 # Reglage RTX 3060 12 Go : --cpu-moe --moe-cache-mib (3072 avec mmproj, 4608 sans mmproj), KV q4_0, ctx 32k
 $effectiveCacheMiB = if ($MoeCacheMiB -gt 0) { $MoeCacheMiB } elseif ($WithVision) { 3072 } else { 4608 }
+$loadModeArg = if ($UseMmap) { "" } else { " --load-mode none" }
+$reasoningArgs = if ($EnableThinking) { "" } else { " --reasoning-budget 0 --no-reasoning-preserve" }
 $startScript = Join-Path $InstallDir "start_qwen4_bench.ps1"
 $scriptBody = @"
 # Lanceur benchmark Qwen4-35B-A3B ($Quant) sur :$Port (--cpu-moe --moe-cache-mib $effectiveCacheMiB)
@@ -170,18 +179,18 @@ $scriptBody = @"
 Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 & "$serverExe" ``
-  -m "$firstShard"$mmprojArg ``
+  -m "$firstShard"$mmprojArg$visionMinTokensArg ``
   -a "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF" ``
   --host 0.0.0.0 ``
   --port $Port ``
   -ngl 99 ``
   --cpu-moe ``
-  --moe-cache-mib $effectiveCacheMiB ``
+  --moe-cache-mib $effectiveCacheMiB$loadModeArg ``
   -c $CtxSize ``
   -ctk q4_0 -ctv q4_0 ``
   --flash-attn on ``
   --jinja ``
-  -np 1 ``
+  -np 1$reasoningArgs ``
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ``
   --sleep-idle-seconds 300
 "@
@@ -190,10 +199,19 @@ Set-Content -Path $startScript -Value $scriptBody -Encoding ASCII
 $prodLauncher = Join-Path $InstallDir "start_qwen4_win10.ps1"
 $logFile = Join-Path $InstallDir "llama-server.log"
 $errLogFile = Join-Path $InstallDir "llama-server.err.log"
-$mmprojLine = ""
+$extraProdLines = ""
 if ($WithVision) {
     $mmprojPath = Join-Path $ModelsDir "mmproj-F16.gguf"
-    $mmprojLine = "  `"--mmproj`", `"$mmprojPath`",`n"
+    $extraProdLines += "  `"--mmproj`", `"$mmprojPath`",`n"
+    if ($ImageMinTokens -gt 0) {
+        $extraProdLines += "  `"--image-min-tokens`", `"$ImageMinTokens`",`n"
+    }
+}
+if (-not $UseMmap) {
+    $extraProdLines += "  `"--load-mode`", `"none`",`n"
+}
+if (-not $EnableThinking) {
+    $extraProdLines += "  `"--reasoning-budget`", `"0`", `"--no-reasoning-preserve`",`n"
 }
 $prodBody = @"
 # Lanceur switchable /llama/switch (profil qwen4) sur :8085 (fenetre cachee)
@@ -202,7 +220,7 @@ Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -F
 Start-Sleep -Seconds 2
 `$argsList = @(
   "-m", "$firstShard",
-$mmprojLine  "-a", "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF",
+$extraProdLines  "-a", "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF",
   "--host", "0.0.0.0",
   "--port", "8085",
   "-ngl", "99",

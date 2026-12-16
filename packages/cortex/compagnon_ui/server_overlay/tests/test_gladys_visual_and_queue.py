@@ -153,6 +153,45 @@ def test_inspect_image_openai_and_ollama_fallback(tmp_path: Path) -> None:
     assert "Fallback Ollama OK" in res_ol["analysis"]
 
 
+def test_inspect_image_sends_bearer_auth_to_strata_8080(tmp_path: Path, monkeypatch) -> None:
+    img = tmp_path / "render.png"
+    img.write_bytes(_PNG_1X1)
+    monkeypatch.setenv("LBG_GLADYS_TURBO_API_KEY", "sk-strata-demo-secret")
+
+    seen_headers: list[dict] = []
+
+    class _HeaderCaptureClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url: str, headers=None, **kwargs):
+            seen_headers.append({"method": "GET", "url": url, "headers": dict(headers or {})})
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.json.return_value = {"data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]}
+            return resp
+
+        async def post(self, url: str, json=None, headers=None, **kwargs):
+            seen_headers.append({"method": "POST", "url": url, "headers": dict(headers or {})})
+            resp = MagicMock()
+            resp.status_code = 200
+            resp.json.return_value = {
+                "model": "qwen4-35b-a3b-ud-iq3_xxs",
+                "choices": [{"message": {"content": "Strata Bearer OK"}}],
+            }
+            return resp
+
+    with patch.object(gdt.httpx, "AsyncClient", return_value=_HeaderCaptureClient()):
+        res = asyncio.run(gdt.inspect_image(str(img), endpoint_url="http://192.168.0.10:8080/v1"))
+    assert res["ok"] is True
+    assert res["analysis"] == "Strata Bearer OK"
+    assert len(seen_headers) == 2
+    assert all(h["headers"].get("Authorization") == "Bearer sk-strata-demo-secret" for h in seen_headers)
+
+
 # --- Lot 3 : blender_visual_check + skills DoD ---
 
 

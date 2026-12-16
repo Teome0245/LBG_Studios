@@ -165,16 +165,20 @@ def _chat_once(
     max_tokens: int = 240,
     timeout_s: float = 120.0,
     api_key: str = "",
+    disable_thinking: bool = True,
 ) -> dict[str, Any]:
     t0 = time.time()
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+    }
+    if disable_thinking:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     resp = _http_post_json(
         f"{base_url.rstrip('/')}/chat/completions",
-        {
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.1,
-            "max_tokens": max_tokens,
-        },
+        payload,
         timeout_s=timeout_s,
         api_key=api_key,
     )
@@ -196,7 +200,13 @@ def _chat_once(
     }
 
 
-def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0, api_key: str = "") -> dict[str, Any]:
+def benchmark_endpoint(
+    label: str,
+    base_url: str,
+    timeout_s: float = 120.0,
+    api_key: str = "",
+    disable_thinking: bool = True,
+) -> dict[str, Any]:
     """Exécute les 3 épreuves sur un endpoint OpenAI-compatible."""
     model_id = _probe_model_id(base_url, api_key=api_key)
     if not model_id:
@@ -210,6 +220,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0, api_
         max_tokens=220,
         timeout_s=timeout_s,
         api_key=api_key,
+        disable_thinking=disable_thinking,
     )
 
     # 2. Code Python exécutable
@@ -224,6 +235,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0, api_
         max_tokens=280,
         timeout_s=timeout_s,
         api_key=api_key,
+        disable_thinking=disable_thinking,
     )
     code_score, code_note = evaluate_code_answer(r_code["content"])
 
@@ -238,6 +250,7 @@ def benchmark_endpoint(label: str, base_url: str, timeout_s: float = 120.0, api_
         max_tokens=120,
         timeout_s=timeout_s,
         api_key=api_key,
+        disable_thinking=disable_thinking,
     )
     json_ok, json_note = evaluate_json_tool_answer(r_json["content"])
 
@@ -290,6 +303,7 @@ def main() -> int:
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--api-key", default="", help="Clé Bearer optionnelle (ou env LBG_BENCH_API_KEY)")
+    parser.add_argument("--allow-thinking", action="store_true", help="Autorise le mode thinking (désactivé par défaut)")
     parser.add_argument("--emit-webhook", action="store_true", help="Émet un résumé vers le spool QG Gladys (.100:5174)")
     args = parser.parse_args()
 
@@ -305,7 +319,16 @@ def main() -> int:
         else:
             jobs.append((f"custom_{idx + 1}", u.strip()))
 
-    results = [benchmark_endpoint(lbl, url, timeout_s=args.timeout, api_key=args.api_key) for lbl, url in jobs]
+    results = [
+        benchmark_endpoint(
+            lbl,
+            url,
+            timeout_s=args.timeout,
+            api_key=args.api_key,
+            disable_thinking=not args.allow_thinking,
+        )
+        for lbl, url in jobs
+    ]
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     md = render_markdown_report(results)
