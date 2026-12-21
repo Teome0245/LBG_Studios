@@ -23,8 +23,8 @@ echo [2/3] Configuration du demarrage permanent Windows...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TARGET_DIR%\install_agent_ia_scheduled_tasks.ps1"
 echo.
 
-echo [3/3] Demarrage immediat de l'Agent IA (:5005)...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TARGET_DIR%\start_agent.ps1"
+echo [3/3] Demarrage immediat du BootStack Win10 (Agent_IA :5005 + ComfyUI :8188 idle)...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TARGET_DIR%\boot_win10_stack.ps1"
 echo.
 
 echo ========================================================

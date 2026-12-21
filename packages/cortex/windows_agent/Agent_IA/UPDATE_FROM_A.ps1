@@ -20,7 +20,16 @@ $files = @(
     "comfyui_lifecycle.py",
     "llama_lifecycle.py",
     "face_parts_import_action.py",
-    "mail_imap_preview.py"
+    "mail_imap_preview.py",
+    "boot_win10_stack.ps1",
+    "start_strata.ps1",
+    "stop_strata.ps1",
+    "install_agent_ia_scheduled_tasks.ps1",
+    "start_agent.ps1",
+    "restart_agent.ps1",
+    "start_comfyui.ps1",
+    "agent_ia_process.ps1",
+    "comfyui_process.ps1"
 )
 foreach ($f in $files) {
     $srcPath = Join-Path $Src $f

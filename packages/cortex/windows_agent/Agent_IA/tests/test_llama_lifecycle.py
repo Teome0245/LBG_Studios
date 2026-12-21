@@ -223,3 +223,138 @@ def test_switch_llama_model_defers_when_strata_active() -> None:
         res = ll.switch_llama_model("coder")
     assert res["ok"] is False
     assert res["busy_strata"] is True
+
+
+def test_llama_status_parallel_and_fields() -> None:
+    fake_info = {"reachable": False, "active_profile": None, "model_path": "", "aliases": []}
+    with (
+        patch.object(ll, "get_active_llama_info", return_value=fake_info) as m_info,
+        patch.object(ll, "is_comfyui_busy", return_value=True) as m_comfy,
+        patch.object(ll, "is_strata_active", return_value=False) as m_strata,
+    ):
+        res = ll.llama_status(timeout_s=0.5)
+    assert res["ok"] is True
+    assert res["reachable"] is False
+    assert res["comfyui_busy"] is True
+    assert res["strata_active"] is False
+    assert "profiles" in res and "qwen4" in res["profiles"]
+    m_info.assert_called_once()
+    m_comfy.assert_called_once()
+    m_strata.assert_called_once()
+
+
+def test_strata_status_returns_flags() -> None:
+    with (
+        patch.object(ll, "is_strata_active", return_value=True),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_llama_reachable", return_value=False),
+        patch.object(ll, "_resolve_strata_launcher", return_value=r"C:\Agent_IA\start_strata.ps1"),
+    ):
+        res = ll.strata_status(timeout_s=0.5)
+    assert res["ok"] is True
+    assert res["active"] is True
+    assert res["comfyui_busy"] is False
+    assert res["llama_active"] is False
+    assert res["launcher_installed"] is True
+    assert res["launcher"] == r"C:\Agent_IA\start_strata.ps1"
+
+
+def test_start_strata_already_active() -> None:
+    with patch.object(ll, "is_strata_active", return_value=True):
+        res = ll.start_strata()
+    assert res["ok"] is True
+    assert res["already_active"] is True
+
+
+def test_start_strata_defers_when_comfyui_busy() -> None:
+    with (
+        patch.object(ll, "is_strata_active", return_value=False),
+        patch.object(ll, "is_comfyui_busy", return_value=True),
+    ):
+        res = ll.start_strata()
+    assert res["ok"] is False
+    assert res["busy_comfyui"] is True
+
+
+def test_start_strata_missing_launcher() -> None:
+    with (
+        patch.object(ll, "is_strata_active", return_value=False),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_strata_launcher", return_value=None),
+    ):
+        res = ll.start_strata()
+    assert res["ok"] is False
+    assert res["missing_launcher"] is True
+
+
+def test_start_strata_stops_llama_and_waits_ready() -> None:
+    fake_proc = MagicMock(pid=5151)
+    with (
+        patch.object(ll, "is_strata_active", side_effect=[False, False, True]),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_strata_launcher", return_value=r"C:\Agent_IA\start_strata.ps1"),
+        patch.object(ll, "is_llama_reachable", return_value=True),
+        patch.object(ll, "stop_llama_server", return_value=True) as stop_llama_mock,
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+        patch.object(ll.time, "sleep"),
+    ):
+        res = ll.start_strata(wait_s=5.0, poll_s=0.1)
+    assert res["ok"] is True
+    assert res["started"] is True
+    assert res["pid"] == 5151
+    assert res["launcher"] == r"C:\Agent_IA\start_strata.ps1"
+    stop_llama_mock.assert_called_once()
+    popen_mock.assert_called_once()
+
+
+def test_stop_strata_already_stopped_and_kills_when_active() -> None:
+    with patch.object(ll, "is_strata_active", return_value=False):
+        res_noop = ll.stop_strata()
+    assert res_noop["ok"] is True
+    assert res_noop["already_stopped"] is True
+    assert res_noop["stopped"] is True
+
+    with (
+        patch.object(ll, "is_strata_active", side_effect=[True, False]),
+        patch.object(ll.subprocess, "run") as run_mock,
+        patch.object(ll.time, "sleep"),
+    ):
+        res_stop = ll.stop_strata(wait_s=2.0)
+    assert res_stop["ok"] is True
+    assert res_stop["stopped"] is True
+    run_mock.assert_called_once()
+    assert run_mock.call_args.args[0][0] == "taskkill"
+
+
+def test_stop_strata_uses_stop_ps1_when_present(tmp_path: Path) -> None:
+    fake_stop = tmp_path / "stop_strata.ps1"
+    fake_stop.write_text("# stub\n", encoding="utf-8")
+    with (
+        patch.object(ll, "is_strata_active", side_effect=[True, False]),
+        patch.object(ll.subprocess, "run") as run_mock,
+        patch.object(ll.time, "sleep"),
+    ):
+        res_stop = ll.stop_strata(stop_ps1=str(fake_stop), wait_s=2.0)
+    assert res_stop["ok"] is True
+    assert res_stop["stopped"] is True
+    run_mock.assert_called_once()
+    cmd = run_mock.call_args.args[0]
+    assert cmd[0] == "powershell.exe"
+    assert str(fake_stop) in cmd
+
+
+def test_start_strata_async_no_wait() -> None:
+    fake_proc = MagicMock(pid=6262)
+    with (
+        patch.object(ll, "is_strata_active", return_value=False),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "_resolve_strata_launcher", return_value=r"C:\Agent_IA\start_strata.ps1"),
+        patch.object(ll, "is_llama_reachable", return_value=False),
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+    ):
+        res = ll.start_strata(wait=False)
+    assert res["ok"] is True
+    assert res["starting"] is True
+    assert res["pid"] == 6262
+    assert res["launcher"] == r"C:\Agent_IA\start_strata.ps1"
+    popen_mock.assert_called_once()

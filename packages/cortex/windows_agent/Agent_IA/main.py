@@ -35,10 +35,13 @@ from mail_imap_preview import run_mail_imap_preview
 from face_parts_import_action import run_import_face_parts
 from comfyui_lifecycle import probe_comfyui, run_comfyui_lifecycle
 try:
-    from llama_lifecycle import llama_status, switch_llama_model
+    from llama_lifecycle import llama_status, start_strata, stop_strata, strata_status, switch_llama_model
 except Exception:  # pragma: no cover - fallback si module absent
     llama_status = None  # type: ignore[assignment]
     switch_llama_model = None  # type: ignore[assignment]
+    strata_status = None  # type: ignore[assignment]
+    start_strata = None  # type: ignore[assignment]
+    stop_strata = None  # type: ignore[assignment]
 from document_access import list_dir_safe, read_document_safe, write_document_safe
 import agent_desktop
 
@@ -1824,6 +1827,35 @@ async def post_llama_switch(body: dict[str, Any]):
     wait_s = float((body or {}).get("wait_s") or 35.0)
     wait_s = max(5.0, min(wait_s, 90.0))
     return switch_llama_model(profile=profile, wait_s=wait_s)
+
+
+@app.get("/strata/status")
+async def get_strata_status():
+    if strata_status is None:
+        return {"ok": False, "error": "llama_lifecycle indisponible"}
+    return strata_status()
+
+
+@app.post("/strata/start")
+async def post_strata_start(body: dict[str, Any] | None = None):
+    if start_strata is None:
+        return {"ok": False, "error": "llama_lifecycle indisponible"}
+    payload = body or {}
+    wait_s = float(payload.get("wait_s") or 240.0)
+    wait_s = max(5.0, min(wait_s, 360.0))
+    wait = bool(payload.get("wait", True))
+    stop_llama_if_active = bool(payload.get("stop_llama_if_active", True))
+    return start_strata(wait_s=wait_s, wait=wait, stop_llama_if_active=stop_llama_if_active)
+
+
+@app.post("/strata/stop")
+async def post_strata_stop(body: dict[str, Any] | None = None):
+    if stop_strata is None:
+        return {"ok": False, "error": "llama_lifecycle indisponible"}
+    payload = body or {}
+    wait_s = float(payload.get("wait_s") or 8.0)
+    wait_s = max(2.0, min(wait_s, 30.0))
+    return stop_strata(wait_s=wait_s)
 
 
 @app.get("/healthz")

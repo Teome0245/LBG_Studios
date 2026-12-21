@@ -1,6 +1,6 @@
 # Matrice de routage LLM locale (source de vérité)
 
-**Date** : 2026-12-16  
+**Date** : 2026-12-21  
 **Statut** : canonique — inventaire ≤12B abliterated (filtre [HF Ollama trending ≤12B](https://huggingface.co/models?num_parameters=min:0,max:12B&apps=ollama&sort=trending))  
 **Code** : `orchestrator/team/reason_llm.py` → `reason_route_matrix()`  
 **Audit** : `orchestrator/team/ollama_audit.py` (Atlas / admin_infra)  
@@ -57,9 +57,9 @@ Sur `.110`, ne pas lancer `ollama pull` : Ollama est volontairement arrêté; le
 
 | Hôte | Rôle | Modèles routés |
 |------|------|----------------|
-| **`.10` Turbo GPU** *(opportuniste — RTX 3060 12 Go + 32 Go DDR4-2667 dual-channel, Ollama OFF)* | **Gladys Dev Agent** : **Strata `.10:8080/v1`** (auth Bearer hors Git, circuit-breaker 120 s, kit `tools/TEST_STRATA_QWEN4_WIN10.cmd`).<br>**Compagnon & Visio** : `llama-server :8085/v1` CUDA quand lancé (`--sleep-idle-seconds 300`, installeur `tools/llama_win10/INSTALL_LLAMA_SERVER_WIN10.cmd`), fallback auto `.111:11434` si Strata occupe la GPU. | **`qwen4-35b-a3b-ud-iq3_xxs`** (128K, `24–33 tok/s` gen, `enable_thinking: false`) pour Gladys Dev Agent ; `huihui_ai/gemma-4-abliterated:E4b-qat` (`gemma4-e4b-96k:latest`, ~74,8 tok/s) pour Compagnon/Visio si `:8085` actif |
-| **110** heavy | Team REASON via `llama-server :8085/v1` (CPU only; Ollama `:11434` OFF) | Modèle unique actif `huihui_ai/qwen3-coder-abliterated:30b`, partagé entre tous les profils REASON heavy |
-| **111** light (NUC) | H24 délestage latence / **Compagnon LAB** / PNJ (`:11434`) | **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill & fallback H24 de `.10` via `LBG_OLLAMA_E4B_HOST=111`), **`prime-npc:custom`** (PNJ Tier 1), **`lfm3`** (1.7B), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
+| **`.10` Turbo GPU** *(Option 3 : boot 0 Go VRAM — RTX 3060 12 Go + 32 Go DDR4-2667 dual-channel, Ollama OFF, WSL `:2222` OFF)* | **Boot unique** : `LBG-Win10-BootStack` (`boot_win10_stack.ps1`) → `Agent_IA :5005` + `ComfyUI :8188` idle (0 Go VRAM).<br>**Gladys Dev Agent** : **Strata `.10:8080/v1`** à la demande via `Agent_IA :5005` (`/strata/status\|start\|stop`, garde-fou `comfyui_busy`, auth Bearer hors Git, circuit-breaker 120 s).<br>**Compagnon & Visio** : `llama-server :8085/v1` retiré du boot quotidien (manuel uniquement si besoin vision/visio GPU) ; fallback H24 auto `.111:11434`. | **`qwen4-35b-a3b-ud-iq3_xxs`** (128K, `24–33 tok/s` gen, `enable_thinking: false`) pour Gladys Dev Agent ; `huihui_ai/gemma-4-abliterated:E4b-qat` (`gemma4-e4b-96k:latest`) si `:8085` lancé manuellement |
+| **110** heavy | Team REASON / Claude Code / Cline via `llama-server :8085/v1` (CPU only, slot unique ; Ollama `:11434` OFF, pas de Strata, pas de Compagnon) | Modèle unique actif `huihui_ai/qwen3-coder-abliterated:30b`, partagé entre tous les profils REASON heavy (`LBG_REASON_HEAVY_BASE_URL=http://192.168.0.110:8085/v1` aligné sur CT `.100`) |
+| **111** light (NUC) | H24 temps réel **Compagnon / Lia** / RAG / PNJ / Piper TTS (`:8098`) — délestage latence isolé du dev | **`lbg-compagnon-e4b-v1`**, **`huihui_ai/gemma-4-abliterated:E4b-qat`** (causerie/chill & fallback H24 via `LBG_OLLAMA_E4B_HOST=111`), **`nomic-embed-text`** (RAG), **`huihui_ai/qwen3.5-abliterated:2B`** (Clean), **`huihui_ai/qwen3.5-abliterated:0.8B`** (Fast), **`prime-npc:custom`** (PNJ Tier 1), **`lfm3`** (1.7B), **`prime-npc:25m`** (PNJ Tier 2/3 ambiance) |
 
 ### Mode Turbo GPU opportuniste (`.10` RTX 3060) & Circuit-Breaker (`local_llm_provider.py` + `gladys_agent_loop.py`)
 

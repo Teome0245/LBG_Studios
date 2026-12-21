@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
+import os
 import subprocess
 import time
 import urllib.error
@@ -14,6 +16,9 @@ DEFAULT_LLAMA_URL = "http://127.0.0.1:8085"
 DEFAULT_STRATA_URL = "http://127.0.0.1:8080"
 DEFAULT_COMFYUI_URL = "http://127.0.0.1:8188"
 DEFAULT_LAUNCHER_PS1 = r"C:\llama_cpp\start_gemma4_12b_96k.ps1"
+DEFAULT_STRATA_LAUNCHER_PS1 = r"C:\Agent_IA\start_strata.ps1"
+DEFAULT_STRATA_STOP_PS1 = r"C:\Agent_IA\stop_strata.ps1"
+FALLBACK_STRATA_LAUNCHER_PS1 = r"C:\strata_test\start_strata_qwen4.ps1"
 
 MODEL_PROFILES: dict[str, dict[str, Any]] = {
     "coder": {
@@ -116,9 +121,17 @@ def llama_status(
     base_url: str = DEFAULT_LLAMA_URL,
     comfy_url: str = DEFAULT_COMFYUI_URL,
     strata_url: str = DEFAULT_STRATA_URL,
+    *,
+    timeout_s: float = 0.8,
 ) -> dict[str, Any]:
-    """État complet du serveur llama.cpp Win .10 + profils installés."""
-    info = get_active_llama_info(base_url)
+    """État complet du serveur llama.cpp Win .10 + profils installés (sondes parallèles < 1s)."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_info = pool.submit(get_active_llama_info, base_url, timeout_s=timeout_s)
+        f_comfy = pool.submit(is_comfyui_busy, comfy_url, timeout_s=timeout_s)
+        f_strata = pool.submit(is_strata_active, strata_url, timeout_s=timeout_s)
+        info = f_info.result()
+        comfy_busy = f_comfy.result()
+        strata_active = f_strata.result()
     installed: dict[str, dict[str, Any]] = {}
     for prof_name, spec in MODEL_PROFILES.items():
         primary = Path(spec["launcher"])
@@ -132,8 +145,8 @@ def llama_status(
     return {
         "ok": True,
         "base_url": base_url,
-        "comfyui_busy": is_comfyui_busy(comfy_url),
-        "strata_active": is_strata_active(strata_url),
+        "comfyui_busy": comfy_busy,
+        "strata_active": strata_active,
         "profiles": installed,
         **info,
     }
@@ -305,6 +318,194 @@ def is_strata_active(strata_url: str = DEFAULT_STRATA_URL, *, timeout_s: float =
         return exc.code in (401, 403)
     except Exception:
         return False
+
+
+def _resolve_strata_launcher(launcher_ps1: str | None = None) -> str | None:
+    """Retourne le premier lanceur Strata existant (paramètre → env → prod → fallback test)."""
+    candidates = [
+        (launcher_ps1 or "").strip(),
+        (os.environ.get("LBG_STRATA_LAUNCHER_PS1") or "").strip(),
+        DEFAULT_STRATA_LAUNCHER_PS1,
+        FALLBACK_STRATA_LAUNCHER_PS1,
+    ]
+    for cand in candidates:
+        if cand and Path(cand).is_file():
+            return cand
+    return None
+
+
+def strata_status(
+    strata_url: str = DEFAULT_STRATA_URL,
+    comfy_url: str = DEFAULT_COMFYUI_URL,
+    llama_url: str = DEFAULT_LLAMA_URL,
+    launcher_ps1: str | None = None,
+    *,
+    timeout_s: float = 0.8,
+) -> dict[str, Any]:
+    """État temps réel de Strata (:8080) + garde-fous VRAM RTX 3060 (sondes parallèles)."""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_strata = pool.submit(is_strata_active, strata_url, timeout_s=timeout_s)
+        f_comfy = pool.submit(is_comfyui_busy, comfy_url, timeout_s=timeout_s)
+        f_llama = pool.submit(is_llama_reachable, llama_url, timeout_s=timeout_s)
+        active = f_strata.result()
+        comfy_busy = f_comfy.result()
+        llama_active = f_llama.result()
+    resolved = _resolve_strata_launcher(launcher_ps1)
+    return {
+        "ok": True,
+        "active": active,
+        "strata_url": strata_url,
+        "comfyui_busy": comfy_busy,
+        "llama_active": llama_active,
+        "launcher": resolved or DEFAULT_STRATA_LAUNCHER_PS1,
+        "launcher_installed": resolved is not None,
+    }
+
+
+def stop_strata(
+    strata_url: str = DEFAULT_STRATA_URL,
+    *,
+    stop_ps1: str | None = None,
+    wait_s: float = 8.0,
+) -> dict[str, Any]:
+    """Arrête proprement Strata (:8080) via stop_strata.ps1 (fallback taskkill) pour libérer les 12 Go VRAM."""
+    if not is_strata_active(strata_url, timeout_s=0.8):
+        return {
+            "ok": True,
+            "already_stopped": True,
+            "stopped": True,
+            "strata_url": strata_url,
+        }
+    resolved_stop = (
+        (stop_ps1 or "").strip()
+        or (os.environ.get("LBG_STRATA_STOP_PS1") or "").strip()
+        or DEFAULT_STRATA_STOP_PS1
+    )
+    if resolved_stop and Path(resolved_stop).is_file():
+        try:
+            subprocess.run(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-File",
+                    resolved_stop,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                check=False,
+            )
+        except Exception:
+            pass
+    else:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/IM", "strata.exe", "/T"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                check=False,
+            )
+        except Exception:
+            pass
+    deadline = time.monotonic() + max(0.5, wait_s)
+    while time.monotonic() < deadline:
+        if not is_strata_active(strata_url, timeout_s=0.8):
+            return {"ok": True, "stopped": True, "strata_url": strata_url}
+        time.sleep(0.3)
+    stopped = not is_strata_active(strata_url, timeout_s=0.8)
+    return {"ok": stopped, "stopped": stopped, "strata_url": strata_url}
+
+
+def start_strata(
+    *,
+    launcher_ps1: str | None = None,
+    strata_url: str = DEFAULT_STRATA_URL,
+    comfy_url: str = DEFAULT_COMFYUI_URL,
+    llama_url: str = DEFAULT_LLAMA_URL,
+    wait_s: float = 240.0,
+    poll_s: float = 1.5,
+    wait: bool = True,
+    stop_llama_if_active: bool = True,
+) -> dict[str, Any]:
+    """Démarre Strata (:8080) à la demande si ComfyUI n'est pas actif (arrête llama-server si résiduel)."""
+    if is_strata_active(strata_url, timeout_s=0.8):
+        return {"ok": True, "already_active": True, "strata_url": strata_url}
+
+    if is_comfyui_busy(comfy_url, timeout_s=0.8):
+        return {
+            "ok": False,
+            "busy_comfyui": True,
+            "strata_url": strata_url,
+            "detail": "ComfyUI actif sur RTX 3060 12 Go — démarrage Strata différé (anti-OOM).",
+        }
+
+    resolved = _resolve_strata_launcher(launcher_ps1)
+    if not resolved:
+        return {
+            "ok": False,
+            "missing_launcher": True,
+            "expected_launcher": DEFAULT_STRATA_LAUNCHER_PS1,
+            "strata_url": strata_url,
+            "detail": r"Lanceur Strata introuvable sur .10 (C:\Agent_IA\start_strata.ps1).",
+        }
+
+    if stop_llama_if_active and is_llama_reachable(llama_url, timeout_s=0.8):
+        stop_llama_server(llama_url)
+
+    cmd = [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-WindowStyle",
+        "Hidden",
+        "-File",
+        resolved,
+    ]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        return {
+            "ok": False,
+            "launcher": resolved,
+            "strata_url": strata_url,
+            "detail": f"Impossible de lancer {resolved}: {exc}",
+        }
+
+    if not wait:
+        return {
+            "ok": True,
+            "starting": True,
+            "pid": getattr(proc, "pid", None),
+            "launcher": resolved,
+            "strata_url": strata_url,
+        }
+
+    deadline = time.monotonic() + max(1.0, wait_s)
+    while time.monotonic() < deadline:
+        if is_strata_active(strata_url, timeout_s=1.0):
+            return {
+                "ok": True,
+                "started": True,
+                "pid": getattr(proc, "pid", None),
+                "launcher": resolved,
+                "strata_url": strata_url,
+            }
+        time.sleep(max(0.1, poll_s))
+
+    return {
+        "ok": False,
+        "timeout": True,
+        "pid": getattr(proc, "pid", None),
+        "launcher": resolved,
+        "strata_url": strata_url,
+        "detail": f"Strata lancé mais :8080 pas encore prêt après {wait_s:.0f}s.",
+    }
 
 
 def ensure_llama_server(

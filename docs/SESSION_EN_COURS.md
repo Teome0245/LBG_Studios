@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-16  
+**Mis à jour** : 2026-12-21  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,30 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-07 / 2026-12-16)
+## Dernières actions réalisées (2026-12-21)
+- **`O1-GLADYS-REBOOT-AUTORUN` — Boot propre Win `.10` (Option 3 : 0 Go VRAM), Strata à la demande & Alignement matrice LLM** :
+  * **Scripts PowerShell Win `.10` (`packages/cortex/windows_agent/Agent_IA/`)** :
+    - Nouveau `boot_win10_stack.ps1` (orchestrateur unique session interactive → `Agent_IA :5005` + `ComfyUI :8188` idle à 0 Go VRAM ; ne lance ni Strata `:8080`, ni `llama-server :8085`, ni WSL `:2222` ; journalisé dans `C:\Agent_IA\logs\boot_stack.log`).
+    - Nouveau `start_strata.ps1` (lanceur Strata prod `:8080` à la demande via le preset **`"UD-IQ3_XXS 128K"`** — préserve le modèle et la clé Bearer prod, `--no-tui --yes`, logs séparés `.out.log`/`.err.log`) + nouveau `stop_strata.ps1` (`strata launch --stop` puis fallback PID du port `:8080`).
+    - `install_agent_ia_scheduled_tasks.ps1` : nettoie les doublons (`HKCU\Run\LBG_Agent_IA`, `LBG_ComfyUI`, `shell:startup\LBG Agent_IA.lnk`, tâches `LBG-AgentIA-logon`, `LBG-ComfyUI-logon`, `LBG-LlamaServer-8085`, `LBG-LlamaServer-logon`) et installe uniquement `LBG-Win10-BootStack` + restarts 08:00/20:00.
+    - `UPDATE_FROM_A.ps1` & `INSTALL_AUTORUN.cmd` mis à jour pour synchroniser et appeler la nouvelle stack.
+  * **Cycle de vie Strata & sondes parallèles (`llama_lifecycle.py`, `main.py`, `tests/test_llama_lifecycle.py`)** :
+    - `llama_status()` parallélisé (`ThreadPoolExecutor`, timeout `0.8 s`) → réponse `< 0.9 s` au lieu de ~5.5 s quand les services sont éteints.
+    - Nouvelles fonctions `strata_status()`, `start_strata()` (garde-fou `comfyui_busy`, arrêt auto `llama-server.exe` résiduel, fallback `C:\strata_test\start_strata_qwen4.ps1`) et `stop_strata()` exposées sur `GET /strata/status`, `POST /strata/start`, `POST /strata/stop`.
+  * **Fix CT `.100` LIVE** : `LBG_REASON_HEAVY_BASE_URL` corrigé dans `/opt/orchestrateur/.env` (`http://192.168.0.110:11434` → `http://192.168.0.110:8085/v1`, backup `/opt/orchestrateur/.env.bak.20261221_123642`), `docker compose up -d --force-recreate backend`, `:3000/health` OK et `:5174/` HTTP 200.
+  * **Matrice LLM figée** (`packages/cortex/docs/local_llm_route_matrix.md`, `.agents/rules/local-llm-route-matrix.md`) : `.10` Option 3 (0 Go VRAM + Strata à la demande), `.110` CPU H24 Heavy (`llama-server :8085/v1`, pas Strata, pas Compagnon), `.111` NUC H24 Light (Compagnon Lia, RAG, `2B`/`0.8B`, PNJ MMO, Piper `:8098`).
+  * **Validation LIVE Win `.10` (`O1-GLADYS-REBOOT-AUTORUN`)** :
+    - `UPDATE_FROM_A.ps1` + `install_agent_ia_scheduled_tasks.ps1` exécutés : doublons `HKCU\Run`, `shell:startup`, `LBG-AgentIA-logon`, `LBG-ComfyUI-logon`, `LBG-LlamaServer-8085` supprimés ; `LBG-Win10-BootStack` + restarts 08:00/20:00 `Ready`.
+    - `GET /strata/status` (`0,85 s`) et `GET /llama/status` (`0,84 s`) PASS.
+    - Cycle LIVE Strata validé : `POST /strata/start` (`UD-IQ3_XXS 128K`, démarrage à froid `184 s`, `rc=0`) → `GET /strata/status` `active: true` → sonde **CT `.100`** avec `LBG_GLADYS_TURBO_API_KEY` existante **`HTTP 200`, `['qwen4-35b-a3b-ud-iq3_xxs']`** (clé Bearer préservée) → `POST /strata/stop` `stopped: true` → `active: false`.
+    - Timeout par défaut `start_strata` relevé à `240 s` (+ mode asynchrone `wait: false`) et `--stop --preset` placé en premier dans `stop_strata.ps1`.
+    - **Validation post-reboot réel `.10` PASS** : `Agent_IA :5005` OK (`88 ms`, `session_id=1`, `session0_risk=False`), `Admin :5006` OK (`14` actions), `ComfyUI :8188` idle (`3 ms`, 0 Go VRAM), Strata `:8080` & `llama-server :8085` OFF à la demande (`/strata/status` `807 ms`, `/llama/status` `811 ms`), CT `.100`/`.110`/`.111`/`.143`/`.246` 100 % OK.
+  * **Statut** : **`O1-GLADYS-REBOOT-AUTORUN` clos** (reste `UPDATE_FROM_A.ps1` optionnel sur `.10` pour embarquer `wait_s=240`/`wait=false`).
+  * **Prochaine action** : audit des autres éléments au boot/logon de `.10` (extinction nuit, reboot auto 07h30) pour décider ce que Gladys peut contrôler/gérer à la demande.
+
+---
+
+## Actions précédentes (2026-12-07 / 2026-12-16)
 - **Optimisation Qwen4 Win `.10` + Refonte visuelle `terminal_console.glb` (`O2` Prime Client)** :
   * **`tools/llama_win10/install_qwen4_bench_win10.ps1` & `tools/bench_qwen4_vs_local.py`** : ajout de `--image-min-tokens 1024`, `--load-mode none` (désactivable via `-UseMmap`) et `--reasoning-budget 0 --no-reasoning-preserve` (désactivable via `-EnableThinking`) dans `start_qwen4_bench.ps1` / `start_qwen4_win10.ps1` ; passage de `chat_template_kwargs: {"enable_thinking": false}` par défaut dans `bench_qwen4_vs_local.py` (`--allow-thinking` pour le réactiver).
   * **Refonte `packages/prime-client/assets/models/terminal_console.glb` via boucle visuelle (`tools/studio_content_engine/blender_build_terminal_console.py` + `blender_visual_check.py`)** : remplacement du bloc gris brut de 36 triangles (`unapplied_scales`) par une console SF 70s à 39 sous-pièces (`3 444` triangles, `unapplied_scales: []`, 2 passes V1→V2, `gltfpack -noq -kn -ke` : `252,9 Ko → 169,2 Ko` / `-33,1 %`).
