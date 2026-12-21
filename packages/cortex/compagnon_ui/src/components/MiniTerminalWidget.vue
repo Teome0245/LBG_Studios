@@ -1,7 +1,11 @@
 <script setup>
 import { ref, computed, nextTick, watch } from 'vue'
+import { http } from '../api/http'
 import { useActivity } from '../composables/useActivity'
 import { useChat } from '../composables/useChat'
+
+const HISTORY_KEY = 'lbg_mini_terminal_history'
+const MAX_HISTORY = 40
 
 const { current, history, clearActivity } = useActivity()
 const { queuePrompt } = useChat()
@@ -9,6 +13,50 @@ const { queuePrompt } = useChat()
 const cmdInput = ref('')
 const localLogs = ref([])
 const scrollRef = ref(null)
+const histCursor = ref(-1)
+
+function loadCmdHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+const cmdHistory = ref(loadCmdHistory())
+
+function pushCmdHistory(cmd) {
+  const list = cmdHistory.value.filter((x) => x !== cmd)
+  list.push(cmd)
+  cmdHistory.value = list.slice(-MAX_HISTORY)
+  histCursor.value = -1
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(cmdHistory.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+function onHistoryKey(dir) {
+  const list = cmdHistory.value
+  if (!list.length) return
+  if (dir === 'up') {
+    if (histCursor.value === -1) histCursor.value = list.length - 1
+    else histCursor.value = Math.max(0, histCursor.value - 1)
+    cmdInput.value = list[histCursor.value] || ''
+  } else {
+    if (histCursor.value === -1) return
+    if (histCursor.value >= list.length - 1) {
+      histCursor.value = -1
+      cmdInput.value = ''
+    } else {
+      histCursor.value += 1
+      cmdInput.value = list[histCursor.value] || ''
+    }
+  }
+}
 
 const displayLines = computed(() => {
   const out = []
@@ -23,10 +71,10 @@ const displayLines = computed(() => {
       out.push({ text: l.text, level: l.level || 'info' })
     }
   }
-  for (const l of localLogs.value.slice(-12)) {
+  for (const l of localLogs.value.slice(-24)) {
     out.push(l)
   }
-  return out.slice(-14)
+  return out.slice(-26)
 })
 
 watch(
@@ -44,7 +92,32 @@ function clearTerminal() {
   clearActivity()
 }
 
-function submitCommand() {
+async function showHistory() {
+  const recent = cmdHistory.value.slice(-8)
+  localLogs.value.push({ text: '— Commandes locales récentes —', level: 'ok' })
+  if (!recent.length) {
+    localLogs.value.push({ text: '(aucune commande enregistrée)', level: 'info' })
+  } else {
+    recent.forEach((cmd, idx) => {
+      localLogs.value.push({ text: `  ${idx + 1}. ${cmd}`, level: 'info' })
+    })
+  }
+  try {
+    const res = await http.get('/webhooks/events', { params: { limit: 6 } })
+    const raw = res?.data
+    const events = Array.isArray(raw) ? raw : Array.isArray(raw?.events) ? raw.events : []
+    localLogs.value.push({ text: `— Événements QG (${events.length}) —`, level: 'ok' })
+    for (const ev of events.slice(0, 6)) {
+      const src = ev?.source || 'qg'
+      const summary = ev?.summary || ev?.event || ev?.message || JSON.stringify(ev).slice(0, 80)
+      localLogs.value.push({ text: `  [${src}] ${String(summary).slice(0, 110)}`, level: 'info' })
+    }
+  } catch {
+    localLogs.value.push({ text: '  (événements QG indisponibles)', level: 'warn' })
+  }
+}
+
+async function submitCommand() {
   const raw = cmdInput.value.trim()
   if (!raw) return
   cmdInput.value = ''
@@ -54,13 +127,18 @@ function submitCommand() {
     return
   }
 
+  pushCmdHistory(raw)
   localLogs.value.push({ text: `lbg_studios main > ${raw}`, level: 'cmd' })
 
   if (raw === 'help') {
     localLogs.value.push({
-      text: 'Commandes : status | brief | audit | clear | ou tout prompt direct → Compagnon',
+      text: 'Commandes : history | status | brief | audit | !<cmd> (Gladys outillée) | clear | ou prompt → Compagnon',
       level: 'ok',
     })
+    return
+  }
+  if (raw === 'history' || raw === 'hist') {
+    await showHistory()
     return
   }
   if (raw === 'status') {
@@ -73,6 +151,23 @@ function submitCommand() {
     queuePrompt('Fais mon brief du matin : état du Studio, priorités et alertes.')
     window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
     localLogs.value.push({ text: '→ Brief du matin lancé', level: 'ok' })
+    return
+  }
+  if (raw === 'audit') {
+    queuePrompt('Exécute la commande `git status -sb` et fais un audit rapide des services LAN et du dépôt.')
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
+    localLogs.value.push({ text: '→ Audit LAN & dépôt envoyé à Gladys outillée', level: 'ok' })
+    return
+  }
+  if (raw.startsWith('!')) {
+    const shellCmd = raw.slice(1).trim()
+    if (!shellCmd) {
+      localLogs.value.push({ text: 'Usage : !<commande> (ex. !git log -5)', level: 'warn' })
+      return
+    }
+    queuePrompt(`Exécute la commande \`${shellCmd}\` et renvoie la sortie brute concise.`)
+    window.dispatchEvent(new CustomEvent('compagnon:send-draft'))
+    localLogs.value.push({ text: `→ Exécution outillée envoyée : ${shellCmd}`, level: 'ok' })
     return
   }
 
@@ -132,9 +227,11 @@ function submitCommand() {
           v-model="cmdInput"
           type="text"
           class="flex-1 bg-transparent text-slate-100 placeholder-slate-600 focus:outline-none text-[11px] min-w-0"
-          placeholder="help, status, ou commande…"
+          placeholder="help, history, audit, !<cmd>…"
           autocomplete="off"
           spellcheck="false"
+          @keydown.up.prevent="onHistoryKey('up')"
+          @keydown.down.prevent="onHistoryKey('down')"
         />
       </form>
     </div>
