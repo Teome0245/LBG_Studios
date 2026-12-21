@@ -42,6 +42,11 @@ except Exception:  # pragma: no cover - fallback si module absent
     strata_status = None  # type: ignore[assignment]
     start_strata = None  # type: ignore[assignment]
     stop_strata = None  # type: ignore[assignment]
+try:
+    from pc_mode_lifecycle import apply_pc_mode, get_pc_mode_status
+except Exception:  # pragma: no cover - fallback si module absent
+    apply_pc_mode = None  # type: ignore[assignment]
+    get_pc_mode_status = None  # type: ignore[assignment]
 from document_access import list_dir_safe, read_document_safe, write_document_safe
 import agent_desktop
 
@@ -1856,6 +1861,33 @@ async def post_strata_stop(body: dict[str, Any] | None = None):
     wait_s = float(payload.get("wait_s") or 8.0)
     wait_s = max(2.0, min(wait_s, 30.0))
     return stop_strata(wait_s=wait_s)
+
+
+@app.get("/pc/mode")
+async def get_pc_mode():
+    if get_pc_mode_status is None:
+        return {"ok": False, "error": "pc_mode_lifecycle indisponible"}
+    return get_pc_mode_status(
+        admin_url=_admin_agent_base_url(),
+        admin_token=_read_local_admin_token(),
+    )
+
+
+@app.post("/pc/mode")
+async def post_pc_mode(body: dict[str, Any] | None = None):
+    if apply_pc_mode is None:
+        return {"ok": False, "error": "pc_mode_lifecycle indisponible"}
+    payload = body or {}
+    mode = str(payload.get("mode") or "").strip().lower()
+    return apply_pc_mode(
+        mode,
+        start_strata_flag=bool(payload.get("start_strata", False)),
+        vr=bool(payload.get("vr", False)),
+        battlenet=bool(payload.get("battlenet", False)),
+        dry_run=bool(payload.get("dry_run", False)),
+        admin_url=_admin_agent_base_url(),
+        admin_token=_read_local_admin_token(),
+    )
 
 
 @app.get("/healthz")

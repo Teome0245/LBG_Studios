@@ -360,6 +360,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "pc_read_document",
         "pc_write_document",
         "win10_run_lbg_script",
+        "win10_pc_mode",
         "web_search",
     ),
     "studio_3d": (
@@ -486,6 +487,9 @@ _VISION_TOOLS_RE = re.compile(
 _GODOT_GAMEDEV_RE = re.compile(
     r"(?i)\b(godot[- ]?mcp|godot[- ]?forge|godot_game_forge|gltfpack|meshoptimizer|terrain3d|limboai|effekseer|jolt\s+physics|godot[- ]?sandbox|addon\s+godot|prototype\s+(?:de\s+)?jeu|cr[ée]er?\s+un\s+jeu)\b"
 )
+_WIN10_PC_MODE_RE = re.compile(
+    r"(?i)\b(mode\s+(?:studio(?:_ia)?|jeu|vr|bureau|nuit)|pc\s*\.?10|strata|oculus|ovrservice|steam\s+sur\s+\.?10|night_prep|win10_pc_mode)\b"
+)
 
 
 # Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
@@ -567,7 +571,7 @@ def select_tools_for_prompt(
     matched_groups: list[str] = []
 
     def _collect(probe_text: str) -> None:
-        if _WIN_PC_RE.search(probe_text) and "windows_pc" not in matched_groups:
+        if (_WIN_PC_RE.search(probe_text) or _WIN10_PC_MODE_RE.search(probe_text)) and "windows_pc" not in matched_groups:
             matched_groups.append("windows_pc")
         if _ANTIGRAVITY_TOOLS_RE.search(probe_text) and "antigravity" not in matched_groups:
             matched_groups.append("antigravity")

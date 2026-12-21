@@ -192,6 +192,51 @@ def test_inspect_image_sends_bearer_auth_to_strata_8080(tmp_path: Path, monkeypa
     assert all(h["headers"].get("Authorization") == "Bearer sk-strata-demo-secret" for h in seen_headers)
 
 
+def test_win10_pc_mode_status_and_studio_ia(monkeypatch) -> None:
+    monkeypatch.setenv("LBG_WINDOWS_AGENT_URL", "http://192.168.0.10:5005")
+    seen: list[tuple[str, str, dict | None]] = []
+
+    class _ModeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url: str, **kwargs):
+            seen.append(("GET", url, None))
+            resp = MagicMock(status_code=200, content=b"{}")
+            resp.json.return_value = {"ok": True, "inferred_mode": "bureau"}
+            return resp
+
+        async def post(self, url: str, json=None, **kwargs):
+            seen.append(("POST", url, json))
+            resp = MagicMock(status_code=200, content=b"{}")
+            resp.json.return_value = {"ok": True, "mode": "studio_ia"}
+            return resp
+
+    with patch.object(gdt.httpx, "AsyncClient", return_value=_ModeClient()):
+        r_status = asyncio.run(gdt.win10_pc_mode("status"))
+        r_studio = asyncio.run(gdt.win10_pc_mode("studio_ia", start_strata=True, dry_run=True))
+    assert r_status["ok"] is True and r_status["inferred_mode"] == "bureau"
+    assert r_studio["ok"] is True and r_studio["mode"] == "studio_ia"
+    assert seen[0] == ("GET", "http://192.168.0.10:5005/pc/mode", None)
+    assert seen[1][0] == "POST" and seen[1][1] == "http://192.168.0.10:5005/pc/mode"
+    assert seen[1][2] == {
+        "mode": "studio_ia",
+        "start_strata": True,
+        "vr": False,
+        "battlenet": False,
+        "dry_run": True,
+    }
+
+
+def test_win10_pc_mode_rejects_invalid_mode() -> None:
+    res = asyncio.run(gdt.win10_pc_mode("invalid_mode"))
+    assert res["ok"] is False
+    assert res["error"] == "invalid_mode"
+
+
 # --- Lot 3 : blender_visual_check + skills DoD ---
 
 

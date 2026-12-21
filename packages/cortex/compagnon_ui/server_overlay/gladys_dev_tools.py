@@ -424,6 +424,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "generate_micro_sketch_25s": "studio_3d",
     "inspect_image": "studio_3d",
     "win10_run_lbg_script": "windows_pc",
+    "win10_pc_mode": "windows_pc",
     "manage_claude_queue": "local_coder",
 }
 
@@ -1413,6 +1414,57 @@ async def godot_game_forge(
 
 _SAFE_WIN_SCRIPT_RE = re.compile(r"^[A-Za-z0-9_.-]+\.(?:ps1|cmd)$")
 _UNSAFE_WIN_ARG_RE = re.compile(r"[;&|`$\r\n<>]")
+
+
+_WIN10_PC_MODES = ("status", "studio_ia", "jeu", "bureau", "night_prep")
+
+
+async def win10_pc_mode(
+    mode: str = "status",
+    start_strata: bool = False,
+    vr: bool = False,
+    battlenet: bool = False,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Pilote les modes PC Windows .10 via Agent_IA (:5005) : status, studio_ia, jeu, bureau, night_prep."""
+    target = (mode or "status").strip().lower()
+    if target not in _WIN10_PC_MODES:
+        return {
+            "ok": False,
+            "error": "invalid_mode",
+            "detail": f"Mode inconnu '{mode}'. Autorisés : {', '.join(_WIN10_PC_MODES)}.",
+            "allowed_modes": list(_WIN10_PC_MODES),
+        }
+    agent_url = (os.getenv("LBG_WINDOWS_AGENT_URL", "").strip() or "http://192.168.0.10:5005").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=3.0)) as client:
+            if target == "status":
+                resp = await client.get(f"{agent_url}/pc/mode")
+            else:
+                resp = await client.post(
+                    f"{agent_url}/pc/mode",
+                    json={
+                        "mode": target,
+                        "start_strata": bool(start_strata),
+                        "vr": bool(vr),
+                        "battlenet": bool(battlenet),
+                        "dry_run": bool(dry_run),
+                    },
+                )
+            if resp.status_code != 200:
+                return {
+                    "ok": False,
+                    "status_code": resp.status_code,
+                    "detail": f"Agent_IA .10 /pc/mode a répondu HTTP {resp.status_code}.",
+                }
+            data = resp.json() if resp.content else {}
+            return data if isinstance(data, dict) else {"ok": True, "data": data}
+    except Exception as exc:
+        return {
+            "ok": False,
+            "reachable": False,
+            "detail": f"Agent_IA .10 injoignable ({exc}). Vérifier que .10 est allumé.",
+        }
 
 
 async def win10_run_lbg_script(
@@ -2926,6 +2978,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "video_to_vrma": video_to_vrma,
     "inspect_image": inspect_image,
     "win10_run_lbg_script": win10_run_lbg_script,
+    "win10_pc_mode": win10_pc_mode,
     "manage_claude_queue": manage_claude_queue,
 }
 
@@ -3336,6 +3389,23 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                         ],
                     },
                     "params": {"type": "object"},
+                    "dry_run": {"type": "boolean"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "win10_pc_mode",
+            "description": "Pilote le mode du PC Windows .10 (Agent_IA :5005) : status, studio_ia (coupe vghd/Steam/VR, libère RTX 3060), jeu (stop Strata, lance Steam/VR/Battle.net), bureau (stop Strata, relance vghd/Rainmeter), night_prep (stop Strata/llama + vérif ComfyUI idle).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": ["status", "studio_ia", "jeu", "bureau", "night_prep"]},
+                    "start_strata": {"type": "boolean"},
+                    "vr": {"type": "boolean"},
+                    "battlenet": {"type": "boolean"},
                     "dry_run": {"type": "boolean"},
                 },
             },
@@ -3779,7 +3849,7 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
             req_timeout = 60.0
         else:
             req_timeout = 25.0
-    elif tool_name in ("win10_run_lbg_script", "manage_claude_queue"):
+    elif tool_name in ("win10_run_lbg_script", "win10_pc_mode", "manage_claude_queue"):
         req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0

@@ -9,6 +9,16 @@
 ---
 
 ## Dernières actions réalisées (2026-12-21)
+- **Bench `.110` (`ik_llama.cpp` AVX1) + Déploiement CT 156 (`lbg-ops-watch` : Uptime Kuma + Karakeep) & Webhooks 0-LLM Gladys `.100`** :
+  * **Bench `.110` (`Xeon E5-2650 v2`, Ivy Bridge AVX1 pur sans AVX2/FMA)** :
+    - Baseline prod `llama-b13043` (`libggml-cpu-ivybridge.so`, `qwen3moe 30B.A3B Q4_K - Medium`, `-t 14 -fa 1`) : **`pp512 = 28,41 ± 0,79 tok/s`**, **`tg128 = 4,54 ± 1,94 tok/s`** (`llama-server :8085` intact, `active`, `/health` OK, `24 GiB` RAM dispo).
+    - `ik_llama.cpp` HEAD (`91cf0da`) : **incompatible AVX1 pur upstream** (erreurs de compilation dans `ggml.c` pour `ggml_vec_simd_sigmoid_f32` / `ggml_vec_sigmoid_mul_f32` sans fallback non-AVX2 et `iqk_quantize.cpp` `hsum_i32_8`/`y`). `/opt/ik_llama.cpp` nettoyé sur `.110` → conserver `llama.cpp` officiel.
+  * **Support natif webhooks Uptime Kuma & Karakeep (`packages/cortex/compagnon_ui/server_overlay/core.py`, `webhook_spool.py`, `tests/test_webhook_spool.py`)** :
+    - Extraction `Authorization: Bearer <token>` dans `webhooks_ingest_route` (`core.py`), normalisation déterministe 0-LLM pour Uptime Kuma (`heartbeat.status=0` → `critical`/`wake_gladys`, `1` → `info`/`monitor_up`/`notify_slack`) et Karakeep (`bookmarkId`/`operation` → `info`/`log_only`).
+    - Validation : `ruff check` OK, `8/8` `test_webhook_spool.py` + `154/154` `backend/tests` PASS, déployé LIVE CT `.100` (`deploy_compagnon_100.sh --smoke` **PASS**, `package_sha=63b6cd2bbee14e3b…`).
+  * **CT 156 `lbg-ops-watch` (`.156` sur Proxmox NUC `.200`, `4 vCPU / 4 Go RAM / 25 Go`, MAC `BC:24:11:0C:D7:A7`)** :
+    - Stack Docker Compose `/opt/lbg-ops-watch/` : `uptime-kuma` (`:3001`, HTTP 302 healthy), `karakeep` (`:3000`, HTTP 307 healthy, auto-tagging/résumé via Ollama `.111:11434` `huihui_ai/qwen3.5-abliterated:2B`), `karakeep-chrome:release`, `meilisearch:v1.55.0`.
+    - Tests E2E webhooks 0-LLM depuis CT 156 → `.100:5174/api/webhooks/{uptime_kuma,karakeep}` **PASS** (`75` événements dans `/api/webhooks/events`). `docs/REGISTRE.md` mis à jour.
 - **Avatar Compagnon `3 → 2 → 1` (`Lia_Compagnon_v2.vrm` + Garde-robe UI + Lip-Sync WebAudio RMS) & Fiche matériel O4 ESP32** :
   * **O4 stocké** : [`O4_MATERIEL_MINIBOT_ESP32.md`](O4_MATERIEL_MINIBOT_ESP32.md) (1 × `ESP32-S3 N16R8`, tableau 3 niveaux 25–150 €, panier malin + `PCA9685` & alim 5V 3A dédiée) lié depuis [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md).
   * **Axe 3 — Modèle VRM v2 & 6 accessoires techwear Blender 5.2 LTS (`tools/studio_content_engine/blender_build_lia_wardrobe_v2.py`)** :
@@ -43,8 +53,9 @@
     - **`setup_autologon_win10.ps1`** : remet `DevicePasswordLessBuildVersion = 0` et lance Sysinternals `Autologon64.exe` (LSA Secret chiffré, zéro mot de passe en clair).
     - **`night_shutdown_win10.ps1`** : garde-fou présence humaine `GetLastInputInfo < 10 min` (notification *"va te coucher :)"* + webhook 0-LLM `win10_bedtime`), sinon stop `Strata` + `llama-server`, attente fin de queue `ComfyUI` (15 min max), `Stop-ComfyuiProcess`, `shutdown /s /t 60`.
     - **`optimize_win10_startup.ps1`** (`-DryRun` par défaut, backup `C:\Agent_IA\backup_startup\`) : répare la bombe `\Boot_dif\Close Windows app` (`Get-Process python | Stop-Process -Force` + `run_agent.cmd`), retire doublon `vghd.exe` de `\Boot_dif\Steam`, retire `HKCU\Run\GoogleDriveFS` et doublon `LogiLDA`, désactive `cua-driver-serve`, passe `OVRService` en `Manual`, option `-InstallNightShutdown` (remplace `\Microsoft\Arret` par `LBG-Win10-NightShutdown` `00:15`), préserve les 3 VHDX distincts.
-    - **Modes PC `.10` pilotés par Gladys** : `service_control` allowlisté dans `agent_admin.py` (`:5006`), `pc_mode_lifecycle.py` + `GET/POST /pc/mode` dans `main.py` (`studio_ia`, `jeu`, `bureau`, `night_prep`), outil `win10_pc_mode` câblé dans `gladys_dev_tools.py` & `gladys_agent_loop.py` (`47/47` pytest overlay/Agent_IA + `backend/tests` PASS).
-  * **Prochaine action** : lancer sur Win `.10` `UPDATE_FROM_A.ps1`, `restart_admin_agent.ps1` (Admin), `optimize_win10_startup.ps1` (dry-run puis `-Apply -InstallNightShutdown`), `setup_autologon_win10.ps1` (Admin), et `night_shutdown_win10.ps1 -DryRun`.
+    - **Modes PC `.10` pilotés par Gladys** : `service_control` allowlisté dans `agent_admin.py` (`:5006`), `pc_mode_lifecycle.py` (appel `/admin/action`) + `GET/POST /pc/mode` dans `main.py` (`studio_ia`, `jeu`, `bureau`, `night_prep`), outil `win10_pc_mode` câblé dans `gladys_dev_tools.py` & `gladys_agent_loop.py`.
+    - **Validation LIVE complète** : CT `.100` déployé (`package_sha=59d61421fd0d6132…`, UI `:5174` + API `:3000` OK), worker `.143:8095` OK, `.10` `\Boot_dif\Close Windows app` réparée (`Interactive Limited`, kill `python` retiré), `AutoAdminLogon: 1` (LSA Secret), `LBG-Win10-NightShutdown` (`00:15`, rappel *« va te coucher :) »* vérifié), `GET /pc/mode` (`inferred_mode: "jeu"`, `ovr_service: {known: true, status: 4, start_type: 3}`) + `POST /pc/mode` (`dry_run: true`) OK.
+  * **Prochaine action** : observer demain matin le premier cycle complet automatique `00:15` → `07:30` (AutoLogon + `LBG-Win10-BootStack` `Ready`).
 
 ---
 

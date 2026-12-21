@@ -457,6 +457,38 @@ def action_restart_service(params: dict[str, Any]) -> dict[str, Any]:
     return _parse_ps_json(_run_ps(ps_code, timeout=30)) or {}
 
 
+CONTROLLED_SERVICES_ALLOWLIST: frozenset[str] = frozenset({
+    "OVRService",
+    "MSI_Center_Service",
+    "MSI_Case_Service",
+    "WSLService",
+})
+
+
+def action_service_control(params: dict[str, Any]) -> dict[str, Any]:
+    if not params.get("confirm"):
+        raise ValueError("Confirmation requise : passer parameters.confirm = true")
+    name = str(params.get("name") or "").strip()
+    if name not in CONTROLLED_SERVICES_ALLOWLIST:
+        raise ValueError(
+            f"Service non autorisé : {name!r}. Allowlist : {', '.join(sorted(CONTROLLED_SERVICES_ALLOWLIST))}"
+        )
+    op = str(params.get("op") or "").strip().lower()
+    cmd_map = {
+        "start": f"Start-Service -Name '{name}' -ErrorAction Stop",
+        "stop": f"Stop-Service -Name '{name}' -Force -ErrorAction Stop",
+        "set_manual": f"Set-Service -Name '{name}' -StartupType Manual -ErrorAction Stop",
+        "set_auto": f"Set-Service -Name '{name}' -StartupType Automatic -ErrorAction Stop",
+    }
+    if op not in cmd_map:
+        raise ValueError(f"Opération invalide : {op!r}. Attendu : start, stop, set_manual, set_auto.")
+    ps_code = (
+        f"{cmd_map[op]}; "
+        f"Get-Service -Name '{name}' | Select-Object Name, Status, StartType | ConvertTo-Json -Compress"
+    )
+    return _parse_ps_json(_run_ps(ps_code, timeout=30)) or {}
+
+
 def action_agent_user_health(params: dict[str, Any]) -> dict[str, Any]:
     raw_port = params.get("port", 5005)
     try:
@@ -597,6 +629,7 @@ ADMIN_ACTIONS: dict[str, Any] = {
     "set_machine_env": action_set_machine_env,
     "service_status": action_service_status,
     "restart_service": action_restart_service,
+    "service_control": action_service_control,
     "agent_user_health": action_agent_user_health,
     "restart_agent_user": action_restart_agent_user,
     "restart_self": action_restart_self,

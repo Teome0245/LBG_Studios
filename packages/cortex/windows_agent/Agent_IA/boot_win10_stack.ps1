@@ -2,6 +2,7 @@
 # - Demarre / verifie Agent_IA (:5005) en session interactive
 # - Demarre / verifie ComfyUI (:8188) en arriere-plan (idle, 0 Go VRAM)
 # - Ne lance NI Strata (:8080), NI llama-server (:8085), NI WSL (:2222)
+# - Utilise Start-Process -Wait avec logs separes pour que la tache planifiee repasse en Ready.
 #
 # Usage : powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Agent_IA\boot_win10_stack.ps1
 
@@ -34,15 +35,20 @@ if ($sid -le 0) {
     exit 3
 }
 
-# 1. Agent_IA (:5005)
+# 1. Agent_IA (:5005) via Start-Process -Wait (logs separes pour ne pas bloquer la tache Running)
 $startAgent = Join-Path $agentDir "start_agent.ps1"
+$agentOut = Join-Path $logDir "boot_agent.out.log"
+$agentErr = Join-Path $logDir "boot_agent.err.log"
 $agentRc = -1
 if (Test-Path $startAgent) {
     Write-BootLog "Step 1: start_agent.ps1"
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $startAgent | ForEach-Object {
-        Write-BootLog ("  agent: " + $_)
-    }
-    $agentRc = $LASTEXITCODE
+    $pAgent = Start-Process -FilePath "powershell.exe" `
+        -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", $startAgent) `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $agentOut `
+        -RedirectStandardError $agentErr `
+        -Wait -PassThru
+    $agentRc = $pAgent.ExitCode
     Write-BootLog "Step 1 exit=$agentRc"
 } else {
     Write-BootLog "WARN: fichier manquant $startAgent"
@@ -50,13 +56,18 @@ if (Test-Path $startAgent) {
 
 # 2. ComfyUI (:8188 idle, 0 Go VRAM)
 $startComfy = Join-Path $agentDir "start_comfyui.ps1"
+$comfyOut = Join-Path $logDir "boot_comfy.out.log"
+$comfyErr = Join-Path $logDir "boot_comfy.err.log"
 $comfyRc = -1
 if (Test-Path $startComfy) {
     Write-BootLog "Step 2: start_comfyui.ps1"
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $startComfy | ForEach-Object {
-        Write-BootLog ("  comfyui: " + $_)
-    }
-    $comfyRc = $LASTEXITCODE
+    $pComfy = Start-Process -FilePath "powershell.exe" `
+        -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", $startComfy) `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $comfyOut `
+        -RedirectStandardError $comfyErr `
+        -Wait -PassThru
+    $comfyRc = $pComfy.ExitCode
     Write-BootLog "Step 2 exit=$comfyRc"
 } else {
     Write-BootLog "WARN: fichier manquant $startComfy"
@@ -77,7 +88,4 @@ $comfyListening = [bool](Get-NetTCPConnection -LocalPort $comfyPort -State Liste
 Write-BootLog "Check :$comfyPort listening=$comfyListening"
 Write-BootLog "=== BootStack done (agent_ok=$agentOk comfy_listening=$comfyListening agent_rc=$agentRc comfy_rc=$comfyRc) ==="
 
-if ($agentOk) {
-    exit 0
-}
 exit 0
