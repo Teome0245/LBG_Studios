@@ -8,15 +8,43 @@ const controlsOpen = ref(false)
 const activeBadge = ref('lia') // 'lia' | 'cline' | 'hub'
 const isUpdating = ref(false)
 const activeAccessories = ref(new Set())
-const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Compagnon.vrm')
+const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Lia_Compagnon_v2.vrm')
+const activeWardrobePreset = ref(localStorage.getItem('compagnon_wardrobe_preset') || 'techwear_cyber')
+const activeMood = ref('serene')
 const vrmFraming = ref('full')
 
 const availableModels = [
+  { id: 'Lia_Compagnon_v2.vrm', label: 'Lia · Compagnon v2' },
   { id: 'Compagnon.vrm', label: 'Compagnon (Lia)' },
   { id: 'Lia_NeonEcho.vrm', label: 'Lia · Neon Echo' },
   { id: 'Anna.vrm', label: 'Anna' },
   { id: 'Aurora.vrm', label: 'Aurora' },
   { id: 'LadyKoi.vrm', label: 'LadyKoi' },
+]
+
+const wardrobePresets = [
+  { id: 'android_raw', label: 'Androïde brut', icon: '⚡', acc: [] },
+  { id: 'techwear_cyber', label: 'Techwear Cyber', icon: '🕶️', acc: ['visor', 'collar', 'shoulder_rig', 'utility_belt'] },
+  { id: 'studio_engineer', label: 'Ingénieure', icon: '🎧', acc: ['headset', 'shoulder_rig', 'holo_wrist', 'utility_belt'] },
+  { id: 'stealth_night', label: 'Stealth', icon: '🌑', acc: ['visor', 'collar', 'holo_wrist'] },
+]
+
+const accessoryButtons = [
+  { id: 'visor', label: '🕶️ Visière' },
+  { id: 'collar', label: '🛡️ Col' },
+  { id: 'shoulder_rig', label: '🦾 Harnais' },
+  { id: 'holo_wrist', label: '⌚ Poignet' },
+  { id: 'utility_belt', label: '🧰 Ceinture' },
+  { id: 'headset', label: '🎧 Casque' },
+  { id: 'datapad', label: '📱 Pad' },
+]
+
+const moodButtons = [
+  { id: 'serene', label: 'Sereine' },
+  { id: 'curious', label: 'Curieuse' },
+  { id: 'coding', label: 'Code' },
+  { id: 'proud', label: 'Fière' },
+  { id: 'alert', label: 'Alerte' },
 ]
 
 const quickPoses = [
@@ -140,11 +168,14 @@ const badges = [
 function selectBadge(id) {
   activeBadge.value = id
   if (id === 'lia') {
+    setMoodState('happy')
     triggerPose('wave', 2200)
   } else if (id === 'cline') {
-    triggerPose('think', 3000)
+    setMoodState('coding')
+    triggerPose('focus', 3500)
     queuePrompt('@cline ')
   } else if (id === 'hub') {
+    setMoodState('proud')
     triggerPose('approve', 2500)
     queuePrompt('État du Hub Godot .246:8787 et des PNJ actifs ?')
   }
@@ -170,7 +201,7 @@ function ensureVrmAssets() {
       return
     }
     const script = document.createElement('script')
-    script.src = '/vrm/vrm_pet.bundle.js?v=20261204-visio1'
+    script.src = '/vrm/vrm_pet.bundle.js?v=20261221-lia-v2'
     script.dataset.vrmPet = '1'
     script.onload = () => resolve()
     script.onerror = () => resolve()
@@ -196,6 +227,21 @@ async function initVrm() {
     })
     window.__lyraPanelFace = vrmInst
     window.__vrmPetInstance = vrmInst
+    setTimeout(() => {
+      if (vrmInst?.ready && vrmInst?.applyWardrobePreset) {
+        vrmInst.applyWardrobePreset(activeWardrobePreset.value)
+        const preset = wardrobePresets.find((p) => p.id === activeWardrobePreset.value)
+        if (preset) activeAccessories.value = new Set(preset.acc)
+      } else {
+        setTimeout(() => {
+          if (vrmInst?.applyWardrobePreset) {
+            vrmInst.applyWardrobePreset(activeWardrobePreset.value)
+            const preset = wardrobePresets.find((p) => p.id === activeWardrobePreset.value)
+            if (preset) activeAccessories.value = new Set(preset.acc)
+          }
+        }, 1200)
+      }
+    }, 800)
   } catch (e) {
     console.warn('[VrmStageWidget] VRM init error', e)
   }
@@ -213,6 +259,42 @@ function onModelChange() {
     localStorage.setItem('compagnon_vrm_model', selectedModel.value)
   } catch (_) {}
   initVrm()
+}
+
+function applyPreset(presetId) {
+  const found = wardrobePresets.find((p) => p.id === presetId)
+  if (!found) return
+  activeWardrobePreset.value = presetId
+  activeAccessories.value = new Set(found.acc)
+  try {
+    localStorage.setItem('compagnon_wardrobe_preset', presetId)
+  } catch (_) {}
+  try {
+    if (vrmInst?.applyWardrobePreset) {
+      vrmInst.applyWardrobePreset(presetId)
+    }
+    if (window.compagnonDesktop?.toggleAccessory) {
+      window.compagnonDesktop.toggleAccessory(`preset:${presetId}`)
+    } else {
+      fetch('http://127.0.0.1:8765/avatar/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd: 'apply_wardrobe_preset', preset: presetId }),
+      }).catch(() => {})
+    }
+  } catch (_) {}
+}
+
+function setMoodState(mood) {
+  activeMood.value = mood
+  try {
+    if (vrmInst?.setMood) vrmInst.setMood(mood)
+    fetch('http://127.0.0.1:8765/avatar/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: 'set_mood', mood }),
+    }).catch(() => {})
+  } catch (_) {}
 }
 
 function triggerAccessory(type) {
@@ -278,10 +360,20 @@ watch(
       const last = messages.value[newLen - 1]
       const text = String(last?.content || '').toLowerCase()
       if (last?.role === 'user' && (text.includes('danse') || text.includes('groove') || text.includes('chante'))) {
+        setMoodState('happy')
         triggerPose('cyberGroove', 20000)
+      } else if (last?.role === 'user') {
+        setMoodState('thinking')
       } else if (last?.role === 'assistant') {
-        if (text.includes('bonjour') || text.includes('salut')) triggerPose('wave', 2600)
-        else if (text.includes('parfait') || text.includes('validé') || text.includes('prêt')) triggerPose('approve', 2800)
+        if (text.includes('bonjour') || text.includes('salut')) {
+          setMoodState('happy')
+          triggerPose('wave', 2600)
+        } else if (text.includes('parfait') || text.includes('validé') || text.includes('prêt')) {
+          setMoodState('proud')
+          triggerPose('approve', 2800)
+        } else {
+          setMoodState('serene')
+        }
       }
     }
   }
@@ -416,26 +508,44 @@ onBeforeUnmount(() => {
       </div>
 
       <div>
+        <div class="text-[10px] text-slate-400 mb-1.5">Garde-robe Lia (Presets)</div>
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            v-for="pr in wardrobePresets"
+            :key="pr.id"
+            type="button"
+            class="py-1 px-1.5 rounded border text-[10px] text-left cursor-pointer transition-colors"
+            :class="activeWardrobePreset === pr.id ? 'border-cyan-400 bg-cyan-900/60 text-cyan-100' : 'border-white/10 bg-white/5 text-slate-300 hover:border-cyan-400/40'"
+            @click="applyPreset(pr.id)"
+          >{{ pr.icon }} {{ pr.label }}</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] text-slate-400 mb-1.5">Humeur / État</div>
+        <div class="flex flex-wrap gap-1">
+          <button
+            v-for="m in moodButtons"
+            :key="m.id"
+            type="button"
+            class="px-2 py-0.5 rounded border text-[10px] cursor-pointer transition-colors"
+            :class="activeMood === m.id ? 'border-teal-400 bg-teal-500/25 text-teal-200' : 'border-white/10 bg-white/5 text-slate-300'"
+            @click="setMoodState(m.id)"
+          >{{ m.label }}</button>
+        </div>
+      </div>
+
+      <div>
         <div class="text-[10px] text-slate-400 mb-1.5">Accessoires GLB</div>
         <div class="grid grid-cols-3 gap-1">
           <button
+            v-for="acc in accessoryButtons"
+            :key="acc.id"
             type="button"
             class="py-1 rounded border text-[10px] cursor-pointer"
-            :class="activeAccessories.has('visor') ? 'border-cyan-400 bg-cyan-900/60 text-cyan-200' : 'border-white/10 bg-white/5 text-slate-300'"
-            @click="triggerAccessory('visor')"
-          >🕶️ Visière</button>
-          <button
-            type="button"
-            class="py-1 rounded border text-[10px] cursor-pointer"
-            :class="activeAccessories.has('datapad') ? 'border-teal-400 bg-teal-900/60 text-teal-200' : 'border-white/10 bg-white/5 text-slate-300'"
-            @click="triggerAccessory('datapad')"
-          >📱 Pad</button>
-          <button
-            type="button"
-            class="py-1 rounded border text-[10px] cursor-pointer"
-            :class="activeAccessories.has('headset') ? 'border-pink-400 bg-pink-900/60 text-pink-200' : 'border-white/10 bg-white/5 text-slate-300'"
-            @click="triggerAccessory('headset')"
-          >🎧 Audio</button>
+            :class="activeAccessories.has(acc.id) ? 'border-cyan-400 bg-cyan-900/60 text-cyan-200' : 'border-white/10 bg-white/5 text-slate-300'"
+            @click="triggerAccessory(acc.id)"
+          >{{ acc.label }}</button>
         </div>
       </div>
 

@@ -45,9 +45,10 @@ const metrics = ref({
 // VRM
 const vrmHostRef = ref(null)
 const webcamVideoRef = ref(null)
-const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Compagnon.vrm')
+const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Lia_Compagnon_v2.vrm')
 const vrmFraming = ref('bust')
 const availableModels = [
+  { id: 'Lia_Compagnon_v2.vrm', label: 'Lia · Compagnon v2' },
   { id: 'Compagnon.vrm', label: 'Compagnon (Lia)' },
   { id: 'Lia_NeonEcho.vrm', label: 'Lia · Neon Echo' },
   { id: 'Anna.vrm', label: 'Anna' },
@@ -136,7 +137,7 @@ function ensureVrmAssets() {
       return
     }
     const script = document.createElement('script')
-    script.src = '/vrm/vrm_pet.bundle.js?v=20261204-visio1'
+    script.src = '/vrm/vrm_pet.bundle.js?v=20261221-lia-v2'
     script.dataset.vrmPet = '1'
     script.onload = () => resolve()
     script.onerror = () => resolve()

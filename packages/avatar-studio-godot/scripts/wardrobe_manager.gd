@@ -5,6 +5,16 @@ extends RefCounted
 const VALID_SLOTS: Array[String] = ["head", "neck", "chest", "leftHand", "rightHand", "hips"]
 const VALID_ZONES: Array[String] = ["skin", "hair", "outfit", "accent"]
 
+const ACCESSORIES_GLB_DIR: String = "/home/lbg/projects/LBG_Studios/packages/compagnon-desktop/overlay/vrm/accessories"
+const BUILTIN_GLB_FILES: Dictionary = {
+	"builtin:cyber_visor": "cyber_visor_v2.glb",
+	"builtin:tech_collar": "tech_collar.glb",
+	"builtin:shoulder_rig": "shoulder_rig.glb",
+	"builtin:holo_wrist": "holo_wrist.glb",
+	"builtin:utility_belt": "utility_belt.glb",
+	"builtin:studio_headset": "studio_headset.glb",
+}
+
 const LIA_WARDROBE_PRESETS: Dictionary = {
 	"android_raw": {
 		"label": "Androïde brut (Drop 21h30)",
@@ -231,7 +241,13 @@ func equip_item(
 	if h != null and h.skeleton != null and h.bones.has(sl):
 		var bidx: int = int(h.bones[sl])
 		var bone_name: String = h.skeleton.get_bone_name(bidx)
-		var item_node: Node3D = _build_builtin_accessory(path_s) if path_s.begins_with("builtin:") else PropRuntimeLoader.load_prop(path_s, sl)
+		var item_node: Node3D = null
+		if BUILTIN_GLB_FILES.has(path_s):
+			var glb_path: String = ACCESSORIES_GLB_DIR.path_join(String(BUILTIN_GLB_FILES[path_s]))
+			if FileAccess.file_exists(glb_path):
+				item_node = PropRuntimeLoader.load_prop(glb_path, sl)
+		if item_node == null:
+			item_node = _build_builtin_accessory(path_s) if path_s.begins_with("builtin:") else PropRuntimeLoader.load_prop(path_s, sl)
 		if item_node == null:
 			return {"ok": false, "error": "accessoire introuvable: " + path_s}
 		attach_node = BoneAttachment3D.new()

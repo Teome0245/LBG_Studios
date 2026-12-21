@@ -15,7 +15,7 @@ Canon session : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) · priorités : [`P
 
 _O1-VEILLE-CTX-TECHLEAD-STRATA, O2-PRIME-FEELING-AUDIO-GLB et O1-STUDIO-GAME2REAL-REMOTION clos le 2026-12-16._
 
-- **O4-INCARNATION-PHYSIQUE** *(plus tard / en réserve)* : Phase 1 boîtier ESP32 bureau (statut/micro → webhooks Gladys), Phase 2 robotique modulaire open-source (veille Kéemix / ESP32 contrôleur neuronal).
+- **O4-INCARNATION-PHYSIQUE** *(plus tard / en réserve)* : Phase 1 boîtier ESP32 bureau (statut/micro → webhooks Gladys), Phase 2 robotique modulaire open-source (veille Kéemix / ESP32 contrôleur neuronal). Fiche matériel & panier d'achat : [`O4_MATERIEL_MINIBOT_ESP32.md`](O4_MATERIEL_MINIBOT_ESP32.md).
 
 ### O1 — Automatisation & Résilience Gladys au reboot *(semaine prochaine — 2026-12-21+)*
 

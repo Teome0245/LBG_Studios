@@ -509,9 +509,10 @@ async function triggerUpdate() {
 }
 
 const avatarMode = ref(localStorage.getItem('compagnon_avatar_mode') || 'vrm')
-const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Compagnon.vrm')
+const selectedModel = ref(localStorage.getItem('compagnon_vrm_model') || 'Lia_Compagnon_v2.vrm')
 const vrmFraming = ref('bust')
 const availableModels = [
+  { id: 'Lia_Compagnon_v2.vrm', label: 'Lia · Compagnon v2' },
   { id: 'Compagnon.vrm', label: 'Compagnon' },
   { id: 'Lia_NeonEcho.vrm', label: 'Lia · Neon Echo' },
   { id: 'Anna.vrm', label: 'Anna' },
@@ -650,7 +651,7 @@ function ensureVrmAssets() {
     }
     const script = document.createElement('script')
     script.id = 'vrm-pet-bundle-js'
-    script.src = '/vrm/vrm_pet.bundle.js?v=cyber_groove_v2'
+    script.src = '/vrm/vrm_pet.bundle.js?v=20261221-lia-v2'
     script.onload = () => resolve()
     script.onerror = () => resolve()
     document.body.appendChild(script)

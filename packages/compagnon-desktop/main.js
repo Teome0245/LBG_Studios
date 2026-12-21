@@ -2084,6 +2084,21 @@ if (!gotLock) {
           sendVrmAccessory(type, equip);
           return { ok: true, accessory: type, equip };
         }
+        if (cmd === "apply_wardrobe_preset" || cmd === "wardrobe_preset") {
+          const preset = String(d.preset || d.name || "techwear_cyber").trim();
+          sendVrmAccessory(`preset:${preset}`, true);
+          return { ok: true, preset };
+        }
+        if (cmd === "set_mood" || cmd === "mood") {
+          const mood = String(d.mood || d.tone || "serene").trim();
+          if (avatarBridge && typeof avatarBridge.publishMood === "function") {
+            avatarBridge.publishMood(mood);
+          }
+          if (overlayWindow && !overlayWindow.isDestroyed()) {
+            overlayWindow.webContents.send("compagnon:mood", mood);
+          }
+          return { ok: true, mood };
+        }
         return { ok: false, error: `cmd inconnu: ${cmd}` };
       },
     });

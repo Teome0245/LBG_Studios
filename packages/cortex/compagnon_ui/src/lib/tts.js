@@ -18,6 +18,100 @@ let globalCurrentAudio = null
 let currentObjectUrl = null
 let lastHealth = { ok: false, checkedAt: 0 }
 
+/** @type {AudioContext | null} */
+let lipSyncAudioCtx = null
+const lipSyncSourceMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null
+let lipSyncRafId = null
+
+function pushAudioEnergyToAvatars(rms) {
+  if (typeof window === 'undefined') return
+  const val = Number.isFinite(rms) ? Math.max(0, Math.min(1, rms)) : 0
+  try {
+    const primary = window.__vrmPetInstance || window.vrmPet
+    if (primary && typeof primary.setAudioEnergy === 'function') {
+      primary.setAudioEnergy(val)
+    }
+    if (window.__lyraPanelFace && window.__lyraPanelFace !== primary && typeof window.__lyraPanelFace.setAudioEnergy === 'function') {
+      window.__lyraPanelFace.setAudioEnergy(val)
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function stopAudioLipSync() {
+  if (lipSyncRafId !== null && typeof cancelAnimationFrame === 'function') {
+    try {
+      cancelAnimationFrame(lipSyncRafId)
+    } catch {
+      /* ignore */
+    }
+  }
+  lipSyncRafId = null
+  pushAudioEnergyToAvatars(0)
+}
+
+/**
+ * Attache un analyseur WebAudio RMS temps réel à un HTMLAudioElement.
+ * Protégé intégralement pour ne jamais bloquer la lecture audio ni les tests Node.
+ * @param {HTMLAudioElement | null} audioEl
+ */
+export function attachAudioLipSync(audioEl) {
+  stopAudioLipSync()
+  if (!audioEl || typeof window === 'undefined' || !lipSyncSourceMap) return false
+  const AudioCtx = window.AudioContext || window.webkitAudioContext
+  if (!AudioCtx || typeof requestAnimationFrame !== 'function') return false
+  try {
+    if (!lipSyncAudioCtx) {
+      lipSyncAudioCtx = new AudioCtx()
+    }
+    if (lipSyncAudioCtx.state === 'suspended' && typeof lipSyncAudioCtx.resume === 'function') {
+      lipSyncAudioCtx.resume().catch(() => {})
+    }
+    let nodeEntry = lipSyncSourceMap.get(audioEl)
+    if (!nodeEntry) {
+      const source = lipSyncAudioCtx.createMediaElementSource(audioEl)
+      const analyser = lipSyncAudioCtx.createAnalyser()
+      analyser.fftSize = 256
+      analyser.smoothingTimeConstant = 0.65
+      source.connect(analyser)
+      analyser.connect(lipSyncAudioCtx.destination)
+      nodeEntry = { source, analyser, data: new Uint8Array(analyser.frequencyBinCount) }
+      lipSyncSourceMap.set(audioEl, nodeEntry)
+    }
+    const { analyser, data } = nodeEntry
+    const tick = () => {
+      if (!audioEl || audioEl.paused || audioEl.ended) {
+        stopAudioLipSync()
+        return
+      }
+      analyser.getByteTimeDomainData(data)
+      let sumSq = 0
+      for (let i = 0; i < data.length; i += 1) {
+        const centered = (data[i] - 128) / 128
+        sumSq += centered * centered
+      }
+      const rms = Math.min(1, Math.sqrt(sumSq / data.length) * 3.4)
+      pushAudioEnergyToAvatars(rms)
+      lipSyncRafId = requestAnimationFrame(tick)
+    }
+    if (typeof audioEl.addEventListener === 'function') {
+      audioEl.addEventListener('play', () => {
+        if (lipSyncRafId === null) lipSyncRafId = requestAnimationFrame(tick)
+      })
+      audioEl.addEventListener('pause', stopAudioLipSync)
+      audioEl.addEventListener('ended', stopAudioLipSync)
+      audioEl.addEventListener('error', stopAudioLipSync)
+    }
+    if (!audioEl.paused && !audioEl.ended) {
+      lipSyncRafId = requestAnimationFrame(tick)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 function ttsApiUrl(path) {
   const p = path.startsWith('/') ? path : `/${path}`
   try {
@@ -242,6 +336,7 @@ export function createSpeechOutputController(cfg = {}) {
         if (synth.audio_b64.length > 200 && typeof Audio !== 'undefined') {
           const audio = new Audio(`data:audio/wav;base64,${synth.audio_b64}`)
           currentAudio = audio
+          attachAudioLipSync(audio)
           audio.play().catch(() => {
             // Lecture automatique bloquée par le navigateur : fallback silencieux
           })
@@ -301,6 +396,7 @@ export function sanitizeForSpeech(text, maxChars = TTS_MAX_CHARS) {
 }
 
 export function stopTts() {
+  stopAudioLipSync()
   try {
     if (globalCurrentAudio) {
       globalCurrentAudio.pause()
@@ -392,6 +488,7 @@ export async function speakText(text, opts = {}) {
   currentObjectUrl = url
   const audio = new Audio(url)
   globalCurrentAudio = audio
+  attachAudioLipSync(audio)
 
   // Durée estimée initiale (au moins 65ms par caractère, max 3 minutes sans cap artificiel de 12s)
   const estMs = Math.min(180000, Math.max(1000, Math.round(65 * spoken.length)))

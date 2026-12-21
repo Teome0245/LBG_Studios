@@ -53069,11 +53069,52 @@ void main() {
   }
   var MOOD_EXPR = {
     serene: { relaxed: 0.4 },
-    curious: { happy: 0.15, surprised: 0.2 },
+    neutral: { neutral: 0.4 },
+    curious: { happy: 0.18, surprised: 0.22 },
+    listening: { relaxed: 0.25, happy: 0.14 },
+    thinking: { neutral: 0.55, surprised: 0.12 },
+    coding: { neutral: 0.45, relaxed: 0.2 },
+    proud: { happy: 0.78, relaxed: 0.22 },
     tense: { angry: 0.4, surprised: 0.15 },
     alert: { surprised: 0.55 },
     happy: { happy: 0.65 },
-    sad: { sad: 0.5 }
+    sad: { sad: 0.5 },
+    tired: { relaxed: 0.65, sad: 0.15 }
+  };
+  var MOOD_KEYS = ["happy", "angry", "sad", "surprised", "relaxed", "neutral"];
+  var WARDROBE_PRESETS = {
+    android_raw: {
+      label: "Andro\xEFde brut",
+      accessories: [],
+      subMeshes: false,
+      mood: "serene"
+    },
+    techwear_cyber: {
+      label: "Techwear Cyber",
+      accessories: ["visor", "collar", "shoulder_rig", "utility_belt"],
+      subMeshes: true,
+      mood: "curious"
+    },
+    studio_engineer: {
+      label: "Ing\xE9nieure Studio",
+      accessories: ["headset", "shoulder_rig", "holo_wrist", "utility_belt"],
+      subMeshes: true,
+      mood: "coding"
+    },
+    stealth_night: {
+      label: "Stealth Nocturne",
+      accessories: ["visor", "collar", "holo_wrist"],
+      subMeshes: true,
+      mood: "serene"
+    }
+  };
+  var SUBMESH_BY_ACC = {
+    visor: "Lia_Techwear_Visor",
+    collar: "Lia_Techwear_Collar",
+    shoulder_rig: "Lia_Techwear_ShoulderRig",
+    holo_wrist: "Lia_Techwear_HoloWrist",
+    utility_belt: "Lia_Techwear_Belt",
+    headset: "Lia_Techwear_Headset"
   };
   var POSE_EULERS = {
     idle: {
@@ -53702,6 +53743,18 @@ void main() {
     let visemesStartTime = 0;
     const VISEME_KEYS = ["aa", "ih", "ou", "ee", "oh"];
     const currentVisemeWeights = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    const targetMoodWeights = { happy: 0, angry: 0, sad: 0, surprised: 0, relaxed: 0.4, neutral: 0 };
+    const currentMoodWeights = { happy: 0, angry: 0, sad: 0, surprised: 0, relaxed: 0.4, neutral: 0 };
+    let rawAudioEnergy = 0;
+    let smoothedAudioEnergy = 0;
+    let audioEnergyAtMs = 0;
+    let nextSaccadeTime = 1.6;
+    let targetSaccadeX = 0;
+    let targetSaccadeY = 0;
+    let currentSaccadeX = 0;
+    let currentSaccadeY = 0;
+    let doubleBlinkPending = false;
+    let activeWardrobePreset = "android_raw";
     let ready = false;
     let disposed = false;
     let animId = null;
@@ -54450,20 +54503,24 @@ void main() {
       if (vrm) frameVrm(vrm);
     }
     function setExpressionWeights(weights) {
-      if (!vrm?.expressionManager) return;
-      const em = vrm.expressionManager;
-      for (const n of ["happy", "angry", "sad", "surprised", "relaxed", "neutral", "aa", "blinkRight", "blinkLeft"]) {
-        try {
-          em.setValue(n, 0);
-        } catch (_) {
-        }
+      for (const k of MOOD_KEYS) {
+        targetMoodWeights[k] = 0;
       }
       for (const [k, v] of Object.entries(weights || {})) {
-        try {
-          em.setValue(k, Math.max(0, Math.min(1, Number(v) || 0)));
-        } catch (_) {
+        if (targetMoodWeights[k] !== void 0) {
+          targetMoodWeights[k] = Math.max(0, Math.min(1, Number(v) || 0));
+        } else if (vrm?.expressionManager) {
+          try {
+            vrm.expressionManager.setValue(k, Math.max(0, Math.min(1, Number(v) || 0)));
+          } catch (_) {
+          }
         }
       }
+    }
+    function setAudioEnergy(rms) {
+      const val = Number(rms);
+      rawAudioEnergy = Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 0;
+      audioEnergyAtMs = performance.now();
     }
     function setMood(mood) {
       let tone = "serene";
@@ -55817,11 +55874,39 @@ void main() {
     const equippedAccessories = /* @__PURE__ */ new Map();
     const ACCESSORY_DEFS = {
       visor: {
-        url: "accessories/cyber_visor.glb",
+        url: "accessories/cyber_visor_v2.glb",
         bone: "head",
-        offset: [0, 0.05, 0.08],
+        offset: [0, 0.06, 0.015],
         rotation: [0, 0, 0],
+        scale: 0.98
+      },
+      collar: {
+        url: "accessories/tech_collar.glb",
+        bone: "neck",
+        offset: [0, 0.01, 0],
+        rotation: [0, 0, 0],
+        scale: 1
+      },
+      shoulder_rig: {
+        url: "accessories/shoulder_rig.glb",
+        bone: "chest",
+        offset: [0, 0.04, 0],
+        rotation: [0, 0, 0],
+        scale: 1
+      },
+      holo_wrist: {
+        url: "accessories/holo_wrist.glb",
+        bone: "leftHand",
+        offset: [0, 0, 0],
+        rotation: [0, 0, Math.PI * 0.5],
         scale: 0.95
+      },
+      utility_belt: {
+        url: "accessories/utility_belt.glb",
+        bone: "hips",
+        offset: [0, 0.03, 0],
+        rotation: [0, 0, 0],
+        scale: 1
       },
       datapad: {
         url: "accessories/holo_datapad.glb",
@@ -55831,13 +55916,79 @@ void main() {
         scale: 0.85
       },
       headset: {
-        url: "accessories/neural_headset.glb",
+        url: "accessories/studio_headset.glb",
         bone: "head",
-        offset: [5e-3, 0.045, 0.01],
+        offset: [0, 0.065, 0.012],
         rotation: [0, 0, 0],
-        scale: 0.95
+        scale: 0.98
       }
     };
+    function hasEmbeddedTechwearMeshes() {
+      if (!vrm?.scene) return false;
+      let found = false;
+      vrm.scene.traverse((child) => {
+        if (child.isMesh && typeof child.name === "string" && child.name.includes("Lia_Techwear_")) {
+          found = true;
+        }
+      });
+      return found;
+    }
+    function setSubMeshVisible(nameOrPrefix, visible) {
+      if (!vrm?.scene) return 0;
+      const key2 = String(nameOrPrefix || "").toLowerCase();
+      if (!key2) return 0;
+      let count = 0;
+      vrm.scene.traverse((child) => {
+        if (child.isMesh && typeof child.name === "string" && child.name.toLowerCase().includes(key2)) {
+          child.visible = Boolean(visible);
+          count += 1;
+        }
+      });
+      return count;
+    }
+    function listWardrobePresets() {
+      return Object.entries(WARDROBE_PRESETS).map(([id, p]) => ({
+        id,
+        label: p.label,
+        accessories: [...p.accessories],
+        mood: p.mood
+      }));
+    }
+    async function applyWardrobePreset(presetName) {
+      const key2 = String(presetName || "").trim();
+      const spec = WARDROBE_PRESETS[key2];
+      if (!spec) {
+        return { ok: false, error: `preset inconnu: ${key2}` };
+      }
+      activeWardrobePreset = key2;
+      const wantSet = new Set(spec.accessories);
+      const embedded = hasEmbeddedTechwearMeshes();
+      if (embedded) {
+        for (const [accKey, meshName] of Object.entries(SUBMESH_BY_ACC)) {
+          setSubMeshVisible(meshName, wantSet.has(accKey));
+        }
+        for (const eqKey of Array.from(equippedAccessories.keys())) {
+          if (eqKey !== "datapad") {
+            await equipAccessory(eqKey, false);
+          }
+        }
+      } else {
+        for (const accKey of Object.keys(ACCESSORY_DEFS)) {
+          if (accKey === "datapad" && !wantSet.has("datapad")) continue;
+          await equipAccessory(accKey, wantSet.has(accKey));
+        }
+      }
+      if (spec.mood) {
+        setMood(spec.mood);
+      }
+      return {
+        ok: true,
+        preset: key2,
+        label: spec.label,
+        embedded,
+        accessories: Array.from(wantSet)
+      };
+    }
     async function equipAccessory(type, equip = true) {
       if (!vrm?.humanoid) return false;
       const def = ACCESSORY_DEFS[type];
@@ -55988,7 +56139,7 @@ void main() {
           vrm.scene.rotation.y = baseModelYaw + currentHeadingY;
         }
         if (t > nextBlinkTime) {
-          blinkProgress += dt * 10;
+          blinkProgress += dt * 10.5;
           const blinkVal = Math.sin(Math.min(Math.PI, blinkProgress));
           try {
             vrm.expressionManager?.setValue("blink", blinkVal);
@@ -55996,7 +56147,49 @@ void main() {
           }
           if (blinkProgress >= Math.PI) {
             blinkProgress = 0;
-            nextBlinkTime = t + 2.5 + Math.random() * 3.5;
+            if (doubleBlinkPending) {
+              doubleBlinkPending = false;
+              nextBlinkTime = t + 2.4 + Math.random() * 3.8;
+            } else if (Math.random() < 0.22) {
+              doubleBlinkPending = true;
+              nextBlinkTime = t + 0.14;
+            } else {
+              nextBlinkTime = t + 2.4 + Math.random() * 3.8;
+            }
+          }
+        }
+        if (!visioGazeActive && t > nextSaccadeTime) {
+          nextSaccadeTime = t + 1.8 + Math.random() * 2.4;
+          targetSaccadeX = (Math.random() - 0.5) * 0.12;
+          targetSaccadeY = (Math.random() - 0.5) * 0.07;
+        }
+        const sacLerp = Math.min(1, dt * 8);
+        currentSaccadeX += ((visioGazeActive ? 0 : targetSaccadeX) - currentSaccadeX) * sacLerp;
+        currentSaccadeY += ((visioGazeActive ? 0 : targetSaccadeY) - currentSaccadeY) * sacLerp;
+        if (!visioGazeActive && !activeVrmaAction && vrm.humanoid) {
+          try {
+            const lEye = vrm.humanoid.getNormalizedBoneNode?.("leftEye");
+            const rEye = vrm.humanoid.getNormalizedBoneNode?.("rightEye");
+            if (lEye) {
+              lEye.rotation.y = currentSaccadeX;
+              lEye.rotation.x = currentSaccadeY;
+            }
+            if (rEye) {
+              rEye.rotation.y = currentSaccadeX;
+              rEye.rotation.x = currentSaccadeY;
+            }
+          } catch (_) {
+          }
+        }
+        if (!liveSingingActive && vrm.expressionManager && typeof vrm.expressionManager.setValue === "function") {
+          const mLerp = Math.min(1, dt * 7);
+          for (const mk of MOOD_KEYS) {
+            currentMoodWeights[mk] += (targetMoodWeights[mk] - currentMoodWeights[mk]) * mLerp;
+            if (currentMoodWeights[mk] < 5e-3) currentMoodWeights[mk] = 0;
+            try {
+              vrm.expressionManager.setValue(mk, currentMoodWeights[mk]);
+            } catch (_) {
+            }
           }
         }
         if (poseTo === "idle" && poseHoldUntil === 0 && !activeVrmaAction && !isShowing() && !visioGazeActive && !visioListening) {
@@ -56206,6 +56399,10 @@ void main() {
           }
         }
         const nowMs = performance.now();
+        const energyFresh = nowMs - audioEnergyAtMs < 250;
+        const targetEnergy = energyFresh ? rawAudioEnergy : 0;
+        smoothedAudioEnergy += (targetEnergy - smoothedAudioEnergy) * Math.min(1, dt * 20);
+        if (smoothedAudioEnergy < 0.01) smoothedAudioEnergy = 0;
         const hasVisemes = activeVisemes && activeVisemes.length > 0;
         const targetWeights = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
         if (hasVisemes && nowMs < talkingUntil) {
@@ -56218,15 +56415,20 @@ void main() {
             if (elapsedSec >= start && elapsedSec <= end) {
               const vKey = frame.viseme;
               if (targetWeights[vKey] !== void 0) {
-                targetWeights[vKey] = frame.weight || 0.85;
+                const baseW = frame.weight || 0.85;
+                targetWeights[vKey] = smoothedAudioEnergy > 0.03 ? Math.min(1, baseW * (0.35 + smoothedAudioEnergy * 0.95)) : baseW;
                 matched = true;
               }
               break;
             }
           }
           if (!matched && elapsedSec < (talkingUntil - visemesStartTime) / 1e3) {
-            targetWeights.aa = 0.12;
+            targetWeights.aa = Math.max(0.1, smoothedAudioEnergy * 0.72);
           }
+        } else if (smoothedAudioEnergy > 0.03) {
+          targetWeights.aa = Math.min(0.95, smoothedAudioEnergy * 0.95);
+          targetWeights.oh = Math.min(0.45, Math.max(0, smoothedAudioEnergy - 0.35) * 0.9);
+          targetWeights.ih = Math.min(0.35, Math.abs(Math.sin(t * 9)) * smoothedAudioEnergy * 0.45);
         } else if (nowMs < talkingUntil) {
           mouthAmp = 0.3 + 0.5 * Math.abs(Math.sin(t * 13));
           targetWeights.aa = mouthAmp;
@@ -56448,6 +56650,7 @@ void main() {
       },
       setMood,
       setTalking,
+      setAudioEnergy,
       playVisemes,
       say,
       pulse,
@@ -56467,6 +56670,12 @@ void main() {
       setHeading,
       equipAccessory,
       toggleAccessory,
+      setSubMeshVisible,
+      listWardrobePresets,
+      applyWardrobePreset,
+      get activeWardrobePreset() {
+        return activeWardrobePreset;
+      },
       get equippedAccessories() {
         return Array.from(equippedAccessories.keys());
       },

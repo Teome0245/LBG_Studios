@@ -515,6 +515,13 @@
         const face = window.__petFace;
         if (!face) return;
         const type = payload && (payload.type || payload.accessory);
+        if (typeof type === "string" && type.startsWith("preset:")) {
+          const presetName = type.slice("preset:".length).trim();
+          if (presetName && typeof face.applyWardrobePreset === "function") {
+            face.applyWardrobePreset(presetName);
+          }
+          return;
+        }
         const equip = payload && payload.equip !== undefined ? Boolean(payload.equip) : undefined;
         if (typeof face.equipAccessory === "function") {
           if (equip !== undefined) face.equipAccessory(type, equip);

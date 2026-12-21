@@ -9,6 +9,17 @@
 ---
 
 ## Dernières actions réalisées (2026-12-21)
+- **Avatar Compagnon `3 → 2 → 1` (`Lia_Compagnon_v2.vrm` + Garde-robe UI + Lip-Sync WebAudio RMS) & Fiche matériel O4 ESP32** :
+  * **O4 stocké** : [`O4_MATERIEL_MINIBOT_ESP32.md`](O4_MATERIEL_MINIBOT_ESP32.md) (1 × `ESP32-S3 N16R8`, tableau 3 niveaux 25–150 €, panier malin + `PCA9685` & alim 5V 3A dédiée) lié depuis [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md).
+  * **Axe 3 — Modèle VRM v2 & 6 accessoires techwear Blender 5.2 LTS (`tools/studio_content_engine/blender_build_lia_wardrobe_v2.py`)** :
+    - 6 GLB sculptés biseautés optimisés `gltfpack -noq -kn -ke` (`165 Ko` total : `cyber_visor_v2.glb`, `tech_collar.glb`, `shoulder_rig.glb`, `holo_wrist.glb`, `utility_belt.glb`, `studio_headset.glb`) déployés dans `compagnon-desktop/overlay/vrm/accessories/` et `compagnon_ui/public/vrm/accessories/`.
+    - `Lia_Compagnon_v2.vrm` (VRM 1.0, `13,55 Mo`, `22` bones, `57` blendshapes préservés, `6/6` sous-meshes `Lia_Techwear_*` riggés) validé visuellement (2 passes Blender) et chargeable dans Godot 4.6 (`LIA_V2_LOAD_OK`).
+    - `packages/avatar-studio-godot/scripts/wardrobe_manager.gd` branché sur `BUILTIN_GLB_FILES` avec fallback procédural transparent.
+  * **Axe 2 — Garde-robe & états depuis `.100:5174` + Desktop (`vrm_pet.js`, `VrmStageWidget.vue`, `VisioCallOverlay.vue`, `LyraPanel.vue`, `main.js`, `overlay.js`)** :
+    - 4 presets (`android_raw`, `techwear_cyber`, `studio_engineer`, `stealth_night`) avec toggle natif des sous-meshes `Lia_Techwear_*` sur `Lia_Compagnon_v2.vrm` (sans doublon GLB), 7 toggles GLB, sélecteur d'humeur & bascule auto selon activité Gladys, relais Desktop `apply_wardrobe_preset` / `set_mood`.
+  * **Axe 1 — Présence vivante & Lip-Sync Audio RMS (`vrm_pet.js`, `tts.js`)** :
+    - Transitions d'humeurs lissées (`dt * 7`), micro-saccades oculaires, double-blink occasionnel, états étendus (`listening`, `thinking`, `coding`, `proud`, `tired`), et analyseur WebAudio `AnalyserNode` RMS (`WeakMap`) temps réel dans `tts.js` pilotant `setAudioEnergy(rms)`.
+  * **Validation & Déploiement LIVE CT `.100`** : `ruff check .` OK, `vite build` OK, `node --test` `83/83 PASS`, `test_lot3_cas_v2.gd` PASS, `ci_godot_headless.sh --quick` **PASS** (9 s), `deploy_compagnon_100.sh --smoke` **PASS** (`package_sha=59d61421fd0d6132…`).
 - **`O1-GLADYS-REBOOT-AUTORUN` — Boot propre Win `.10` (Option 3 : 0 Go VRAM), Strata à la demande & Alignement matrice LLM** :
   * **Scripts PowerShell Win `.10` (`packages/cortex/windows_agent/Agent_IA/`)** :
     - Nouveau `boot_win10_stack.ps1` (orchestrateur unique session interactive → `Agent_IA :5005` + `ComfyUI :8188` idle à 0 Go VRAM ; ne lance ni Strata `:8080`, ni `llama-server :8085`, ni WSL `:2222` ; journalisé dans `C:\Agent_IA\logs\boot_stack.log`).
@@ -27,7 +38,13 @@
     - Timeout par défaut `start_strata` relevé à `240 s` (+ mode asynchrone `wait: false`) et `--stop --preset` placé en premier dans `stop_strata.ps1`.
     - **Validation post-reboot réel `.10` PASS** : `Agent_IA :5005` OK (`88 ms`, `session_id=1`, `session0_risk=False`), `Admin :5006` OK (`14` actions), `ComfyUI :8188` idle (`3 ms`, 0 Go VRAM), Strata `:8080` & `llama-server :8085` OFF à la demande (`/strata/status` `807 ms`, `/llama/status` `811 ms`), CT `.100`/`.110`/`.111`/`.143`/`.246` 100 % OK.
   * **Statut** : **`O1-GLADYS-REBOOT-AUTORUN` clos** (reste `UPDATE_FROM_A.ps1` optionnel sur `.10` pour embarquer `wait_s=240`/`wait=false`).
-  * **Prochaine action** : audit des autres éléments au boot/logon de `.10` (extinction nuit, reboot auto 07h30) pour décider ce que Gladys peut contrôler/gérer à la demande.
+  * **Lot suivant (2026-12-21 soir — Cycle complet Win `.10` 07h30 → 00h15 & Modes PC Gladys)** :
+    - **Fix `boot_win10_stack.ps1`** : `Start-Process -Wait` + logs séparés (évite que la tâche `LBG-Win10-BootStack` reste bloquée en `Running`).
+    - **`setup_autologon_win10.ps1`** : remet `DevicePasswordLessBuildVersion = 0` et lance Sysinternals `Autologon64.exe` (LSA Secret chiffré, zéro mot de passe en clair).
+    - **`night_shutdown_win10.ps1`** : garde-fou présence humaine `GetLastInputInfo < 10 min` (notification *"va te coucher :)"* + webhook 0-LLM `win10_bedtime`), sinon stop `Strata` + `llama-server`, attente fin de queue `ComfyUI` (15 min max), `Stop-ComfyuiProcess`, `shutdown /s /t 60`.
+    - **`optimize_win10_startup.ps1`** (`-DryRun` par défaut, backup `C:\Agent_IA\backup_startup\`) : répare la bombe `\Boot_dif\Close Windows app` (`Get-Process python | Stop-Process -Force` + `run_agent.cmd`), retire doublon `vghd.exe` de `\Boot_dif\Steam`, retire `HKCU\Run\GoogleDriveFS` et doublon `LogiLDA`, désactive `cua-driver-serve`, passe `OVRService` en `Manual`, option `-InstallNightShutdown` (remplace `\Microsoft\Arret` par `LBG-Win10-NightShutdown` `00:15`), préserve les 3 VHDX distincts.
+    - **Modes PC `.10` pilotés par Gladys** : `service_control` allowlisté dans `agent_admin.py` (`:5006`), `pc_mode_lifecycle.py` + `GET/POST /pc/mode` dans `main.py` (`studio_ia`, `jeu`, `bureau`, `night_prep`), outil `win10_pc_mode` câblé dans `gladys_dev_tools.py` & `gladys_agent_loop.py` (`47/47` pytest overlay/Agent_IA + `backend/tests` PASS).
+  * **Prochaine action** : lancer sur Win `.10` `UPDATE_FROM_A.ps1`, `restart_admin_agent.ps1` (Admin), `optimize_win10_startup.ps1` (dry-run puis `-Apply -InstallNightShutdown`), `setup_autologon_win10.ps1` (Admin), et `night_shutdown_win10.ps1 -DryRun`.
 
 ---
 
