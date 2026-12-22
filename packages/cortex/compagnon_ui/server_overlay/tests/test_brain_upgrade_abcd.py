@@ -90,7 +90,7 @@ class BrainUpgradeABCDTests(unittest.TestCase):
     def test_chantier_d_dynamic_tool_groups(self) -> None:
         t_win = gal.select_tools_for_prompt(r"Lis le fichier C:\Users\sdesh\Documents\notes.docx")
         self.assertIn("pc_read_document", t_win)
-        self.assertLessEqual(len(t_win), 6)
+        self.assertLessEqual(len(t_win), 8)
 
         t_agy = gal.select_tools_for_prompt("Vérifie les sessions Antigravity récentes et le handoff")
         self.assertIn("antigravity_list_sessions", t_agy)

@@ -359,12 +359,14 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "pc_list_dir",
         "pc_read_document",
         "pc_write_document",
+        "pc_sort_images",
         "win10_run_lbg_script",
         "win10_pc_mode",
         "web_search",
     ),
     "studio_3d": (
         "create_vrm_avatar_blender",
+        "image_to_vrm_pipeline",
         "control_avatar_studio_3d",
         "godot_game_forge",
         "inspect_image",
@@ -388,6 +390,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "vision": (
         "inspect_image",
+        "pc_sort_images",
         "control_avatar_studio_3d",
         "read_file",
         "list_dir",
@@ -453,7 +456,10 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_WIN_PC_RE = re.compile(r"(?i)(?:[A-Za-z]:\\|\bpc_(?:list_dir|read_document|write_document)\b|\b(?:cv|docx|odt|pdf)\b.*\b(?:windows|documents|pc)\b)")
+_WIN_PC_RE = re.compile(
+    r"(?i)(?:[A-Za-z]:\\|\bpc_(?:list_dir|read_document|write_document|sort_images)\b|"
+    r"\btri(?:er|e|s)?\b.*\bimages?\b|\b(?:cv|docx|odt|pdf)\b.*\b(?:windows|documents|pc)\b)"
+)
 _ANTIGRAVITY_TOOLS_RE = re.compile(r"(?i)\b(antigravity|relay_handoff|relais\s+antigravity|handoff|transcript|sessions?\s+antigravity)\b")
 _VIDEO_PIPELINE_TOOLS_RE = re.compile(
     r"(?i)\b(comfyui|wan\s*2|vace|ltx-?2|showcase|video_to_vrma|"
@@ -461,7 +467,7 @@ _VIDEO_PIPELINE_TOOLS_RE = re.compile(
 )
 _STUDIO_3D_TOOLS_RE = re.compile(
     r"(?i)\b(vrm|vrma|glb|fbx|blender|mpfb2?|kitbash|remix|turntable|pack\s+boutique|itch\.io|gumroad|booth|"
-    r"prop\s*3d|direct3d|vecshape|hunyuan3d|mesh\s*3d|"
+    r"image_to_vrm_pipeline|prop\s*3d|direct3d|vecshape|hunyuan3d|mesh\s*3d|"
     r"studio\s*3d|avatar\s*studio|sc[èe]ne\s*3d|cam[ée]ra\s*3d|villa_terrace|lounge_suite|terrasse\s+villa)\b"
 )
 _YOUTUBE_TOOLS_RE = re.compile(r"(?i)\b(youtube|outliers|hooks?|r[eé]tention|micro[- ]?sketch|tiktok|showcase)\b")
@@ -531,6 +537,8 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
     name = (tool_name or "").strip().lower()
     act = str(args.get("action") or "").strip().lower()
 
+    if name == "pc_sort_images":
+        return not bool(args.get("dry_run", True))
     if name == "win10_run_lbg_script":
         return True
     if name == "godot_game_forge":
@@ -634,7 +642,7 @@ GLADYS_DEV_SYSTEM_PROMPT = """Tu es Lia / Gladys, cerveau technique et exécutan
 Règles :
 1. Lis la portion ciblée (read_file) avant toute édition et respecte les File Locks.
 2. Après edit_file/write_file, valide toujours via run_command (ruff / pytest / git diff).
-3. Documents PC Windows (C:\\..., D:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document (et win10_run_lbg_script pour les scripts autorisés sous tools/).
+3. Documents & images PC Windows (C:\\..., D:\\..., O:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document, pc_sort_images (tri visuel par lots, dry_run=true par défaut) et win10_run_lbg_script. Pour créer un VRM depuis une image d'inspiration, utilise image_to_vrm_pipeline (qui appelle réellement blender_vrm_factory.py — n'invente jamais blender_vrm_generator.py).
 4. ZÉRO SIMULATION : ne simule JAMAIS un résultat ou une commande shell en texte. Exécute les outils fournis pour toute lecture/diagnostic ; pour une action sensible (install/deploy/écriture système), demande une validation simple 1-clic (Oui/Non). Si aucun outil ne couvre la demande, indique clairement quel outil manque.
 5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).

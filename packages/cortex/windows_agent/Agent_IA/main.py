@@ -47,7 +47,13 @@ try:
 except Exception:  # pragma: no cover - fallback si module absent
     apply_pc_mode = None  # type: ignore[assignment]
     get_pc_mode_status = None  # type: ignore[assignment]
-from document_access import list_dir_safe, read_document_safe, write_document_safe
+from document_access import (
+    list_dir_safe,
+    move_file_safe,
+    read_document_safe,
+    read_image_thumbnail_safe,
+    write_document_safe,
+)
 import agent_desktop
 
 # Safe loading of timezone to avoid crashes on Windows if tzdata is missing
@@ -2272,7 +2278,7 @@ async def invoke(payload: InvokeRequest):
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
 
-    if kind in {"list_dir", "read_document", "write_document"}:
+    if kind in {"list_dir", "read_document", "write_document", "read_image_b64", "move_file"}:
         path = action.get("path")
         if not isinstance(path, str) or not path.strip():
             out = {**base, "ok": False, "outcome": "bad_request", "error": "Champ `path` requis"}
@@ -2293,12 +2299,38 @@ async def invoke(payload: InvokeRequest):
             }
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
+
+        dst_str = ""
+        if kind == "move_file":
+            dst_raw = action.get("dst") or action.get("dest_path")
+            if not isinstance(dst_raw, str) or not dst_raw.strip():
+                out = {**base, "ok": False, "outcome": "bad_request", "error": "Champ `dst` requis pour move_file", "path": path}
+                _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+                return out
+            dst_str = dst_raw.strip()
+            if not _path_is_allowed(dst_str):
+                allow_dirs = _file_allowlist_dirs()
+                out = {
+                    **base,
+                    "ok": False,
+                    "outcome": "allowlist_denied",
+                    "error": "Chemin destination non autorisé",
+                    "path": path,
+                    "dst": dst_str,
+                    "file_allowlist_dirs_count": len(allow_dirs),
+                    "file_allowlist_dirs_preview": [str(p) for p in allow_dirs[:5]],
+                }
+                _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
+                return out
+
         if not dry_run and _desktop_requires_approval() and not _desktop_approval_ok(ctx):
             out = {**base, "ok": False, "outcome": "approval_denied", "error": "Approval token requis", "path": path}
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
         if dry_run:
             out = {**base, "ok": True, "outcome": "dry_run", "path": path}
+            if kind == "move_file":
+                out["dst"] = dst_str
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, **out})
             return out
 
@@ -2316,6 +2348,39 @@ async def invoke(payload: InvokeRequest):
             res = read_document_safe(resolved, max_chars=max_chars)
             out = {**base, **res}
             _audit_write({"event": "agents.desktop.audit", "trace_id": trace_id, "kind": kind, "path": path, "ok": res.get("ok"), "chars": res.get("chars")})
+            return out
+
+        if kind == "read_image_b64":
+            max_dim = int(action.get("max_dim") or 768)
+            jpeg_quality = int(action.get("jpeg_quality") or 82)
+            res = read_image_thumbnail_safe(resolved, max_dim=max_dim, jpeg_quality=jpeg_quality)
+            out = {**base, **res}
+            _audit_write({
+                "event": "agents.desktop.audit",
+                "trace_id": trace_id,
+                "kind": kind,
+                "path": path,
+                "ok": res.get("ok"),
+                "outcome": res.get("outcome"),
+                "size_bytes": res.get("size_bytes"),
+            })
+            return out
+
+        if kind == "move_file":
+            dst_resolved = Path(dst_str).expanduser().resolve()
+            overwrite = bool(action.get("overwrite", False))
+            deduplicate = bool(action.get("deduplicate", True))
+            res = move_file_safe(resolved, dst_resolved, overwrite=overwrite, deduplicate=deduplicate)
+            out = {**base, **res}
+            _audit_write({
+                "event": "agents.desktop.audit",
+                "trace_id": trace_id,
+                "kind": kind,
+                "src": path,
+                "dst": res.get("dst", dst_str),
+                "ok": res.get("ok"),
+                "outcome": res.get("outcome"),
+            })
             return out
 
         # write_document

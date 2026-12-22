@@ -2076,6 +2076,120 @@ async def pc_write_document(
     )
 
 
+async def pc_sort_images(
+    path: str,
+    limit: int = 25,
+    dry_run: bool = True,
+    vlm_model: str = "",
+) -> dict[str, Any]:
+    """Trie par lots les images d'un dossier (Windows O:\\... via .10:5005 ou local) via le VLM local."""
+    clean_path = (path or "").strip()
+    if not clean_path:
+        return {"ok": False, "error": "Champ 'path' requis."}
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "win10_image_sorter.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    eff_limit = max(1, min(int(limit or 25), 200))
+    cmd = [python_exe, str(script), "--path", clean_path, "--limit", str(eff_limit)]
+    if not dry_run:
+        cmd.append("--apply")
+    if (vlm_model or "").strip():
+        cmd.extend(["--vlm-model", vlm_model.strip()])
+
+    timeout_s = 120.0 if dry_run else 350.0
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {"ok": False, "error": f"win10_image_sorter rc={proc.returncode}: {stderr[-300:]}"}
+        return json.loads(stdout)
+    except asyncio.TimeoutError:
+        try:
+            proc.kill()
+            await proc.wait()
+        except Exception:
+            pass
+        return {"ok": False, "timeout": True, "error": f"Timeout pc_sort_images ({int(timeout_s)}s) dépassé."}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur pc_sort_images : {type(exc).__name__}: {exc}"}
+
+
+async def image_to_vrm_pipeline(
+    source_path: str,
+    name: str = "",
+    mode: str = "remix",
+    batch_limit: int = 3,
+    dry_run: bool = False,
+    vlm_model: str = "",
+) -> dict[str, Any]:
+    """Analyse une image d'inspiration (ou dossier) via VLM local puis génère un vrai avatar VRM 1.0 + GLB via blender_vrm_factory.py."""
+    clean_src = (source_path or "").strip()
+    if not clean_src:
+        return {"ok": False, "error": "Champ 'source_path' requis."}
+    safe_mode = (mode or "remix").strip().lower()
+    if safe_mode not in ("remix", "mpfb"):
+        return {"ok": False, "error": f"mode invalide '{mode}' (attendu: remix | mpfb)."}
+    ws = get_workspace()
+    script = ws / "tools" / "studio_content_engine" / "image_to_vrm_pipeline.py"
+    if not script.is_file():
+        return {"ok": False, "error": f"Script introuvable : {script}"}
+    py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
+    python_exe = str(py_bin) if py_bin.is_file() else sys.executable
+
+    eff_limit = max(1, min(int(batch_limit or 3), 10))
+    cmd = [
+        python_exe,
+        str(script),
+        "--source",
+        clean_src,
+        "--mode",
+        safe_mode,
+        "--batch-limit",
+        str(eff_limit),
+    ]
+    if (name or "").strip():
+        cmd.extend(["--name", name.strip()])
+    if dry_run:
+        cmd.append("--dry-run")
+    if (vlm_model or "").strip():
+        cmd.extend(["--vlm-model", vlm_model.strip()])
+
+    timeout_s = 120.0 if dry_run else 590.0
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(ws),
+        )
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
+        stdout = stdout_b.decode("utf-8", errors="replace").strip()
+        stderr = stderr_b.decode("utf-8", errors="replace").strip()
+        if not stdout:
+            return {"ok": False, "error": f"image_to_vrm_pipeline rc={proc.returncode}: {stderr[-300:]}"}
+        return json.loads(stdout)
+    except asyncio.TimeoutError:
+        try:
+            proc.kill()
+            await proc.wait()
+        except Exception:
+            pass
+        return {"ok": False, "timeout": True, "error": f"Timeout image_to_vrm_pipeline ({int(timeout_s)}s) dépassé."}
+    except Exception as exc:
+        return {"ok": False, "error": f"Erreur image_to_vrm_pipeline : {type(exc).__name__}: {exc}"}
+
+
 # ---------------------------------------------------------------------------
 # Pont Antigravity (sessions, transcripts, orchestration CLI, RELAY_HANDOFF.md)
 # ---------------------------------------------------------------------------
@@ -2954,6 +3068,8 @@ TOOL_DISPATCH: dict[str, Any] = {
     "pc_list_dir": pc_list_dir,
     "pc_read_document": pc_read_document,
     "pc_write_document": pc_write_document,
+    "pc_sort_images": pc_sort_images,
+    "image_to_vrm_pipeline": image_to_vrm_pipeline,
     "antigravity_list_sessions": antigravity_list_sessions,
     "antigravity_read_transcript": antigravity_read_transcript,
     "local_coder_run": local_coder_run,
@@ -3625,6 +3741,51 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "pc_sort_images",
+            "description": (
+                "Trie visuellement par lots les images d'un dossier (Windows O:\\... via .10:5005 ou local) "
+                "dans 5 sous-dossiers (01_personnages_vrm, 02_creatures_monstres, 03_equipements_armes, "
+                "04_decors_architecture, 05_ui_concepts_divers) via le VLM local. "
+                "dry_run=true (défaut) = aperçu sans déplacer ; dry_run=false = déplace réellement avec déduplication."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Dossier contenant les images (ex: O:\\OneDrive\\Photos\\0 - A trier\\Pictures\\Inspiration pour MMORPG)"},
+                    "limit": {"type": "integer", "description": "Nombre max d'images à traiter dans ce lot (défaut 25, max 200)."},
+                    "dry_run": {"type": "boolean", "description": "True = aperçu JSON sans déplacer, False = déplace réellement."},
+                    "vlm_model": {"type": "string", "description": "Modèle VLM optionnel à forcer."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "image_to_vrm_pipeline",
+            "description": (
+                "Analyse une image d'inspiration (ou un dossier 01_personnages_vrm) via le VLM local pour "
+                "extraire un brief VRM structuré puis génère réellement un avatar .vrm 1.0 + _godot.glb + miniature "
+                "via blender_vrm_factory.py (Blender 5.2 headless sur .143)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "source_path": {"type": "string", "description": "Image ou dossier (Windows O:\\... ou Linux local)."},
+                    "name": {"type": "string", "description": "Nom d'avatar optionnel."},
+                    "mode": {"type": "string", "enum": ["remix", "mpfb"], "description": "remix (base CC0 + kitbash, défaut) ou mpfb (MakeHuman CC0)."},
+                    "batch_limit": {"type": "integer", "description": "Max images si source_path est un dossier (1..10, défaut 3)."},
+                    "dry_run": {"type": "boolean", "description": "True = retourne le brief VLM sans lancer Blender."},
+                    "vlm_model": {"type": "string", "description": "Modèle VLM optionnel."},
+                },
+                "required": ["source_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "antigravity_list_sessions",
             "description": "Liste les sessions Antigravity récentes (lecture seule dans ~/.gemini/antigravity/brain).",
             "parameters": {
@@ -3853,6 +4014,12 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
+    elif tool_name == "pc_sort_images":
+        is_dry = bool(parsed_args.get("dry_run", True)) if isinstance(parsed_args, dict) else True
+        req_timeout = 130.0 if is_dry else 365.0
+    elif tool_name == "image_to_vrm_pipeline":
+        is_dry = bool(parsed_args.get("dry_run", False)) if isinstance(parsed_args, dict) else False
+        req_timeout = 130.0 if is_dry else 610.0
     elif tool_name == "inspect_image":
         try:
             t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 60

@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-21  
+**Mis à jour** : 2026-12-22  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,43 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-21)
+## Dernières actions réalisées (2026-12-22)
+- **Programmation Campagne Autonome Noël 2026 (Gladys 25–26 déc., 0 €, zéro déploiement prod)** :
+  * **Handoff maître** : [`handoff_gladys_noel_2026.md`](handoff_gladys_noel_2026.md) (5 lots bornés avec ancres exactes et DoD).
+  * **Files FIFO dédiées (isolées de `docs/claude_queue.json`)** :
+    - `docs/claude_queue_noel_day1.json` (25/12) : `noel26_lot1_proxmox_snapshot`, `noel26_lot2_bench_qwen4_mtp`, `noel26_lot3_veille_et_mujoco`.
+    - `docs/claude_queue_noel_day2.json` (26/12) : `noel26_lot4_scrapaltai_64km_3d` (sandbox isolé `packages/godot-sandbox/scrapaltai_world_64km/`), `noel26_lot5_lia_dataset_pipeline` (Blender 12 vues + ComfyUI img2img garde-fou Strata).
+  * **Orchestrateurs résilients (`flock`, `--dry-run`, webhooks 0-LLM, CR Markdown)** :
+    - `tools/run_noel_day1_2026.sh` (`25/12 02:00` → `CR_NOEL_2026_JOUR1.md`), `tools/run_noel_day1_gpu_2026.sh` (`25/12 08:30`, avant `10:15`).
+    - `tools/run_noel_day2_2026.sh` (`26/12 02:00` → `CR_NOEL_2026_JOUR2.md`), `tools/run_noel_day2_studio_2026.sh` (`26/12 09:00`, avant `13:45`).
+  * **Timers `systemd --user` sur `.143` (`Linger=yes`)** : `lbg-noel2026-day1-code.timer`, `lbg-noel2026-day1-gpu.timer`, `lbg-noel2026-day2-code.timer`, `lbg-noel2026-day2-studio.timer`.
+  * **Checklist relecture 27 décembre** : lire `docs/suivi/CR_NOEL_2026_JOUR1.md`, `CR_NOEL_2026_JOUR2.md`, `bench_qwen4_mtp_2026-12-25.md`, `veille_modeles_fin2026.md`, vérifier `transfert_temp/lia_dataset_v1/contact_sheet.jpg`, tester le sandbox `scrapaltai_world_64km`, puis décider des déploiements/merges (aucun déploiement `.100`/`.246`/Strata automatique).
+- **O4 — Prototype Humanoïde Simulé Complet (`packages/o4-humanoid-sim/`, approche top-down Sim-to-Real)** :
+  * **Isolement strict** : nouveau package Python 3.11 isolé (`packages/o4-humanoid-sim/.venv`, **MuJoCo 4.2.0 + EGL GTX 1050 Ti**, `artifacts/` gitignoré) — **0 fichier O1/O2 touché** (`packages/cortex`, `packages/prime-*`).
+  * **3 profils paramétriques & comparatif BOM (`profiles.py`)** : `full_c` « LBG-H1 » (**1,35 m / ~34 kg / 23 DoF QDD**, ~`7 860 €`), `mini_b` (**0,58 m / 3,8 kg / 19 DoF**, ~`1 157 €`, `−85,3 %`), `torso_a` (**0,48 m / 2,2 kg / 11 DoF socle fixe**, ~`427 €`, `−94,6 %`).
+  * **Modules `o4_sim`** : `mjcf_builder.py` (squelette techwear carbone/titane/cyan, pieds friction `1.2`, capteurs IMU/touch, 4 caméras dont `head_cam` + balise calibration), `controller.py` (PD saturé + IMU actif + transitions `smoothstep` continues sortie de geste), `hal.py` (`SimHumanoidHAL` + `TorqueProfiler`), `renderer.py` (planche 2×2 EGL), `demo_runner.py`, `bridge_server.py` (HTTP stdlib `:8099`).
+  * **Validation** : `pytest packages/o4-humanoid-sim/tests -v` **`9/9 PASS`**, démo `full_c` 8 s (`stand` → `wave_right` → `squat` → `stand`) : **`masse=34,53 kg`, `ever_fallen=False`, `min_z=0,6363 m`, `max_tilt=0,0128 rad`, `max_util=26,1 %`, 0 saturation**, planche 2×2 vérifiée visuellement.
+  * **Doc** : [`O4_HUMANOID_SIM_SPEC.md`](O4_HUMANOID_SIM_SPEC.md) + `SUJETS_OUVERTS.md` mis à jour. Suite possible : Lot 2 marche RL sur RTX 3060 `.10`, Lot 3 pont Gladys `.100:5174`, Lot 4 arbitrage budget & CAO.
+
+## Actions précédentes (2026-12-21)
+- **Lot 1 (Tri visuel images `.10`) & Lot 2 (Pipeline Image → VRM) + Câblage Gladys LIVE** :
+  * **Agent_IA Windows (`packages/cortex/windows_agent/Agent_IA/document_access.py`, `main.py`, `tests/test_document_access.py`)** :
+    - Nouvelles actions allowlistées : `read_image_b64` (miniature JPEG base64 bornée Pillow) et `move_file` (validation allowlist `path` + `dst`, refus exécutables, déduplication `_1.._999` anti-écrasement OneDrive).
+  * **Lot 1 — Moteur de tri visuel par lots (`tools/studio_content_engine/win10_image_sorter.py`)** :
+    - 5 catégories (`01_personnages_vrm` → `05_ui_concepts_divers`), VLM local (Strata `.10:8080` si actif, sinon Ollama `.111:11434` `qwen3.5:2B`/`gemma-4:E4b` avec `think=false`), rapport JSON + `latest_manifest.json` (`vrm_candidates` scorés), arrêt immédiat propre si `.10:5005` répond `unknown_kind`.
+  * **Lot 2 — Pipeline Image → VRM (`tools/studio_content_engine/image_to_vrm_pipeline.py`)** :
+    - Extraction brief VRM structuré & sanitizé (`base_model` réel, hex valides, `attachments` filtrés `KITBASH_ATTACHMENTS`, `outfit_style` aligné `OUTFIT_PRESETS`) → génération réelle via `blender_vrm_factory.py` (`remix` ou `mpfb`), traçabilité `source_ref.jpg` + `vlm_brief.json`.
+  * **Câblage Gladys (`gladys_dev_tools.py`, `gladys_agent_loop.py`)** :
+    - Exposition `pc_sort_images` (confirmation HITL si `dry_run=False`) et `image_to_vrm_pipeline` sur worker `.143:8095`, prompt système corrigé (interdit d'inventer `blender_vrm_generator.py`).
+  * **Validation & Déploiement LIVE** :
+    - `ruff check .` OK, `4/4` `test_image_sort_and_vrm_pipeline.py`, `6/6` `test_document_access.py`, `11/11` `test_gladys_visual_and_queue.py`, `26/26` `test_gladys_agent.py`, `154/154` `backend/tests`, `5/5` `test_brain_upgrade_abcd.py` (`LLM_FIRST=0` ; hors `LLM_FIRST=0`, assertion pré-existante `edit_file` dans `t_dev`).
+    - Worker `.143:8095` redémarré (`ok: true`) ; CT `.100` déployé (`deploy_compagnon_100.sh --smoke` **PASS**, `version=1.0.0+ef38c1b`, `package_sha=1c5194f0346a1dd8…`).
+    - **Test LIVE Lot 2 PASS** (`111,68 s`) : `DarkSciFi_Pack02_Zero_Assassin/thumbnail.png` → VLM `.111` `gemma-4-abliterated:E4b-qat` → Blender 5.2 `.143` → `Smoke_Insp_VRM.vrm` (`13,68 Mo`, `26 198` tris, `155` bones) + `thumbnail.png` + ZIP (`11,44 Mo`) + `vlm_brief.json`.
+    - **Lot réel 2026-12-22 (Strata GPU `.10:8080` `qwen4-35b-a3b-ud-iq3_xxs` + fix export GLB)** :
+      * Fix `_select_rig_and_meshes` dans `tools/studio_content_engine/blender_vrm_worker.py` (re-sélection `rig` + `children_recursive` `MESH` juste avant `export_scene.gltf`) → `_godot.glb` passe de `132 o` à **`11 Mo` complets**.
+      * **Tri réel `O:\OneDrive\Photos\0 - A trier\Pictures\Inspiration pour MMORPG`** : `MAJ_AGENT_IA.cmd` appliqué sur `.10` (`read_image_b64` + `move_file` OK), **`60/60` images triées (`0` erreur, `1857,72 s`)** → `01_personnages_vrm` (`45` + `11` d'hier = **`56`**), `02_creatures_monstres` (`6`), `03_equipements_armes` (`2`), `04_decors_architecture` (`5`), `05_ui_concepts_divers` (`2`), `_tri_manifest.json` écrit sur `O:\`.
+      * **Lot de 3 VRM générés (`3/3 OK`, `0` erreur)** : `Insp_Aegis_Unit_01`, `Insp_Androide_Ceramique`, `Insp_Aegis_Metal` (chacun : `.vrm` `13,67 Mo`, `_godot.glb` **`11 Mo`**, `thumbnail.png`, `source_ref.jpg`, `vlm_brief.json`, `BOOTH_PACK.zip` **`20,28 Mo`**).
+      * Strata GPU `.10:8080` arrêté proprement en fin de run (`active: false`, 0 Go VRAM idle).
 - **Bench `.110` (`ik_llama.cpp` AVX1) + Déploiement CT 156 (`lbg-ops-watch` : Uptime Kuma + Karakeep) & Webhooks 0-LLM Gladys `.100`** :
   * **Bench `.110` (`Xeon E5-2650 v2`, Ivy Bridge AVX1 pur sans AVX2/FMA)** :
     - Baseline prod `llama-b13043` (`libggml-cpu-ivybridge.so`, `qwen3moe 30B.A3B Q4_K - Medium`, `-t 14 -fa 1`) : **`pp512 = 28,41 ± 0,79 tok/s`**, **`tg128 = 4,54 ± 1,94 tok/s`** (`llama-server :8085` intact, `active`, `/health` OK, `24 GiB` RAM dispo).

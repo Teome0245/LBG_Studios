@@ -374,3 +374,21 @@ def test_manage_claude_queue_add_with_profile_and_metrics(tmp_path: Path) -> Non
         assert met["total"] == 1
         assert met["ok_count"] == 1
         assert met["tokens"]["cache"] == 1000
+
+
+def test_pc_sort_images_and_image_to_vrm_registration_and_routing() -> None:
+    schema_names = {s["function"]["name"] for s in gdt.OPENAI_TOOLS_SCHEMA}
+    assert "pc_sort_images" in gdt.TOOL_DISPATCH
+    assert "image_to_vrm_pipeline" in gdt.TOOL_DISPATCH
+    assert "pc_sort_images" in schema_names
+    assert "image_to_vrm_pipeline" in schema_names
+
+    t_sort = gal.select_tools_for_prompt(r"Trie les images du dossier O:\OneDrive\Photos\Inspiration pour MMORPG")
+    assert "pc_sort_images" in t_sort
+
+    t_vrm = gal.select_tools_for_prompt("Génère un avatar VRM depuis cette image d'inspiration")
+    assert "image_to_vrm_pipeline" in t_vrm
+
+    assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x", "dry_run": True}) is False
+    assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x", "dry_run": False}) is True
+    assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x"}) is False

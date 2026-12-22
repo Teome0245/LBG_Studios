@@ -7,9 +7,11 @@ par l'appelant (`main.py` / `/invoke`).
 
 from __future__ import annotations
 
+import base64
 import html
 import io
 import re
+import shutil
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -504,4 +506,197 @@ def write_document_safe(
             "outcome": "error",
             "error": f"Erreur écriture {path} : {type(exc).__name__}: {exc}",
             "path": str(path),
+        }
+
+
+_IMAGE_MIME_BY_EXT: dict[str, str] = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".bmp": "image/bmp",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+}
+
+_MAX_RAW_IMAGE_BYTES = 2 * 1024 * 1024
+
+
+def read_image_thumbnail_safe(
+    path: Path,
+    *,
+    max_dim: int = 768,
+    jpeg_quality: int = 82,
+) -> dict[str, Any]:
+    """Lit une image et retourne une miniature JPEG encodée en base64 (bornée en taille)."""
+    if not path.exists():
+        return {"ok": False, "outcome": "not_found", "error": f"Image introuvable : {path}", "path": str(path)}
+    if not path.is_file():
+        return {"ok": False, "outcome": "bad_request", "error": f"Le chemin n'est pas un fichier : {path}", "path": str(path)}
+    ext = path.suffix.lower()
+    if ext not in _IMAGE_EXTENSIONS:
+        return {
+            "ok": False,
+            "outcome": "unsupported_format",
+            "error": f"Extension image non supportée : {ext}",
+            "path": str(path),
+        }
+
+    dim = max(128, min(int(max_dim), 1536))
+    quality = max(50, min(int(jpeg_quality), 95))
+
+    try:
+        from PIL import Image, ImageOps  # type: ignore[import-not-found]
+    except Exception:
+        Image = None  # type: ignore[assignment]
+        ImageOps = None  # type: ignore[assignment]
+
+    if Image is not None:
+        try:
+            with Image.open(path) as img:
+                if ImageOps is not None:
+                    img = ImageOps.exif_transpose(img)
+                orig_w, orig_h = img.size
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                elif img.mode == "L":
+                    img = img.convert("RGB")
+                img.thumbnail((dim, dim))
+                width, height = img.size
+                buf = io.BytesIO()
+                img.save(buf, format="JPEG", quality=quality, optimize=True)
+                raw = buf.getvalue()
+            return {
+                "ok": True,
+                "outcome": "ok",
+                "path": str(path),
+                "mime": "image/jpeg",
+                "width": width,
+                "height": height,
+                "orig_width": orig_w,
+                "orig_height": orig_h,
+                "size_bytes": len(raw),
+                "b64": base64.b64encode(raw).decode("ascii"),
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "outcome": "error",
+                "error": f"Erreur décodage image {path} : {type(exc).__name__}: {exc}",
+                "path": str(path),
+            }
+
+    # Fallback sans Pillow : lecture brute bornée à 2 Mo
+    try:
+        size = path.stat().st_size
+        if size > _MAX_RAW_IMAGE_BYTES:
+            return {
+                "ok": False,
+                "outcome": "file_too_large",
+                "error": f"Pillow absent et image > {_MAX_RAW_IMAGE_BYTES} octets ({size})",
+                "path": str(path),
+            }
+        raw = path.read_bytes()
+        mime = _IMAGE_MIME_BY_EXT.get(ext, "application/octet-stream")
+        return {
+            "ok": True,
+            "outcome": "ok",
+            "path": str(path),
+            "mime": mime,
+            "width": None,
+            "height": None,
+            "orig_width": None,
+            "orig_height": None,
+            "size_bytes": len(raw),
+            "b64": base64.b64encode(raw).decode("ascii"),
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "outcome": "error",
+            "error": f"Erreur lecture image {path} : {type(exc).__name__}: {exc}",
+            "path": str(path),
+        }
+
+
+def move_file_safe(
+    src: Path,
+    dst: Path,
+    *,
+    overwrite: bool = False,
+    deduplicate: bool = True,
+    create_parents: bool = True,
+) -> dict[str, Any]:
+    """Déplace un fichier sans jamais supprimer/écraser silencieusement (déduplication _1.._999)."""
+    if not src.exists():
+        return {"ok": False, "outcome": "not_found", "error": f"Source introuvable : {src}", "src": str(src), "dst": str(dst)}
+    if not src.is_file():
+        return {
+            "ok": False,
+            "outcome": "bad_request",
+            "error": f"La source n'est pas un fichier : {src}",
+            "src": str(src),
+            "dst": str(dst),
+        }
+
+    src_ext = src.suffix.lower()
+    dst_ext = dst.suffix.lower()
+    if src_ext in FORBIDDEN_WRITE_EXTENSIONS or dst_ext in FORBIDDEN_WRITE_EXTENSIONS:
+        bad_ext = src_ext if src_ext in FORBIDDEN_WRITE_EXTENSIONS else dst_ext
+        return {
+            "ok": False,
+            "outcome": "forbidden_extension",
+            "error": f"Extension refusée par sécurité en déplacement : {bad_ext}",
+            "src": str(src),
+            "dst": str(dst),
+        }
+
+    if src.resolve() == dst.resolve():
+        return {"ok": True, "outcome": "noop", "src": str(src), "dst": str(dst), "deduplicated": False}
+
+    final_dst = dst
+    if final_dst.exists() and not overwrite:
+        if not deduplicate:
+            return {
+                "ok": False,
+                "outcome": "already_exists",
+                "error": f"Destination déjà existante : {final_dst}",
+                "src": str(src),
+                "dst": str(final_dst),
+            }
+        found_slot: Path | None = None
+        for idx in range(1, 1000):
+            cand = dst.with_name(f"{dst.stem}_{idx}{dst.suffix}")
+            if not cand.exists():
+                found_slot = cand
+                break
+        if found_slot is None:
+            return {
+                "ok": False,
+                "outcome": "already_exists",
+                "error": f"Impossible de dédupliquer la destination : {dst}",
+                "src": str(src),
+                "dst": str(dst),
+            }
+        final_dst = found_slot
+
+    try:
+        if create_parents:
+            final_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(final_dst))
+        return {
+            "ok": True,
+            "outcome": "ok",
+            "src": str(src),
+            "dst": str(final_dst),
+            "deduplicated": final_dst != dst,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "outcome": "error",
+            "error": f"Erreur déplacement {src} -> {final_dst} : {type(exc).__name__}: {exc}",
+            "src": str(src),
+            "dst": str(final_dst),
         }

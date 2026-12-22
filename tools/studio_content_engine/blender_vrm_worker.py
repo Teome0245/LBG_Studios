@@ -188,18 +188,22 @@ def _set_vrm1_metadata(rig_obj: bpy.types.Object, title: str, author: str = "LBG
         pass
 
 
+def _select_rig_and_meshes(rig_obj: bpy.types.Object) -> None:
+    bpy.ops.object.select_all(action="DESELECT")
+    rig_obj.select_set(True)
+    for child in rig_obj.children_recursive:
+        if child.type == "MESH":
+            child.select_set(True)
+    bpy.context.view_layer.objects.active = rig_obj
+
+
 def _export_vrm_and_godot_glb(
     rig_obj: bpy.types.Object,
     out_vrm: Path,
     out_glb: Path | None = None,
 ) -> dict[str, Any]:
     out_vrm.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.object.select_all(action="DESELECT")
-    rig_obj.select_set(True)
-    for child in rig_obj.children:
-        if child.type == "MESH":
-            child.select_set(True)
-    bpy.context.view_layer.objects.active = rig_obj
+    _select_rig_and_meshes(rig_obj)
 
     vrm_res = bpy.ops.export_scene.vrm(filepath=str(out_vrm))
     if "FINISHED" not in vrm_res or not out_vrm.is_file():
@@ -209,6 +213,7 @@ def _export_vrm_and_godot_glb(
     glb_size = 0
     if out_glb is not None:
         out_glb.parent.mkdir(parents=True, exist_ok=True)
+        _select_rig_and_meshes(rig_obj)
         bpy.ops.export_scene.gltf(
             filepath=str(out_glb),
             export_format="GLB",
@@ -1796,12 +1801,7 @@ def _mode_remix_vrm(cfg: dict[str, Any]) -> dict[str, Any]:
     out_glb = Path(cfg["out_glb"]) if cfg.get("out_glb") else None
 
     out_vrm.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.object.select_all(action="DESELECT")
-    rig.select_set(True)
-    for child in rig.children:
-        if child.type == "MESH":
-            child.select_set(True)
-    bpy.context.view_layer.objects.active = rig
+    _select_rig_and_meshes(rig)
 
     vrm_res = bpy.ops.export_scene.vrm(filepath=str(out_vrm))
     if "FINISHED" not in vrm_res or not out_vrm.is_file():
@@ -1810,6 +1810,7 @@ def _mode_remix_vrm(cfg: dict[str, Any]) -> dict[str, Any]:
     glb_size = 0
     if out_glb is not None:
         out_glb.parent.mkdir(parents=True, exist_ok=True)
+        _select_rig_and_meshes(rig)
         bpy.ops.export_scene.gltf(
             filepath=str(out_glb),
             export_format="GLB",
