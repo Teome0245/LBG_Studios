@@ -21,6 +21,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -658,22 +660,416 @@ def sort_images_folder(
     return report
 
 
+BG_UNIT_NAME = "lbg-win10-image-sort-bg"
+REPO_ROOT = CURRENT_DIR.parent.parent
+
+
+def _bg_paths(report_dir: Path | None = None) -> tuple[Path, Path, Path, Path]:
+    out_dir = report_dir or DEFAULT_REPORT_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    return (
+        out_dir,
+        out_dir / "bg_job_status.json",
+        out_dir / "bg_job_stop.flag",
+        out_dir / "bg_job.log",
+    )
+
+
+def _pid_alive(pid: int) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _write_bg_status(status_path: Path, payload: dict[str, Any]) -> None:
+    payload["updated_at"] = _now_iso()
+    tmp = status_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(status_path)
+
+
+def _emit_bg_webhook_best_effort(event_name: str, summary: str, status: dict[str, Any]) -> None:
+    hook_script = REPO_ROOT / "tools" / "gladys_webhook_emit.py"
+    if not hook_script.is_file():
+        return
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                str(hook_script),
+                "--source",
+                "win10_image_sorter",
+                "--event",
+                event_name,
+                "--summary",
+                summary[:300],
+                "--severity",
+                "info" if status.get("state") == "completed" else "warning",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            check=False,
+        )
+    except Exception:
+        pass
+
+
+def run_continuous_sort(
+    folder_path: str,
+    *,
+    batch_size: int = 20,
+    max_total: int = 0,
+    vlm_model: str = "",
+    endpoint_url: str = "",
+    report_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Enchaîne des lots réels de tri jusqu'à épuisement du dossier, stop flag ou perte prolongée de .10."""
+    clean_path = (folder_path or "").strip()
+    if not clean_path:
+        return {"ok": False, "error": "Chemin de dossier requis."}
+
+    eff_batch = max(1, min(int(batch_size or 20), 200))
+    eff_max = max(0, int(max_total or 0))
+    out_dir, status_path, stop_flag, log_path = _bg_paths(report_dir)
+    if stop_flag.exists():
+        try:
+            stop_flag.unlink()
+        except OSError:
+            pass
+
+    cumulative_counts: dict[str, int] = {cat: 0 for cat in SORT_CATEGORIES}
+    started_ts = time.time()
+    status: dict[str, Any] = {
+        "ok": True,
+        "state": "running",
+        "pid": os.getpid(),
+        "unit_name": BG_UNIT_NAME,
+        "folder": clean_path,
+        "batch_size": eff_batch,
+        "max_total": eff_max,
+        "started_at": _now_iso(),
+        "updated_at": _now_iso(),
+        "batches_done": 0,
+        "processed_total": 0,
+        "moved_total": 0,
+        "errors_total": 0,
+        "remaining_in_root": None,
+        "counts_by_category": cumulative_counts,
+        "avg_sec_per_image": None,
+        "eta_minutes": None,
+        "last_error": "",
+        "log_path": str(log_path),
+        "status_path": str(status_path),
+    }
+    _write_bg_status(status_path, status)
+
+    consecutive_failures = 0
+    while True:
+        if stop_flag.exists():
+            status["state"] = "stopped_by_user"
+            break
+
+        limit_this_batch = eff_batch
+        if eff_max > 0:
+            left_budget = eff_max - int(status["processed_total"])
+            if left_budget <= 0:
+                status["state"] = "completed"
+                break
+            limit_this_batch = min(eff_batch, left_budget)
+
+        print(
+            f"[{_now_iso()}] Lot #{status['batches_done'] + 1} (limit={limit_this_batch}) -> {clean_path}",
+            flush=True,
+        )
+        res = sort_images_folder(
+            clean_path,
+            limit=limit_this_batch,
+            dry_run=False,
+            vlm_model=vlm_model,
+            endpoint_url=endpoint_url,
+            report_dir=out_dir,
+        )
+
+        if res.get("needs_win10_agent_update"):
+            status["ok"] = False
+            status["state"] = "needs_win10_agent_update"
+            status["last_error"] = str(res.get("error") or "")
+            break
+
+        if not res.get("ok"):
+            consecutive_failures += 1
+            status["errors_total"] += 1
+            status["last_error"] = str(res.get("error") or "Échec lot inconnu")
+            _write_bg_status(status_path, status)
+            print(f"[{_now_iso()}] Échec lot ({consecutive_failures}/2): {status['last_error']}", flush=True)
+            if consecutive_failures >= 2:
+                status["ok"] = False
+                status["state"] = "stopped_offline"
+                break
+            time.sleep(5)
+            continue
+
+        consecutive_failures = 0
+        status["batches_done"] += 1
+        processed_b = int(res.get("processed") or 0)
+        moved_b = int(res.get("moved") or 0)
+        errors_b = int(res.get("errors_count") or 0)
+        remaining_b = int(res.get("remaining_in_root") or 0)
+        found_b = int(res.get("total_images_found_root") or 0)
+        truncated_b = bool(res.get("root_listing_truncated"))
+
+        status["processed_total"] += processed_b
+        status["moved_total"] += moved_b
+        status["errors_total"] += errors_b
+        status["remaining_in_root"] = remaining_b
+        status["root_listing_truncated"] = truncated_b
+
+        for cat, val in (res.get("counts_by_category") or {}).items():
+            cumulative_counts[cat] = cumulative_counts.get(cat, 0) + int(val or 0)
+        status["counts_by_category"] = cumulative_counts
+
+        elapsed = max(0.1, time.time() - started_ts)
+        if status["processed_total"] > 0:
+            avg_s = elapsed / status["processed_total"]
+            status["avg_sec_per_image"] = round(avg_s, 2)
+            status["eta_minutes"] = round((remaining_b * avg_s) / 60.0, 1) if remaining_b > 0 else 0.0
+
+        _write_bg_status(status_path, status)
+        print(
+            f"[{_now_iso()}] Lot #{status['batches_done']} OK: moved={moved_b}, total_moved={status['moved_total']}, "
+            f"remaining_listed={remaining_b}, truncated={truncated_b}, eta={status['eta_minutes']}m",
+            flush=True,
+        )
+
+        if found_b == 0 or (not truncated_b and remaining_b == 0):
+            status["state"] = "completed"
+            break
+        if eff_max > 0 and status["processed_total"] >= eff_max:
+            status["state"] = "completed"
+            break
+        if processed_b == 0 and moved_b == 0:
+            consecutive_failures += 1
+            status["last_error"] = "Aucune image traitée sur ce lot (erreurs VLM/agent)."
+            if consecutive_failures >= 2:
+                status["ok"] = False
+                status["state"] = "error"
+                break
+            time.sleep(5)
+
+    _write_bg_status(status_path, status)
+    summary = (
+        f"Tri continu terminé ({status['state']}) : {status['moved_total']} images déplacées, "
+        f"{status['errors_total']} erreurs, reste={status['remaining_in_root']}"
+    )
+    print(f"[{_now_iso()}] {summary}", flush=True)
+    if status["state"] in ("completed", "stopped_offline"):
+        _emit_bg_webhook_best_effort(f"image_sort_{status['state']}", summary, status)
+    return status
+
+
+def get_bg_sort_status(*, report_dir: Path | None = None) -> dict[str, Any]:
+    """Retourne l'état réel du job de tri continu en vérifiant si le PID est toujours vivant."""
+    _, status_path, stop_flag, log_path = _bg_paths(report_dir)
+    if not status_path.is_file():
+        return {
+            "ok": True,
+            "state": "idle",
+            "alive": False,
+            "status_path": str(status_path),
+            "log_path": str(log_path),
+        }
+    try:
+        data = json.loads(status_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {
+            "ok": False,
+            "state": "error",
+            "alive": False,
+            "error": f"Lecture statut impossible : {type(exc).__name__}: {exc}",
+        }
+    if not isinstance(data, dict):
+        return {"ok": False, "state": "error", "alive": False, "error": "Statut JSON invalide."}
+
+    pid = int(data.get("pid") or 0)
+    alive = _pid_alive(pid)
+    data["alive"] = alive
+    data["stop_requested"] = stop_flag.exists()
+    if data.get("state") == "running" and not alive:
+        data["state"] = "stale_exited"
+    data.setdefault("ok", True)
+    data["status_path"] = str(status_path)
+    data["log_path"] = str(log_path)
+    return data
+
+
+def stop_bg_sort_job(*, report_dir: Path | None = None) -> dict[str, Any]:
+    """Demande l'arrêt propre du job de tri continu (stop flag + SIGTERM si PID vivant)."""
+    _, status_path, stop_flag, _ = _bg_paths(report_dir)
+    stop_flag.write_text(_now_iso(), encoding="utf-8")
+    cur = get_bg_sort_status(report_dir=report_dir)
+    pid = int(cur.get("pid") or 0)
+    signaled = False
+    if cur.get("alive") and pid > 0:
+        try:
+            os.kill(pid, signal.SIGTERM)
+            signaled = True
+        except OSError:
+            pass
+    cur["stop_requested"] = True
+    cur["signaled_sigterm"] = signaled
+    cur["status_path"] = str(status_path)
+    return cur
+
+
+def start_bg_sort_job(
+    folder_path: str,
+    *,
+    batch_size: int = 20,
+    max_total: int = 0,
+    vlm_model: str = "",
+    endpoint_url: str = "",
+    report_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Lance le tri continu en tâche de fond autonome (systemd-run --user avec fallback Popen)."""
+    clean_path = (folder_path or "").strip()
+    if not clean_path:
+        return {"ok": False, "error": "Chemin de dossier requis pour start_bg."}
+
+    cur = get_bg_sort_status(report_dir=report_dir)
+    if cur.get("state") == "running" and cur.get("alive"):
+        return {**cur, "ok": True, "already_running": True}
+
+    out_dir, status_path, stop_flag, log_path = _bg_paths(report_dir)
+    if stop_flag.exists():
+        try:
+            stop_flag.unlink()
+        except OSError:
+            pass
+
+    eff_batch = max(1, min(int(batch_size or 20), 200))
+    cmd = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--path",
+        clean_path,
+        "--loop",
+        "--batch-size",
+        str(eff_batch),
+        "--apply",
+    ]
+    if max_total and int(max_total) > 0:
+        cmd.extend(["--max-total", str(int(max_total))])
+    if (vlm_model or "").strip():
+        cmd.extend(["--vlm-model", vlm_model.strip()])
+    if (endpoint_url or "").strip():
+        cmd.extend(["--endpoint-url", endpoint_url.strip()])
+
+    launcher = "popen"
+    launched_pid: int | None = None
+    systemd_run = shutil.which("systemd-run")
+    if systemd_run and report_dir is None:
+        subprocess.run(
+            ["systemctl", "--user", "reset-failed", BG_UNIT_NAME],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        sd_cmd = [
+            systemd_run,
+            "--user",
+            f"--unit={BG_UNIT_NAME}",
+            "--collect",
+            f"--property=StandardOutput=append:{log_path}",
+            f"--property=StandardError=append:{log_path}",
+            f"--working-directory={REPO_ROOT}",
+            "--",
+            *cmd,
+        ]
+        sd_proc = subprocess.run(sd_cmd, capture_output=True, text=True, check=False)
+        if sd_proc.returncode == 0:
+            launcher = "systemd-run"
+        else:
+            print(f"[win10_image_sorter] systemd-run fallback Popen: {sd_proc.stderr.strip()}", file=sys.stderr)
+
+    if launcher == "popen":
+        with log_path.open("a", encoding="utf-8") as log_fh:
+            proc = subprocess.Popen(
+                cmd,
+                stdout=log_fh,
+                stderr=log_fh,
+                start_new_session=True,
+                cwd=str(REPO_ROOT),
+            )
+            launched_pid = proc.pid
+
+    time.sleep(1.5)
+    st = get_bg_sort_status(report_dir=report_dir)
+    st["launcher"] = launcher
+    st["unit_name"] = BG_UNIT_NAME if launcher == "systemd-run" else ""
+    if launched_pid and not st.get("pid"):
+        st["pid"] = launched_pid
+    st["status_path"] = str(status_path)
+    st["log_path"] = str(log_path)
+    st["ok"] = bool(st.get("alive") or st.get("state") in ("running", "completed"))
+    return st
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Tri visuel par lots d'images (.10 ou local) via VLM local.")
-    parser.add_argument("--path", required=True, help="Chemin du dossier (Windows O:\\... ou Linux local).")
-    parser.add_argument("--limit", type=int, default=25, help="Nombre max d'images à traiter (1..200).")
+    parser.add_argument("--path", default="", help="Chemin du dossier (Windows O:\\... ou Linux local).")
+    parser.add_argument("--limit", type=int, default=25, help="Nombre max d'images pour un lot unique (1..200).")
+    parser.add_argument("--batch-size", type=int, default=20, help="Taille de chaque lot en mode --loop / bg start.")
+    parser.add_argument("--max-total", type=int, default=0, help="Plafond global en mode --loop / bg start (0 = illimité).")
+    parser.add_argument("--loop", action="store_true", help="Boucle continue jusqu'à épuisement du dossier.")
+    parser.add_argument("--bg-action", choices=["start", "status", "stop"], default="", help="Pilote le job continu en tâche de fond.")
     parser.add_argument("--apply", action="store_true", help="Déplace réellement les fichiers (sinon dry-run).")
     parser.add_argument("--vlm-model", default="", help="Forcer un modèle VLM spécifique.")
     parser.add_argument("--endpoint-url", default="", help="Forcer un endpoint VLM (Ollama ou OpenAI-compat).")
     args = parser.parse_args(argv)
 
-    res = sort_images_folder(
-        args.path,
-        limit=args.limit,
-        dry_run=not args.apply,
-        vlm_model=args.vlm_model,
-        endpoint_url=args.endpoint_url,
-    )
+    if args.bg_action == "status":
+        res = get_bg_sort_status()
+    elif args.bg_action == "stop":
+        res = stop_bg_sort_job()
+    elif args.bg_action == "start":
+        res = start_bg_sort_job(
+            args.path,
+            batch_size=args.batch_size,
+            max_total=args.max_total,
+            vlm_model=args.vlm_model,
+            endpoint_url=args.endpoint_url,
+        )
+    elif args.loop:
+        res = run_continuous_sort(
+            args.path,
+            batch_size=args.batch_size,
+            max_total=args.max_total,
+            vlm_model=args.vlm_model,
+            endpoint_url=args.endpoint_url,
+        )
+    else:
+        if not args.path.strip():
+            parser.error("--path est requis (sauf avec --bg-action status|stop).")
+        res = sort_images_folder(
+            args.path,
+            limit=args.limit,
+            dry_run=not args.apply,
+            vlm_model=args.vlm_model,
+            endpoint_url=args.endpoint_url,
+        )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res.get("ok") else 1
 

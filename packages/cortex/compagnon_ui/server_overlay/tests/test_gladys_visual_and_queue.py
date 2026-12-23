@@ -392,3 +392,6 @@ def test_pc_sort_images_and_image_to_vrm_registration_and_routing() -> None:
     assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x", "dry_run": True}) is False
     assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x", "dry_run": False}) is True
     assert gal.requires_confirmation("pc_sort_images", {"path": r"O:\x"}) is False
+    assert gal.requires_confirmation("pc_sort_images", {"action": "status"}) is False
+    assert gal.requires_confirmation("pc_sort_images", {"action": "stop"}) is False
+    assert gal.requires_confirmation("pc_sort_images", {"action": "start_bg", "path": r"O:\x"}) is True

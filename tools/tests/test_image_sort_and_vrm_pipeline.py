@@ -164,3 +164,55 @@ def test_image_to_vrm_dry_run_and_remix_call(tmp_path: Path) -> None:
         brief_saved = json.loads((pack_dir / "vlm_brief.json").read_text(encoding="utf-8"))
         assert brief_saved["suggested_name"] == "Vega_Test"
         assert len(base64.b64encode(raw)) > 10
+
+
+def test_continuous_sort_completes_and_respects_stop_flag(tmp_path: Path) -> None:
+    folder = tmp_path / "insp_bg"
+    folder.mkdir()
+    report_dir = tmp_path / "bg_reports"
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        _make_test_jpg(folder / name, (80, 120, 160))
+
+    with (
+        patch.object(
+            wis,
+            "call_local_vlm_json",
+            return_value=({"category": "01_personnages_vrm", "confidence": 0.9, "vrm_suitability": 0.8}, "http://mock:11434", "mock"),
+        ),
+        patch.object(wis, "_emit_bg_webhook_best_effort"),
+    ):
+        final = wis.run_continuous_sort(str(folder), batch_size=2, report_dir=report_dir)
+    assert final["ok"] is True
+    assert final["state"] == "completed"
+    assert final["moved_total"] == 3
+    assert final["batches_done"] >= 2
+    assert (report_dir / "bg_job_status.json").is_file()
+    saved = json.loads((report_dir / "bg_job_status.json").read_text(encoding="utf-8"))
+    assert saved["state"] == "completed"
+    assert saved["moved_total"] == 3
+
+    # Test arrêt propre par stop flag posé pendant le 1er lot
+    _make_test_jpg(folder / "d.jpg", (20, 40, 60))
+    stop_dir = tmp_path / "bg_stop"
+    stop_dir.mkdir()
+
+    def _mock_sort_then_stop(*args, **kwargs):
+        (stop_dir / "bg_job_stop.flag").write_text("stop", encoding="utf-8")
+        return {
+            "ok": True,
+            "processed": 1,
+            "moved": 1,
+            "errors_count": 0,
+            "remaining_in_root": 5,
+            "total_images_found_root": 6,
+            "root_listing_truncated": False,
+            "counts_by_category": {"01_personnages_vrm": 1},
+        }
+
+    with (
+        patch.object(wis, "_emit_bg_webhook_best_effort"),
+        patch.object(wis, "sort_images_folder", side_effect=_mock_sort_then_stop) as mock_sort,
+    ):
+        stopped = wis.run_continuous_sort(str(folder), batch_size=2, report_dir=stop_dir)
+    assert stopped["state"] == "stopped_by_user"
+    assert mock_sort.call_count == 1

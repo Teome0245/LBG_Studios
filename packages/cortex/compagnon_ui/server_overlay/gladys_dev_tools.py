@@ -2141,15 +2141,14 @@ async def pc_write_document(
 
 
 async def pc_sort_images(
-    path: str,
+    path: str = "",
     limit: int = 25,
     dry_run: bool = True,
     vlm_model: str = "",
+    action: str = "batch",
+    batch_size: int = 20,
 ) -> dict[str, Any]:
-    """Trie par lots les images d'un dossier (Windows O:\\... via .10:5005 ou local) via le VLM local."""
-    clean_path = (path or "").strip()
-    if not clean_path:
-        return {"ok": False, "error": "Champ 'path' requis."}
+    """Trie par lots ou en tâche de fond continue les images d'un dossier (Windows O:\\... via .10:5005 ou local) via le VLM local."""
     ws = get_workspace()
     script = ws / "tools" / "studio_content_engine" / "win10_image_sorter.py"
     if not script.is_file():
@@ -2157,14 +2156,32 @@ async def pc_sort_images(
     py_bin = ws / "packages" / "cortex" / ".venv" / "bin" / "python"
     python_exe = str(py_bin) if py_bin.is_file() else sys.executable
 
-    eff_limit = max(1, min(int(limit or 25), 200))
-    cmd = [python_exe, str(script), "--path", clean_path, "--limit", str(eff_limit)]
-    if not dry_run:
-        cmd.append("--apply")
-    if (vlm_model or "").strip():
-        cmd.extend(["--vlm-model", vlm_model.strip()])
+    act = (action or "batch").strip().lower()
+    if act not in ("batch", "start_bg", "status", "stop"):
+        return {"ok": False, "error": f"Action invalide '{action}' (attendu: batch | start_bg | status | stop)."}
 
-    timeout_s = 120.0 if dry_run else 350.0
+    clean_path = (path or "").strip()
+    if act in ("status", "stop"):
+        cmd = [python_exe, str(script), "--bg-action", act]
+        timeout_s = 15.0
+    elif act == "start_bg":
+        if not clean_path:
+            return {"ok": False, "error": "Champ 'path' requis pour action='start_bg'."}
+        eff_bs = max(1, min(int(batch_size or 20), 200))
+        cmd = [python_exe, str(script), "--path", clean_path, "--bg-action", "start", "--batch-size", str(eff_bs)]
+        if (vlm_model or "").strip():
+            cmd.extend(["--vlm-model", vlm_model.strip()])
+        timeout_s = 30.0
+    else:
+        if not clean_path:
+            return {"ok": False, "error": "Champ 'path' requis pour action='batch'."}
+        eff_limit = max(1, min(int(limit or 25), 200))
+        cmd = [python_exe, str(script), "--path", clean_path, "--limit", str(eff_limit)]
+        if not dry_run:
+            cmd.append("--apply")
+        if (vlm_model or "").strip():
+            cmd.extend(["--vlm-model", vlm_model.strip()])
+        timeout_s = 120.0 if dry_run else 350.0
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -3906,20 +3923,23 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
         "function": {
             "name": "pc_sort_images",
             "description": (
-                "Trie visuellement par lots les images d'un dossier (Windows O:\\... via .10:5005 ou local) "
+                "Trie visuellement les images d'un dossier (Windows O:\\... via .10:5005 ou local) "
                 "dans 5 sous-dossiers (01_personnages_vrm, 02_creatures_monstres, 03_equipements_armes, "
                 "04_decors_architecture, 05_ui_concepts_divers) via le VLM local. "
-                "dry_run=true (défaut) = aperçu sans déplacer ; dry_run=false = déplace réellement avec déduplication."
+                "action='batch' (défaut, dry_run=true par défaut), "
+                "'start_bg' (tri complet continu en tâche de fond sur .143), "
+                "'status' (avancement en direct du job continu), 'stop' (arrêt propre)."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Dossier contenant les images (ex: O:\\OneDrive\\Photos\\0 - A trier\\Pictures\\Inspiration pour MMORPG)"},
-                    "limit": {"type": "integer", "description": "Nombre max d'images à traiter dans ce lot (défaut 25, max 200)."},
+                    "action": {"type": "string", "enum": ["batch", "start_bg", "status", "stop"], "description": "Mode d'exécution (défaut: batch)."},
+                    "path": {"type": "string", "description": "Dossier contenant les images (requis pour batch et start_bg)."},
+                    "limit": {"type": "integer", "description": "Nombre max d'images pour action='batch' (défaut 25, max 200)."},
+                    "batch_size": {"type": "integer", "description": "Taille de lot pour action='start_bg' (défaut 20)."},
                     "dry_run": {"type": "boolean", "description": "True = aperçu JSON sans déplacer, False = déplace réellement."},
                     "vlm_model": {"type": "string", "description": "Modèle VLM optionnel à forcer."},
                 },
-                "required": ["path"],
             },
         },
     },
@@ -4226,8 +4246,12 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
     elif tool_name == "pc_sort_images":
-        is_dry = bool(parsed_args.get("dry_run", True)) if isinstance(parsed_args, dict) else True
-        req_timeout = 130.0 if is_dry else 365.0
+        sort_act = str(parsed_args.get("action") or "batch").lower() if isinstance(parsed_args, dict) else "batch"
+        if sort_act in ("status", "stop", "start_bg"):
+            req_timeout = 40.0
+        else:
+            is_dry = bool(parsed_args.get("dry_run", True)) if isinstance(parsed_args, dict) else True
+            req_timeout = 130.0 if is_dry else 365.0
     elif tool_name == "image_to_vrm_pipeline":
         is_dry = bool(parsed_args.get("dry_run", False)) if isinstance(parsed_args, dict) else False
         req_timeout = 130.0 if is_dry else 610.0

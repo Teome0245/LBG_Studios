@@ -9,6 +9,11 @@
 ---
 
 ## Dernières actions réalisées (2026-12-22 / 2026-12-23)
+- **Tri visuel continu autonome en tâche de fond (`win10_image_sorter.py` + `pc_sort_images`)** :
+  * Ajout du mode continu `--loop` et gestion background `--bg-action start|status|stop` dans `tools/studio_content_engine/win10_image_sorter.py` (`systemd-run --user --unit=lbg-win10-image-sort-bg`, fallback `Popen`, statut persistant `bg_job_status.json`, arrêt propre `bg_job_stop.flag`, arrêt auto après 2 échecs `.10` hors ligne, webhook 0-LLM best-effort).
+  * Exposé dans `gladys_dev_tools.py` (`pc_sort_images` `action="batch"|"start_bg"|"status"|"stop"`) et `gladys_agent_loop.py` (`status`/`stop` sans confirm, `start_bg` avec confirm).
+  * Validation : `ruff check .` OK, `5/5` `test_image_sort_and_vrm_pipeline.py`, `37/37` (`test_gladys_visual_and_queue.py` + `test_gladys_agent.py`), worker `.143:8095` redémarré, CT `.100` déployé (`deploy_compagnon_100.sh --smoke` **PASS**, `version=1.0.0+f1cbc7c`, `package_sha=1039fc3d6b5e0b64…`).
+  * **Job LIVE lancé** sur `O:\OneDrive\Photos\0 - A trier\Pictures\Inspiration pour MMORPG` (`lbg-win10-image-sort-bg.service`, `batch_size=20`, Ollama `.111:11434`, 0 Go VRAM sur `.10`).
 - **Synergie Gemini + Claude Code — Option C (`tools/gemini_bridge.py`, `gemini_assist`, MCP `gemini-lbg`)** — doc [`GEMINI_CLAUDE_SYNERGY.md`](GEMINI_CLAUDE_SYNERGY.md) :
   * **Moteur partagé lecture seule** : [`tools/gemini_bridge.py`](../tools/gemini_bridge.py) (API REST Gemini via header `x-goog-api-key` + Google Search grounding + YouTube multimodal natif → fallback `gemini` CLI `--approval-mode plan` → fallback `agy -p --mode plan --disable-slash-commands` ; garde-fous URL YouTube, fichiers sensibles `.env`/traversal, timeout kill, redaction secrets, `yt-dlp` VTT fallback).
   * **Option A (Gladys)** : outil `gemini_assist` (`status|ask|analyze_youtube|second_opinion`, sans confirmation) câblé dans `gladys_dev_tools.py`, `gladys_agent_loop.py` (groupe `gemini_collab`, règle 9 synergie avec `local_coder_run` 0 €) et `route_turn.py` (triggers Gemini + URLs YouTube).

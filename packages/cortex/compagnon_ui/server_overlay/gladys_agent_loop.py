@@ -567,6 +567,10 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
     act = str(args.get("action") or "").strip().lower()
 
     if name == "pc_sort_images":
+        if act in ("status", "stop"):
+            return False
+        if act == "start_bg":
+            return True
         return not bool(args.get("dry_run", True))
     if name in ("o4_humanoid_control", "gemini_assist"):
         return False
@@ -677,7 +681,7 @@ GLADYS_DEV_SYSTEM_PROMPT = """Tu es Lia / Gladys, cerveau technique et exécutan
 Règles :
 1. Lis la portion ciblée (read_file) avant toute édition et respecte les File Locks.
 2. Après edit_file/write_file, valide toujours via run_command (ruff / pytest / git diff).
-3. Documents & images PC Windows (C:\\..., D:\\..., O:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document, pc_sort_images (tri visuel par lots, dry_run=true par défaut) et win10_run_lbg_script. Pour créer un VRM depuis une image d'inspiration, utilise image_to_vrm_pipeline (qui appelle réellement blender_vrm_factory.py — n'invente jamais blender_vrm_generator.py).
+3. Documents & images PC Windows (C:\\..., D:\\..., O:\\...) : utilise exclusivement pc_list_dir, pc_read_document, pc_write_document, pc_sort_images (batch dry_run=true par défaut, ou action="start_bg"|"status"|"stop" pour trier un gros dossier en tâche de fond) et win10_run_lbg_script. Pour créer un VRM depuis une image d'inspiration, utilise image_to_vrm_pipeline (qui appelle réellement blender_vrm_factory.py — n'invente jamais blender_vrm_generator.py).
 4. ZÉRO SIMULATION : ne simule JAMAIS un résultat ou une commande shell en texte. Exécute les outils fournis pour toute lecture/diagnostic ; pour une action sensible (install/deploy/écriture système), demande une validation simple 1-clic (Oui/Non). Si aucun outil ne couvre la demande, indique clairement quel outil manque.
 5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
