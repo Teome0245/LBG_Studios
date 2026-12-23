@@ -41,6 +41,7 @@ ALLOWED_ENV_KEYS = frozenset(
     }
 )
 ALLOWED_BACKENDS = frozenset({"auto", "api", "cli", "agy"})
+_API_FALLBACK_STATUS_CODES = frozenset({401, 402, 403, 429})
 ALLOWED_IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 IMAGE_MIME_MAP = {
     ".png": "image/png",
@@ -486,6 +487,7 @@ async def _call_gemini_api(
         return {
             "ok": False,
             "auth_required": auth_req,
+            "quota_or_billing_error": resp.status_code in (402, 429),
             "backend_used": "gemini_api",
             "model": model,
             "status_code": resp.status_code,
@@ -706,6 +708,7 @@ async def gemini_ask(
     timeout_s: int = 120,
     workspace: Path | None = None,
     allow_agy_fallback: bool = True,
+    allow_api: bool = True,
 ) -> dict[str, Any]:
     """Pose une question en lecture seule à Gemini (API → CLI → fallback agy)."""
     clean_prompt = (prompt or "").strip()
@@ -759,7 +762,8 @@ async def gemini_ask(
         return _attach_file_meta(res)
 
     # backend == "auto"
-    if _get_api_key():
+    api_fallback_reason = ""
+    if allow_api and _get_api_key():
         parts = [{"text": clean_prompt}]
         for item in context_files:
             if item["kind"] == "text":
@@ -775,11 +779,15 @@ async def gemini_ask(
                     }
                 )
         res = await _call_gemini_api(parts, model=resolved_model, grounding=grounding, timeout_s=bounded_timeout)
-        return _attach_file_meta(res)
+        if res.get("ok") or res.get("status_code") not in _API_FALLBACK_STATUS_CODES:
+            return _attach_file_meta(res)
+        api_fallback_reason = f"gemini_api HTTP {res.get('status_code')}"
 
     cli_model = (model or "").strip()
     cli_res = await _call_gemini_cli(text_prompt, model=cli_model, timeout_s=bounded_timeout, workspace=ws)
     if cli_res.get("ok"):
+        if api_fallback_reason:
+            cli_res["api_fallback_reason"] = api_fallback_reason
         return _attach_file_meta(cli_res)
 
     if cli_res.get("auth_required") and allow_agy_fallback and _resolve_agy_bin():
@@ -790,8 +798,12 @@ async def gemini_ask(
             workspace=ws,
             fallback_note=True,
         )
+        if api_fallback_reason:
+            agy_res["api_fallback_reason"] = api_fallback_reason
         return _attach_file_meta(agy_res)
 
+    if api_fallback_reason:
+        cli_res["api_fallback_reason"] = api_fallback_reason
     return _attach_file_meta(cli_res)
 
 
@@ -883,15 +895,20 @@ async def gemini_analyze_youtube(
     resolved_model = _get_default_model(model)
     analysis_prompt = (question or "").strip() or DEFAULT_YOUTUBE_QUESTION
 
+    api_fallback_reason = ""
+    allow_api_fallback_call = True
     if safe_backend in {"auto", "api"} and _get_api_key():
         parts = [
             {"fileData": {"mimeType": "video/*", "fileUri": valid_url}},
             {"text": analysis_prompt},
         ]
         res = await _call_gemini_api(parts, model=resolved_model, grounding=False, timeout_s=bounded_timeout)
-        res["url"] = valid_url
-        res["analysis_mode"] = "native_youtube_api"
-        return res
+        if res.get("ok") or safe_backend == "api" or res.get("status_code") not in _API_FALLBACK_STATUS_CODES:
+            res["url"] = valid_url
+            res["analysis_mode"] = "native_youtube_api"
+            return res
+        api_fallback_reason = f"gemini_api HTTP {res.get('status_code')}"
+        allow_api_fallback_call = False
 
     meta, transcript = await _fetch_youtube_metadata_and_transcript(valid_url, timeout_s=min(60, bounded_timeout))
     context_blocks = [f"URL YouTube : {valid_url}"]
@@ -916,9 +933,12 @@ async def gemini_analyze_youtube(
         backend=safe_backend,
         timeout_s=bounded_timeout,
         workspace=workspace,
+        allow_api=allow_api_fallback_call,
     )
     ask_res["url"] = valid_url
     ask_res["analysis_mode"] = "yt_dlp_transcript_fallback"
+    if api_fallback_reason:
+        ask_res["api_fallback_reason"] = api_fallback_reason
     if meta:
         ask_res["video_metadata"] = meta
     if transcript:

@@ -296,6 +296,103 @@ class GeminiBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Ajouter un MCP Gemini", prompt_sent)
         self.assertIn("Claude Code local", prompt_sent)
 
+    async def test_gemini_ask_api_402_falls_back_to_agy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            fake_gemini = ws / "gemini"
+            fake_gemini.write_text("#!/bin/sh\n", encoding="utf-8")
+            fake_agy = ws / "agy"
+            fake_agy.write_text("#!/bin/sh\n", encoding="utf-8")
+
+            with (
+                patch.dict(
+                    os.environ,
+                    {
+                        "GEMINI_API_KEY": "AIzaSyDepletedKey1234567890",
+                        "LBG_GEMINI_BIN": str(fake_gemini),
+                        "LBG_AGY_BIN": str(fake_agy),
+                    },
+                    clear=False,
+                ),
+                patch.object(gb, "OPTIONAL_ENV_PATH", ws / "missing.env"),
+                patch.object(
+                    gb,
+                    "_call_gemini_api",
+                    new=AsyncMock(
+                        return_value={
+                            "ok": False,
+                            "auth_required": False,
+                            "quota_or_billing_error": True,
+                            "status_code": 402,
+                            "backend_used": "gemini_api",
+                            "error": "API Gemini HTTP 402 : depleted",
+                        }
+                    ),
+                ),
+                patch.object(
+                    gb,
+                    "_call_gemini_cli",
+                    new=AsyncMock(
+                        return_value={
+                            "ok": False,
+                            "auth_required": True,
+                            "backend_used": "gemini_cli",
+                            "error": "non auth",
+                        }
+                    ),
+                ),
+                patch.object(
+                    gb,
+                    "_call_agy_cli",
+                    new=AsyncMock(
+                        return_value={
+                            "ok": True,
+                            "backend_used": "antigravity_cli",
+                            "text": "OK via agy",
+                        }
+                    ),
+                ),
+            ):
+                res = await gb.gemini_ask("Test 402", backend="auto", workspace=ws)
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["backend_used"], "antigravity_cli")
+        self.assertEqual(res["api_fallback_reason"], "gemini_api HTTP 402")
+
+    async def test_youtube_api_402_falls_back_to_ytdlp_without_retrying_api(self) -> None:
+        with (
+            patch.object(gb, "_get_api_key", return_value="AIzaSyDepletedKey1234567890"),
+            patch.object(
+                gb,
+                "_call_gemini_api",
+                new=AsyncMock(
+                    return_value={
+                        "ok": False,
+                        "quota_or_billing_error": True,
+                        "status_code": 402,
+                        "backend_used": "gemini_api",
+                        "error": "API Gemini HTTP 402 : depleted",
+                    }
+                ),
+            ),
+            patch.object(
+                gb,
+                "_fetch_youtube_metadata_and_transcript",
+                new=AsyncMock(return_value=({"title": "Short 402"}, "texte")),
+            ),
+            patch.object(
+                gb,
+                "gemini_ask",
+                new=AsyncMock(return_value={"ok": True, "backend_used": "antigravity_cli", "text": "OK"}),
+            ) as mock_ask,
+        ):
+            res = await gb.gemini_analyze_youtube("https://www.youtube.com/shorts/km7V-LZlr40", backend="auto")
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["analysis_mode"], "yt_dlp_transcript_fallback")
+        self.assertEqual(res["api_fallback_reason"], "gemini_api HTTP 402")
+        self.assertFalse(mock_ask.call_args.kwargs["allow_api"])
+
 
 class GeminiMcpServerTests(unittest.IsolatedAsyncioTestCase):
     async def test_fastmcp_lists_four_tools_and_calls_status(self) -> None:
