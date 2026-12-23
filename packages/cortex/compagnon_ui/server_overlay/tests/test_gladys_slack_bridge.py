@@ -214,6 +214,76 @@ class GladysSlackBridgeTests(unittest.TestCase):
         self.assertIn("Relais local Gladys `done`", posted[1]["text"])
         self.assertIn("Tests verts 10/10.", posted[1]["text"])
 
+    def test_deploy_commands_parsing_and_execution(self) -> None:
+        # En DM : direct
+        self.assertEqual(gsb.parse_slack_command("deploys", is_dm=True), {"cmd": "deploy_list", "arg": ""})
+        self.assertEqual(
+            gsb.parse_slack_command("deploy deploy_noel_day1_code", is_dm=True),
+            {"cmd": "deploy_approve", "arg": "deploy_noel_day1_code"},
+        )
+        self.assertEqual(
+            gsb.parse_slack_command("valider deploy deploy_noel_day1_code", is_dm=True),
+            {"cmd": "deploy_approve", "arg": "deploy_noel_day1_code"},
+        )
+        self.assertEqual(
+            gsb.parse_slack_command("refuser deploy deploy_noel_day1_code", is_dm=True),
+            {"cmd": "deploy_reject", "arg": "deploy_noel_day1_code"},
+        )
+
+        # En #lbg-ops : préfixe requis, jamais de capture sans préfixe
+        self.assertIsNone(gsb.parse_slack_command("deploy deploy_noel_day1_code", is_dm=False))
+        self.assertIsNone(gsb.parse_slack_command("refuser deploy deploy_noel_day1_code", is_dm=False))
+        self.assertEqual(
+            gsb.parse_slack_command("gladys deploy deploy_noel_day1_code", is_dm=False),
+            {"cmd": "deploy_approve", "arg": "deploy_noel_day1_code"},
+        )
+        self.assertEqual(
+            gsb.parse_slack_command("agy refuser deploy deploy_noel_day1_code", is_dm=False),
+            {"cmd": "deploy_reject", "arg": "deploy_noel_day1_code"},
+        )
+
+        cfg = {
+            "bot_token": "xoxb-test",
+            "gladys_url": "http://127.0.0.1:9/api",
+            "gladys_token": "",
+        }
+        posted: list[dict] = []
+        with patch.object(gsb.nsdg, "format_pending_deploys", return_value="LIST_OK"):
+            out = gsb.execute_parsed_command(
+                {"cmd": "deploy_list", "arg": ""},
+                cfg=cfg,
+                user_id="U_STEVE",
+                channel="D_DM",
+                thread_ts=None,
+            )
+            self.assertEqual(out, "LIST_OK")
+
+        with (
+            patch.object(gsb, "slack_api", side_effect=lambda m, t, p: posted.append(p) or {"ok": True}),
+            patch.object(gsb.nsdg, "approve_and_execute_deploy", return_value={"ok": True, "message": "DEPLOY_OK"}) as m_app,
+        ):
+            out_app = gsb.execute_parsed_command(
+                {"cmd": "deploy_approve", "arg": "deploy_noel_day1_code"},
+                cfg=cfg,
+                user_id="U_STEVE",
+                channel="D_DM",
+                thread_ts=None,
+            )
+            self.assertEqual(out_app, "DEPLOY_OK")
+            self.assertEqual(len(posted), 1)
+            m_app.assert_called_once()
+
+        with patch.object(gsb.nsdg, "reject_deploy", return_value={"ok": True, "message": "REJ_OK"}) as m_rej:
+            out_rej = gsb.execute_parsed_command(
+                {"cmd": "deploy_reject", "arg": "deploy_noel_day1_code"},
+                cfg=cfg,
+                user_id="U_STEVE",
+                channel="D_DM",
+                thread_ts=None,
+            )
+            self.assertEqual(out_rej, "REJ_OK")
+            m_rej.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

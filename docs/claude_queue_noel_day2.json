@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "description": "Campagne autonome Noël 2026 — Jour 2 (26 décembre) : Prototype Scrapaltaï 3D 64x64km (sandbox) + Pipeline Dataset Lia.",
+  "tasks": [
+    {
+      "id": "noel26_lot4_scrapaltai_64km_3d",
+      "title": "Lot 4 : Prototype Scrapaltaï 3D 64x64km Option A (chunks + Floating Origin + transition orbitale)",
+      "handoff": "docs/handoff_gladys_noel_2026.md",
+      "prompt": "Lis uniquement docs/handoff_gladys_noel_2026.md (section Lot 4) et implémente STRICTEMENT noel26_lot4_scrapaltai_64km_3d dans le bac à sable isolé packages/godot-sandbox/scrapaltai_world_64km/ (copier scrapaltai_planet.jpg et scrapaltai_planet_map.json depuis packages/godot-sandbox/scrapaltai_sphere_3d/assets/, créer project.godot, scenes/main.tscn, scripts/floating_origin.gd, scripts/terrain_chunk_manager.gd, scripts/orbital_transition.gd, scripts/main.gd, tests/test_scrapaltai_64km.gd). INTERDIT de modifier packages/prime-client ou packages/prime-hub. Valide avec la verify_cmd Godot headless.",
+      "verify_cmd": "/home/lbg/.local/bin/godot --headless --path packages/godot-sandbox/scrapaltai_world_64km --script res://tests/test_scrapaltai_64km.gd --quit",
+      "status": "pending"
+    },
+    {
+      "id": "noel26_lot5_lia_dataset_pipeline",
+      "title": "Lot 5 : Pipeline Dataset Cohérent Lia (Blender 12 vues + ComfyUI img2img garde-fou + planche contact)",
+      "handoff": "docs/handoff_gladys_noel_2026.md",
+      "prompt": "Lis uniquement docs/handoff_gladys_noel_2026.md (section Lot 5) et implémente STRICTEMENT noel26_lot5_lia_dataset_pipeline : créer tools/studio_content_engine/lia_lora_dataset_builder.py et tools/tests/test_lia_lora_dataset_builder.py. Ne lis pas tools/gladys_cinematic_pipeline.py en entier (Grep ciblé uniquement si besoin). Garde-fou Strata actif obligatoire, fallback propre render_only si ComfyUI injoignable, zéro lancement réel en --dry-run.",
+      "verify_cmd": "PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/ruff check tools/studio_content_engine/lia_lora_dataset_builder.py tools/tests/test_lia_lora_dataset_builder.py && PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python -m pytest tools/tests/test_lia_lora_dataset_builder.py && /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python tools/studio_content_engine/lia_lora_dataset_builder.py --dry-run",
+      "status": "pending"
+    }
+  ]
+}

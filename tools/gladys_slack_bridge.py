@@ -23,6 +23,11 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+import noel_slack_deploy_gate as nsdg  # noqa: E402
+
 DEFAULT_STATE_FILE = Path.home() / ".config" / "lbg" / "gladys_slack_bridge_state.json"
 
 _BOT_MENTION_RE = re.compile(r"^(?:<@[A-Z0-9]+>\s*)+")
@@ -149,6 +154,16 @@ def _parse_known_subcommand(body: str) -> dict[str, str] | None:
         return {"cmd": "handoff", "arg": ""}
     if low == "ack":
         return {"cmd": "ack", "arg": ""}
+    if low in ("deploys", "deploy list", "deploy status"):
+        return {"cmd": "deploy_list", "arg": ""}
+
+    m_deploy_rej = re.match(r"^(?:refuser|annuler|reject)\s+deploy\s+([a-zA-Z0-9_-]{3,48})$", body.strip(), re.IGNORECASE)
+    if m_deploy_rej:
+        return {"cmd": "deploy_reject", "arg": m_deploy_rej.group(1)}
+
+    m_deploy_app = re.match(r"^(?:valider\s+deploy|deploy\s+prod|deploy)\s+([a-zA-Z0-9_-]{3,48})$", body.strip(), re.IGNORECASE)
+    if m_deploy_app:
+        return {"cmd": "deploy_approve", "arg": m_deploy_app.group(1)}
 
     m_relay = re.match(r"^relay(?:\s+(.*))?$", body.strip(), re.IGNORECASE | re.DOTALL)
     if m_relay:
@@ -211,6 +226,7 @@ def _help_text(hint: str = "") -> str:
         "• `agy run <tâche>` — lance Antigravity (`agy -p`) avec repli auto Gladys si quota saturé\n"
         "• `agy handoff` — affiche le dernier `docs/RELAY_HANDOFF.md`\n"
         "• `agy ack` — marque `docs/RELAY_HANDOFF.md` comme `REVIEWED`\n"
+        "• `deploys` · `deploy <id>` · `refuser deploy <id>` — valider ou annuler un déploiement prod en attente\n"
         "• *En DM* : écris directement ta demande (ou `gladys <ordre>` dans `#lbg-ops`)."
     )
 
@@ -312,6 +328,26 @@ def execute_parsed_command(
 
     if cmd == "ack":
         return ack_handoff_file(repo_root)
+
+    if cmd == "deploy_list":
+        return nsdg.format_pending_deploys()
+
+    if cmd == "deploy_approve":
+        slack_api(
+            "chat.postMessage",
+            bot_token,
+            {
+                "channel": channel,
+                "text": f"⏳ Déploiement prod `{arg}` lancé (re-check CI obligatoire + déploiement)...",
+                **({"thread_ts": thread_ts} if thread_ts else {}),
+            },
+        )
+        res = nsdg.approve_and_execute_deploy(arg, approved_by=user_id, repo_root=repo_root)
+        return str(res.get("message") or f"❌ Échec `{arg}`")
+
+    if cmd == "deploy_reject":
+        res = nsdg.reject_deploy(arg, rejected_by=user_id)
+        return str(res.get("message") or f"❌ Échec refus `{arg}`")
 
     if cmd == "relay":
         slack_api(

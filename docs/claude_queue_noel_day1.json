@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "description": "Campagne autonome Noël 2026 — Jour 1 (25 décembre) : O1 Gladys (proxmox_snapshot, bench Qwen4 MTP, radar HF + MuJoCo).",
+  "tasks": [
+    {
+      "id": "noel26_lot1_proxmox_snapshot",
+      "title": "Lot 1 : Outil Gladys proxmox_snapshot (REST allowlisté + HITL + tests mockés)",
+      "handoff": "docs/handoff_gladys_noel_2026.md",
+      "prompt": "Lis uniquement docs/handoff_gladys_noel_2026.md (section Lot 1) et implémente STRICTEMENT noel26_lot1_proxmox_snapshot : créer packages/cortex/compagnon_ui/server_overlay/proxmox_snapshot.py, câbler aux ancres exactes de gladys_dev_tools.py (TOOL_CATEGORIES, TOOL_DISPATCH, OPENAI_TOOLS_SCHEMA, req_timeout) et gladys_agent_loop.py (TOOL_GROUPS, requires_confirmation HITL), et créer packages/cortex/compagnon_ui/server_overlay/tests/test_proxmox_snapshot.py. INTERDIT de lire gladys_dev_tools.py ou gladys_agent_loop.py en entier (Grep + Read <= 80 lignes). Aucun appel réseau réel, aucun secret en dur, aucun déploiement .100.",
+      "verify_cmd": "PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/ruff check packages/cortex/compagnon_ui/server_overlay/proxmox_snapshot.py packages/cortex/compagnon_ui/server_overlay/gladys_dev_tools.py packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py packages/cortex/compagnon_ui/server_overlay/tests/test_proxmox_snapshot.py && PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python -m pytest packages/cortex/compagnon_ui/server_overlay/tests/test_proxmox_snapshot.py && cd packages/cortex && /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python -m pytest backend/tests",
+      "status": "pending"
+    },
+    {
+      "id": "noel26_lot2_bench_qwen4_mtp",
+      "title": "Lot 2 : Bench Qwen 4 moe-cache + draft-mtp (PS1 isolé :8086 + runner .143 + tests)",
+      "handoff": "docs/handoff_gladys_noel_2026.md",
+      "prompt": "Lis uniquement docs/handoff_gladys_noel_2026.md (section Lot 2) et implémente STRICTEMENT noel26_lot2_bench_qwen4_mtp : créer tools/llama_win10/bench_qwen4_mtp_win10.ps1, tools/BENCH_QWEN4_MTP_WIN10.cmd, tools/bench_qwen4_mtp_runner.py et tools/tests/test_bench_qwen4_mtp.py. Port isolé :8086, arrêt garanti dans finally, fallback propre win10_offline sans crash, zéro secret écrit dans le rapport. Ne modifie pas la prod Strata :8080.",
+      "verify_cmd": "PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/ruff check tools/bench_qwen4_mtp_runner.py tools/tests/test_bench_qwen4_mtp.py && PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python -m pytest tools/tests/test_bench_qwen4_mtp.py && /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python tools/bench_qwen4_mtp_runner.py --dry-run",
+      "status": "pending"
+    },
+    {
+      "id": "noel26_lot3_veille_et_mujoco",
+      "title": "Lot 3 : Radar HuggingFace fin 2026 + section MuJoCo dans O4_MATERIEL_MINIBOT_ESP32.md",
+      "handoff": "docs/handoff_gladys_noel_2026.md",
+      "prompt": "Lis uniquement docs/handoff_gladys_noel_2026.md (section Lot 3) et implémente STRICTEMENT noel26_lot3_veille_et_mujoco : créer tools/veille_hf_radar_2026.py (stdlib uniquement, --dry-run, tolérance 404/401/timeout), mettre à jour docs/O4_MATERIEL_MINIBOT_ESP32.md avec la section MuJoCo, et créer tools/tests/test_veille_hf_radar_2026.py.",
+      "verify_cmd": "PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/ruff check tools/veille_hf_radar_2026.py tools/tests/test_veille_hf_radar_2026.py && PYTHONPATH=/home/lbg/projects/LBG_Studios /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python -m pytest tools/tests/test_veille_hf_radar_2026.py && /home/lbg/projects/LBG_Studios/packages/cortex/.venv/bin/python tools/veille_hf_radar_2026.py --dry-run",
+      "status": "pending"
+    }
+  ]
+}

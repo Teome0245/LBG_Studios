@@ -11,11 +11,15 @@ Canon session : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) · priorités : [`P
 
 ## Ouverts
 
+### Campagne autonome Noël 2026 (programmée — 25 & 26 décembre)
+
+- **O1-O2-CAMPAGNE-NOEL-2026** *(planifiée, timers `systemd --user` actifs sur `.143`)* : 5 lots exécutés automatiquement par Gladys / `claude_queue_runner.py` (zéro déploiement prod) — `proxmox_snapshot`, bench Qwen 4 `moe-cache` + `draft-mtp` (`:8086`), radar HF fin 2026 + section MuJoCo O4, prototype sandbox Scrapaltaï 3D `64 × 64 km`, et pipeline dataset cohérent Lia (Blender + ComfyUI). Handoff maître : [`handoff_gladys_noel_2026.md`](handoff_gladys_noel_2026.md) · relecture prévue le **27 décembre**.
+
 ### Plan de route Veille Vidéos (2026-12-15 — O1 → O2 → Studio → O4)
 
 _O1-VEILLE-CTX-TECHLEAD-STRATA, O2-PRIME-FEELING-AUDIO-GLB et O1-STUDIO-GAME2REAL-REMOTION clos le 2026-12-16._
 
-- **O4-INCARNATION-PHYSIQUE** *(plus tard / en réserve)* : Phase 1 boîtier ESP32 bureau (statut/micro → webhooks Gladys), Phase 2 robotique modulaire open-source (veille Kéemix / ESP32 contrôleur neuronal). Fiche matériel & panier d'achat : [`O4_MATERIEL_MINIBOT_ESP32.md`](O4_MATERIEL_MINIBOT_ESP32.md).
+- **O4-INCARNATION-PHYSIQUE** *(Lots 1–4 simulés livrés — 0 € matériel engagé)* : approche **top-down Sim-to-Real** dans [`packages/o4-humanoid-sim/`](../packages/o4-humanoid-sim/README.md) (MuJoCo 4.2.0, `full_c` LBG-H1 1,35 m / 34,5 kg / 23 DoF + `mini_b` 19 DoF + `torso_a` 11 DoF ; **Lot 2** marche ARS `2,09 m` / `6` appuis alternés sans chute ; **Lot 3** outil Gladys `o4_humanoid_control` + webhook 0-LLM `o4_humanoid` ; **Lot 4** URDF + STL binaires mm + BOM CSV + `decision_dossier.md`). Spec & résultats : [`O4_HUMANOID_SIM_SPEC.md`](O4_HUMANOID_SIM_SPEC.md) · Fiche matériel ESP32 réserve : [`O4_MATERIEL_MINIBOT_ESP32.md`](O4_MATERIEL_MINIBOT_ESP32.md). Reste : déployer overlay CT `.100` (optionnel) et trancher le palier matériel (`torso_a` ~427 € / `mini_b` ~1 157 € / `full_c` allégé ~5,5–6,5 k€).
 
 ### O1 — Automatisation & Résilience Gladys au reboot *(semaine prochaine — 2026-12-21+)*
 
