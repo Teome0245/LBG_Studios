@@ -140,6 +140,131 @@ class WebhookSpoolTests(unittest.TestCase):
             self.assertTrue(ws.verify_webhook_token("super_secret_hook_token", client_host="10.0.0.5"))
             self.assertFalse(ws.verify_webhook_token("wrong", client_host="127.0.0.1"))
 
+    def test_uptime_kuma_and_karakeep_native_payloads(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            spool = Path(td) / "spool.jsonl"
+
+            r_down = ws.ingest_webhook(
+                "uptime_kuma",
+                {
+                    "heartbeat": {"status": 0, "msg": "Connection refused"},
+                    "monitor": {"name": "CT 110 Llama", "url": "http://192.168.0.110:8085/health"},
+                },
+                dry_run=True,
+                spool_path=spool,
+            )
+            self.assertTrue(r_down["ok"])
+            self.assertEqual(r_down["severity"], "critical")
+            self.assertEqual(r_down["action"], "wake_gladys")
+            self.assertIn("CT 110 Llama", r_down["summary"])
+
+            r_up = ws.ingest_webhook(
+                "uptime_kuma",
+                {
+                    "heartbeat": {"status": 1, "msg": "200 - OK"},
+                    "monitor": {"name": "CT 110 Llama", "url": "http://192.168.0.110:8085/health"},
+                },
+                dry_run=True,
+                spool_path=spool,
+            )
+            self.assertTrue(r_up["ok"])
+            self.assertEqual(r_up["severity"], "info")
+            self.assertEqual(r_up["action"], "notify_slack")
+            self.assertIn("monitor_up", r_up["summary"])
+
+            r_kk = ws.ingest_webhook(
+                "karakeep",
+                {
+                    "bookmarkId": "bm_123",
+                    "operation": "crawled",
+                    "url": "https://github.com/ikawrakow/ik_llama.cpp",
+                    "title": "ik_llama.cpp",
+                    "tags": ["llm", "cpu"],
+                },
+                dry_run=True,
+                spool_path=spool,
+            )
+            self.assertTrue(r_kk["ok"])
+            self.assertEqual(r_kk["severity"], "info")
+            self.assertEqual(r_kk["action"], "log_only")
+            self.assertIn("ik_llama.cpp", r_kk["summary"])
+            self.assertIn("llm, cpu", r_kk["summary"])
+
+    def test_webhooks_ingest_route_accepts_bearer_authorization(self) -> None:
+        import asyncio
+        import importlib
+        import types
+        from types import SimpleNamespace
+
+        from fastapi import HTTPException
+
+        def _stub_mod(name: str, **attrs: object) -> types.ModuleType:
+            mod = types.ModuleType(name)
+            for k, v in attrs.items():
+                setattr(mod, k, v)
+            return mod
+
+        stubs = {
+            "src": _stub_mod("src"),
+            "src.deps": _stub_mod("src.deps", get_brain_controller=lambda: None, get_router_ia=lambda: None),
+            "src.schemas": _stub_mod("src.schemas"),
+            "src.schemas.orchestration": _stub_mod(
+                "src.schemas.orchestration",
+                AskJSONEnvelope=dict,
+                AskRequest=dict,
+                BrainJSONEnvelope=dict,
+                BrainRequest=dict,
+                ensure_dispatch_dict=lambda x: x,
+            ),
+            "src.services": _stub_mod("src.services", webhook_spool=ws),
+            "src.services.brain_controller": _stub_mod("src.services.brain_controller", BrainController=object),
+            "src.services.history": _stub_mod("src.services.history", get_history=lambda *_: []),
+            "src.services.model_checker": _stub_mod("src.services.model_checker", list_models=lambda: []),
+            "src.services.router": _stub_mod("src.services.router", RouterIA=object),
+            "src.services.sse_ask": _stub_mod("src.services.sse_ask", stream_ask=lambda *_: None),
+        }
+
+        with tempfile.TemporaryDirectory() as td:
+            spool = Path(td) / "spool.jsonl"
+            fake_req = SimpleNamespace(client=SimpleNamespace(host="192.168.0.156"))
+            with (
+                patch.dict(sys.modules, stubs),
+                patch.dict(
+                    os.environ,
+                    {"LBG_WEBHOOK_TOKEN": "bearer_tok_123", "LBG_WEBHOOK_SPOOL_PATH": str(spool)},
+                    clear=False,
+                ),
+            ):
+                sys.modules.pop("core", None)
+                overlay_core = importlib.import_module("core")
+                res = asyncio.run(
+                    overlay_core.webhooks_ingest_route(
+                        source="karakeep",
+                        body={"bookmarkId": "bm_1", "operation": "crawled", "title": "Test", "dry_run": True},
+                        request=fake_req,
+                        x_gladys_token=None,
+                        x_webhook_token=None,
+                        authorization="Bearer bearer_tok_123",
+                        x_gladys_hops=None,
+                    )
+                )
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["source"], "karakeep")
+                with self.assertRaises(HTTPException) as ctx:
+                    asyncio.run(
+                        overlay_core.webhooks_ingest_route(
+                            source="karakeep",
+                            body={"bookmarkId": "bm_2", "dry_run": True},
+                            request=fake_req,
+                            x_gladys_token=None,
+                            x_webhook_token=None,
+                            authorization="Bearer wrong_tok",
+                            x_gladys_hops=None,
+                        )
+                    )
+                self.assertEqual(ctx.exception.status_code, 401)
+                sys.modules.pop("core", None)
+
 
 if __name__ == "__main__":
     unittest.main()

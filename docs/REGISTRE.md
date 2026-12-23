@@ -99,6 +99,7 @@ Serveurs jeu (runtime) :
 | **`.141`** | CT `lbg-executor` | poll `/v1/team/wsl/*` — `lbg-lan-executor.service` |
 | **`.142`** | — | **IP libérée** (CT `lbg-hands` détruit 2026-10-02) — rôles absorbés par `.143` ; [`migration_hands_142_to_143.md`](migration_hands_142_to_143.md) |
 | **`.143`** | VM `lbg-omarchy` | **R720 `.201`** (GTX 1050 Ti passthrough) — éditeur + **mains** `linux_agent` `:5005` + **Avatar Studio CAS `:8090`** + **Studio Godot `:8790`** + **Gladys Dev Worker `:8095`** + Studio Musical `:8099` + SearXNG `:8888` ; [`omarchy_vm_143.md`](../packages/cortex/docs/omarchy_vm_143.md) · [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) |
+| **`.156`** | CT `lbg-ops-watch` | **NUC `.200`** (CT 156, unprivileged Docker) — **Uptime Kuma `:3001`** + **Karakeep `:3000`** (Chrome + Meilisearch + auto-tag `.111:11434`), webhooks 0-LLM → `.100:5174/api/webhooks/{uptime_kuma,karakeep}` |
 | **`.200` / `.201`** | Proxmox | `.200` = NUC (hôte CT 111) · `.201` = R720 (CT 100 / 110 / 141 · VM 140 / **143** / 245 / 246) |
 | **`.217`** | — | **Ancien VMware ESXi** (historique avant bascule Proxmox VE .200/.201) — **décommissionné, éteint** ; ne pas inventer de rôle |
 | **`.51`** | NAS Synology | `N:` = raccourci SMB ; **pas** OneDrive ; uptime irrégulier (~6 mois) |
@@ -128,7 +129,8 @@ Source de vérité MAC/IP projet = **cette table** (sondage ARP + `qm`/`pct conf
 | `.141` | `lbg-executor` (CT 141 @ `.201`) | `BC:24:11:59:34:21` | **statique Proxmox** | **OK** | Freebox `lbg-Executor (141)` |
 | `.142` | — (ex `lbg-hands`) | `BC:24:11:16:BE:5E` | — | **libéré** | CT détruit — Freebox nettoyé (2026-10-05) |
 | `.143` | `lbg-omarchy` (VM 143 @ `.201`) | `BC:24:11:43:00:01` | **NM manuel** `.143/24` | **OK** | Freebox `lbg-omarchy (143)` — mains + éditeur |
-| `.200` | `NUC PROXMOX` | `F4:4D:30:67:3F:07` | bail | **OK** | Hôte CT 111 |
+| `.156` | `lbg-ops-watch` (CT 156 @ `.200`) | `BC:24:11:0C:D7:A7` | **statique Proxmox** | à ajouter | Uptime Kuma `:3001` + Karakeep `:3000` (webhooks 0-LLM → `.100`) |
+| `.200` | `NUC PROXMOX` | `F4:4D:30:67:3F:07` | bail | **OK** | Hôte CT 111 / CT 156 |
 | `.201` | `PowerEdge R720 - LAN1` | `C8:1F:66:BD:E4:3D` | bail | **OK** | ARP = `…:3D` (LAN1) |
 | `.245` | `lbg-mmo-precu` / VM-MMORPG_PreCU (VM 245) | `00:0C:29:AC:34:C8` | guest `.245/24` | **OK** | PreCU lecture seule — souvent off ; badge bureau **Éteinte** |
 | `.246` | `lbg-mmo-prime` / VM-MMORPG_Prime (VM 246) | `BC:24:11:E9:CF:8C` | guest `.246/24` | **OK** | Prime produit |
@@ -238,6 +240,7 @@ flowchart LR
 
 | Date | Jalon | Où |
 |------|--------|-----|
+| 2026-12-23 | **Synergie Gemini + Claude Code (Option C)** : pont lecture seule `tools/gemini_bridge.py` (API/CLI/fallback `agy` + `yt-dlp`), outil Gladys `gemini_assist` LIVE CT `.100` (`package_sha=3e799f8b07bbe830…`), serveur MCP `gemini-lbg` pour Claude Code interactif (0 surcharge `.110`) | [`GEMINI_CLAUDE_SYNERGY.md`](GEMINI_CLAUDE_SYNERGY.md) · `tools/gemini_bridge.py` · `tools/gemini_mcp_server.py` |
 | 2026-12-02 | **Usine Packs Boutique 3D CC0 & Cron Bi-Hebdo** : `pack_launch_builder.py`, 15 pièces kitbash + 6 bases VRoid CC0, `build_avatar_shop_pack` Gladys, CLI `butler` itch.io, file promo auto Shorts/TikTok (`_promo_publish_queue.json`) | [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) · `tools/studio_content_engine/` |
 | 2026-12-01 | **Mode Turbo GPU opportuniste (`.10` RTX 3060)** + circuit-breaker 120 s + fallback H24 `.111`/`.110:8085` (62,8 tok/s sur `gemma-4-abliterated:E4b-qat`, ×11 vs CPU) | [`local_llm_route_matrix.md`](../packages/cortex/docs/local_llm_route_matrix.md) · `server_overlay/` |
 | 2026-12-01 | **Avatar Studio CAS v3 (`.143:8090`) & Mocap 3D 49 bones (`RTMW3D-x`)** : éditeur WebGL VRM, Blender 5.2 + MPFB2 + Remix/Kitbash, `video_to_vrma.py` | [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md) · `tools/studio_content_engine/` |

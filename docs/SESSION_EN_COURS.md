@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-22  
+**Mis à jour** : 2026-12-23  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,12 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-22)
+## Dernières actions réalisées (2026-12-22 / 2026-12-23)
+- **Synergie Gemini + Claude Code — Option C (`tools/gemini_bridge.py`, `gemini_assist`, MCP `gemini-lbg`)** — doc [`GEMINI_CLAUDE_SYNERGY.md`](GEMINI_CLAUDE_SYNERGY.md) :
+  * **Moteur partagé lecture seule** : [`tools/gemini_bridge.py`](../tools/gemini_bridge.py) (API REST Gemini via header `x-goog-api-key` + Google Search grounding + YouTube multimodal natif → fallback `gemini` CLI `--approval-mode plan` → fallback `agy -p --mode plan --disable-slash-commands` ; garde-fous URL YouTube, fichiers sensibles `.env`/traversal, timeout kill, redaction secrets, `yt-dlp` VTT fallback).
+  * **Option A (Gladys)** : outil `gemini_assist` (`status|ask|analyze_youtube|second_opinion`, sans confirmation) câblé dans `gladys_dev_tools.py`, `gladys_agent_loop.py` (groupe `gemini_collab`, règle 9 synergie avec `local_coder_run` 0 €) et `route_turn.py` (triggers Gemini + URLs YouTube).
+  * **Option B (Claude Code interactif)** : serveur MCP stdio [`tools/gemini_mcp_server.py`](../tools/gemini_mcp_server.py) enregistré sous `gemini-lbg` dans `~/.claude.json` (backup `~/.claude.json.bak-pre-gemini-mcp`, `0600`). Les runs auto `claude -p` (`.110`) gardent `--bare --strict-mcp-config` (0 surcharge).
+  * **Validation** : `ruff check` **All checks passed!**, `test_gemini_bridge_and_mcp.py` **`8/8 PASS`**, overlay (`test_gemini_assist_tool`, `test_local_coder_tool`, `test_gladys_agent`, `test_route_turn`, `test_o4_humanoid_bridge`) **`56/56 PASS`**, `backend/tests` **`154/154 PASS`**, handshake MCP stdio live OK (`gemini_status` → `recommended: antigravity_cli`). Worker `.143:8095` redémarré. **CT `.100` déployé LIVE** (`deploy_compagnon_100.sh --smoke` **PASS**, `version=1.0.0+cbae4a6`, `package_sha=3e799f8b07bbe830…`, 54 fichiers, inclut O4 Lot 3 + `gemini_assist`).
 - **Programmation Campagne Autonome Noël 2026 (Gladys 25–26 déc., 0 €, zéro déploiement prod)** :
   * **Handoff maître** : [`handoff_gladys_noel_2026.md`](handoff_gladys_noel_2026.md) (5 lots bornés avec ancres exactes et DoD).
   * **Files FIFO dédiées (isolées de `docs/claude_queue.json`)** :
@@ -18,13 +23,21 @@
     - `tools/run_noel_day1_2026.sh` (`25/12 02:00` → `CR_NOEL_2026_JOUR1.md`), `tools/run_noel_day1_gpu_2026.sh` (`25/12 08:30`, avant `10:15`).
     - `tools/run_noel_day2_2026.sh` (`26/12 02:00` → `CR_NOEL_2026_JOUR2.md`), `tools/run_noel_day2_studio_2026.sh` (`26/12 09:00`, avant `13:45`).
   * **Timers `systemd --user` sur `.143` (`Linger=yes`)** : `lbg-noel2026-day1-code.timer`, `lbg-noel2026-day1-gpu.timer`, `lbg-noel2026-day2-code.timer`, `lbg-noel2026-day2-studio.timer`.
-  * **Checklist relecture 27 décembre** : lire `docs/suivi/CR_NOEL_2026_JOUR1.md`, `CR_NOEL_2026_JOUR2.md`, `bench_qwen4_mtp_2026-12-25.md`, `veille_modeles_fin2026.md`, vérifier `transfert_temp/lia_dataset_v1/contact_sheet.jpg`, tester le sandbox `scrapaltai_world_64km`, puis décider des déploiements/merges (aucun déploiement `.100`/`.246`/Strata automatique).
+  * **CR Slack Gladys + Gate Prod à distance (`tools/noel_slack_deploy_gate.py`, `tools/gladys_slack_bridge.py`)** :
+    - À chaque fin de validation (`day1_code`, `day1_gpu`, `day2_code`, `day2_studio`), Gladys envoie un CR en DM Slack.
+    - Si et seulement si tous les lots/tests d'une étape à cible prod (`o1_compagnon_prod`, `o1_day2_verify_and_worker`) sont 100 % au vert, un ticket `pending` (72 h, anti-rejeu) est proposé : `deploy <id>` / `refuser deploy <id>` / `deploys` (re-check CI obligatoire avant toute exécution prod, préfixe `agy`/`gladys`/`lia` requis dans `#lbg-ops`).
+  * **Checklist relecture 27 décembre** : lire `docs/suivi/CR_NOEL_2026_JOUR1.md`, `CR_NOEL_2026_JOUR2.md`, `bench_qwen4_mtp_2026-12-25.md`, `veille_modeles_fin2026.md`, vérifier `transfert_temp/lia_dataset_v1/contact_sheet.jpg`, tester le sandbox `scrapaltai_world_64km`, puis décider des déploiements/merges (aucun déploiement `.100`/`.246`/Strata sans validation explicite).
 - **O4 — Prototype Humanoïde Simulé Complet (`packages/o4-humanoid-sim/`, approche top-down Sim-to-Real)** :
   * **Isolement strict** : nouveau package Python 3.11 isolé (`packages/o4-humanoid-sim/.venv`, **MuJoCo 4.2.0 + EGL GTX 1050 Ti**, `artifacts/` gitignoré) — **0 fichier O1/O2 touché** (`packages/cortex`, `packages/prime-*`).
   * **3 profils paramétriques & comparatif BOM (`profiles.py`)** : `full_c` « LBG-H1 » (**1,35 m / ~34 kg / 23 DoF QDD**, ~`7 860 €`), `mini_b` (**0,58 m / 3,8 kg / 19 DoF**, ~`1 157 €`, `−85,3 %`), `torso_a` (**0,48 m / 2,2 kg / 11 DoF socle fixe**, ~`427 €`, `−94,6 %`).
   * **Modules `o4_sim`** : `mjcf_builder.py` (squelette techwear carbone/titane/cyan, pieds friction `1.2`, capteurs IMU/touch, 4 caméras dont `head_cam` + balise calibration), `controller.py` (PD saturé + IMU actif + transitions `smoothstep` continues sortie de geste), `hal.py` (`SimHumanoidHAL` + `TorqueProfiler`), `renderer.py` (planche 2×2 EGL), `demo_runner.py`, `bridge_server.py` (HTTP stdlib `:8099`).
   * **Validation** : `pytest packages/o4-humanoid-sim/tests -v` **`9/9 PASS`**, démo `full_c` 8 s (`stand` → `wave_right` → `squat` → `stand`) : **`masse=34,53 kg`, `ever_fallen=False`, `min_z=0,6363 m`, `max_tilt=0,0128 rad`, `max_util=26,1 %`, 0 saturation**, planche 2×2 vérifiée visuellement.
-  * **Doc** : [`O4_HUMANOID_SIM_SPEC.md`](O4_HUMANOID_SIM_SPEC.md) + `SUJETS_OUVERTS.md` mis à jour. Suite possible : Lot 2 marche RL sur RTX 3060 `.10`, Lot 3 pont Gladys `.100:5174`, Lot 4 arbitrage budget & CAO.
+  * **Doc** : [`O4_HUMANOID_SIM_SPEC.md`](O4_HUMANOID_SIM_SPEC.md) + `SUJETS_OUVERTS.md` mis à jour.
+- **O4 — Lots 2 → 3 → 4 livrés (2026-12-23 : Marche RL → Pont Gladys → Export CAO/BOM)** :
+  * **Lot 2 (`locomotion.py`, `rl_env.py`, `train_walk_rl.py`, `scripts/train_rl_win10.ps1`)** : policy ARS multi-cœur `.143` entraînée en `70 s` (`packages/o4-humanoid-sim/policies/full_c_walk_policy.npz`) → démo `walk` `8,5 s` : **`dist_x=2,0914 m`, `avg_vx=0,246 m/s`, `alt_steps=6`, `ever_fallen=False`, `max_tilt=0,0847 rad`, `max_util=85,4 %`, 0 saturation**, planche tracking `walk_sheet.png` validée. Enseignement majeur : `knee_pitch` `20,87 → 102,45 N·m` (`SF=1,17×` critique), `hip_pitch` `73,67 N·m` (`SF=1,63×`), `ankle_pitch` `32,45 N·m` (`SF=1,39×`), `ankle_roll` `22,73 N·m` (`SF=1,54×`) ; `11/23` joints sur-dimensionnés (`SF≥4×`).
+  * **Lot 3 (`bridge_server.py` + `compagnon_ui/server_overlay/`)** : routes `POST /walk`, `POST /stop`, `GET /snapshot.png`, webhook 0-LLM `o4_humanoid` (`fall_detected`/`torque_saturation`/`walk_done`), outil Gladys `o4_humanoid_control` (`robotics_o4`, sans confirm, routage `route_turn.py` + `gladys_agent_loop.py`). Non déployé auto sur CT `.100`.
+  * **Lot 4 (`cad_exporter.py`)** : export **URDF + STL binaires étanches (mm) + BOM CSV** pour `full_c`, `mini_b`, `torso_a` + `decision_dossier.{md,json}` (`packages/o4-humanoid-sim/artifacts/cad/`).
+  * **Validation** : `pytest packages/o4-humanoid-sim/tests -v` **`16/16 PASS`**, tests overlay Cortex **`49/49 PASS`**.
 
 ## Actions précédentes (2026-12-21)
 - **Lot 1 (Tri visuel images `.10`) & Lot 2 (Pipeline Image → VRM) + Câblage Gladys LIVE** :

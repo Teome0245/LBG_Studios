@@ -53,6 +53,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
     r"\brea\b\s+(?:doctor|providers|status|commands|inspect|analyze|decompile|binaire|apk|asar|electron)\b|"
     r"\b(?:godot[- ]?mcp|godot[- ]?forge|godot_game_forge|gltfpack|meshoptimizer|terrain3d|limboai|effekseer|jolt\s+physics|godot[- ]?sandbox)\b"
+    r"|\b(?:o4_humanoid|lbg[- ]?h1|humano[ïi]de|mujoco|robot\s+simul[ée]|walk_policy)\b"
+    r"|\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+"
     r")"
 )
 

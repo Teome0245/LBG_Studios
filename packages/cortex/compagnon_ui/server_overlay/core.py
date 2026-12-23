@@ -940,12 +940,17 @@ async def webhooks_ingest_route(
     request: Request,
     x_gladys_token: str | None = Header(default=None, alias="X-Gladys-Token"),
     x_webhook_token: str | None = Header(default=None, alias="X-Webhook-Token"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
     x_gladys_hops: str | None = Header(default=None, alias="X-Gladys-Hops"),
 ):
     """Reçoit un webhook, le classe sans LLM et le persiste dans le spool borné."""
     ws = _import_webhook_spool()
     client_host = request.client.host if request.client else None
     token = x_webhook_token or x_gladys_token
+    if not token and authorization:
+        parts = authorization.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            token = parts[1].strip()
     if not ws.verify_webhook_token(token, client_host=client_host):
         raise HTTPException(status_code=401, detail="Token webhook invalide.")
 

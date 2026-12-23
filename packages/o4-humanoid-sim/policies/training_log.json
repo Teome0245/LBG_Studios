@@ -1,0 +1,262 @@
+{
+  "policy_path": "packages/o4-humanoid-sim/policies/full_c_walk_policy.npz",
+  "metadata": {
+    "algo": "ars",
+    "profile": "full_c",
+    "iterations": 20,
+    "pop": 16,
+    "horizon_s": 6.0,
+    "target_vx": 0.35,
+    "elapsed_s": 70.05,
+    "best_score": 778.899,
+    "distance_m": 2.0671,
+    "avg_speed_mps": 0.3307,
+    "alternating_steps": 0,
+    "max_tilt_rad": 0.0861,
+    "ever_fallen": false
+  },
+  "gait": {
+    "freq_hz": 0.6027310206164197,
+    "hip_stride_rad": 0.22262825818261853,
+    "knee_lift_rad": 0.28865645062568496,
+    "sway_roll_rad": 0.11844960014372523,
+    "hip_roll_comp_rad": 0.041064518305863815,
+    "ankle_push_rad": 0.2083630387314437,
+    "torso_pitch_bias_rad": 0.048035833380549356,
+    "arm_swing_rad": 0.1705260573426453,
+    "stance_knee_rad": 0.45456933065795196,
+    "phase_lead_rad": -0.009996040638747527
+  },
+  "history": [
+    {
+      "iter": 0,
+      "score": 79.39286440191982,
+      "total_reward": 94.39286440191982,
+      "distance_m": -0.23724827467330323,
+      "avg_speed_mps": -0.11922023852929801,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.6973261052832482,
+      "ever_fallen": true
+    },
+    {
+      "iter": 1,
+      "sigma_frac": 0.22,
+      "score": 567.2948561643635,
+      "total_reward": 567.3004255457533,
+      "distance_m": -0.00046411511582210557,
+      "avg_speed_mps": -7.425841853154244e-05,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.09499591435459796,
+      "ever_fallen": false
+    },
+    {
+      "iter": 2,
+      "sigma_frac": 0.198,
+      "score": 631.1286026672666,
+      "total_reward": 626.7348093714512,
+      "distance_m": 0.36614944131794436,
+      "avg_speed_mps": 0.05858391061087547,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.060496472354684167,
+      "ever_fallen": false
+    },
+    {
+      "iter": 3,
+      "sigma_frac": 0.1782,
+      "score": 664.6535181173729,
+      "total_reward": 655.6310197230531,
+      "distance_m": 0.7518748661933181,
+      "avg_speed_mps": 0.12029997859093987,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.10783826261200066,
+      "ever_fallen": false
+    },
+    {
+      "iter": 4,
+      "sigma_frac": 0.1604,
+      "score": 715.5203443418591,
+      "total_reward": 701.8273418856106,
+      "distance_m": 1.1410835380207034,
+      "avg_speed_mps": 0.18257336608332617,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.15868989770414602,
+      "ever_fallen": false
+    },
+    {
+      "iter": 5,
+      "sigma_frac": 0.1443,
+      "score": 756.8410933470248,
+      "total_reward": 733.4079783775401,
+      "distance_m": 1.9527595807903888,
+      "avg_speed_mps": 0.3124415329264855,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.15937200410311733,
+      "ever_fallen": false
+    },
+    {
+      "iter": 6,
+      "sigma_frac": 0.1299,
+      "score": 756.8410933470248,
+      "total_reward": 733.4079783775401,
+      "distance_m": 1.9527595807903888,
+      "avg_speed_mps": 0.3124415329264855,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.15937200410311733,
+      "ever_fallen": false
+    },
+    {
+      "iter": 7,
+      "sigma_frac": 0.1169,
+      "score": 773.1569501108136,
+      "total_reward": 752.4345364846893,
+      "distance_m": 1.7268678021770265,
+      "avg_speed_mps": 0.27629884834834484,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08627718649679321,
+      "ever_fallen": false
+    },
+    {
+      "iter": 8,
+      "sigma_frac": 0.1052,
+      "score": 773.1569501108136,
+      "total_reward": 752.4345364846893,
+      "distance_m": 1.7268678021770265,
+      "avg_speed_mps": 0.27629884834834484,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08627718649679321,
+      "ever_fallen": false
+    },
+    {
+      "iter": 9,
+      "sigma_frac": 0.0947,
+      "score": 773.7021566038159,
+      "total_reward": 752.2888019047576,
+      "distance_m": 1.784446224921515,
+      "avg_speed_mps": 0.28551139598746367,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.0904094265203378,
+      "ever_fallen": false
+    },
+    {
+      "iter": 10,
+      "sigma_frac": 0.0852,
+      "score": 773.7021566038159,
+      "total_reward": 752.2888019047576,
+      "distance_m": 1.784446224921515,
+      "avg_speed_mps": 0.28551139598746367,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.0904094265203378,
+      "ever_fallen": false
+    },
+    {
+      "iter": 11,
+      "sigma_frac": 0.0767,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 12,
+      "sigma_frac": 0.069,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 13,
+      "sigma_frac": 0.0621,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 14,
+      "sigma_frac": 0.0559,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 15,
+      "sigma_frac": 0.0503,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 16,
+      "sigma_frac": 0.0453,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 17,
+      "sigma_frac": 0.0408,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 18,
+      "sigma_frac": 0.0367,
+      "score": 777.6810478615805,
+      "total_reward": 753.6777701636383,
+      "distance_m": 2.000273141495182,
+      "avg_speed_mps": 0.320043702639253,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.08835143802490855,
+      "ever_fallen": false
+    },
+    {
+      "iter": 19,
+      "sigma_frac": 0.035,
+      "score": 778.7161102159649,
+      "total_reward": 753.8136297855469,
+      "distance_m": 2.075206702534835,
+      "avg_speed_mps": 0.3320330724055984,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.09291666680821753,
+      "ever_fallen": false
+    },
+    {
+      "iter": 20,
+      "sigma_frac": 0.035,
+      "score": 778.8989072964383,
+      "total_reward": 754.0934949789779,
+      "distance_m": 2.0671176931217006,
+      "avg_speed_mps": 0.3307388308994968,
+      "alternating_steps": 0,
+      "max_tilt_rad": 0.0860566405717807,
+      "ever_fallen": false
+    }
+  ]
+}

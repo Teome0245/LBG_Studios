@@ -49,6 +49,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"relay_handoff|sessions?\s+antigravity|quota\s+antigravity|"
     r"antigravity_(?:list_sessions|read_transcript|run_task|write_relay_handoff))\b|"
     r"\b(?:claude\s+code|local_coder_run|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline))|codeur\s+local)\b|"
+    r"\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|"
+    r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+|"
     r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b|"
     r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
     r"\brea\b\s+(?:doctor|providers|status|commands|inspect|analyze|decompile|binaire|apk|asar|electron)\b"
@@ -398,12 +400,22 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "youtube_studio": (
         "youtube_outliers_packaging",
+        "gemini_assist",
         "generate_micro_sketch_25s",
         "generate_showcase_10s",
         "cinematic_video_pipeline",
     ),
+    "gemini_collab": (
+        "gemini_assist",
+        "local_coder_run",
+        "read_file",
+        "grep_search",
+        "web_search",
+        "search_tools",
+    ),
     "antigravity": (
         "local_coder_run",
+        "gemini_assist",
         "antigravity_list_sessions",
         "antigravity_read_transcript",
         "antigravity_run_task",
@@ -414,6 +426,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     "local_coder": (
         "manage_claude_queue",
         "local_coder_run",
+        "gemini_assist",
         "read_file",
         "list_dir",
         "run_command",
@@ -422,6 +435,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "research": (
         "web_search",
+        "gemini_assist",
         "read_file",
         "list_dir",
         "grep_search",
@@ -446,6 +460,13 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "mmo_world": (
         "scrapaltai_world_status",
+        "search_tools",
+    ),
+    "robotics_o4": (
+        "o4_humanoid_control",
+        "read_file",
+        "run_command",
+        "inspect_image",
         "search_tools",
     ),
     "video_pipeline": (
@@ -496,6 +517,14 @@ _GODOT_GAMEDEV_RE = re.compile(
 _WIN10_PC_MODE_RE = re.compile(
     r"(?i)\b(mode\s+(?:studio(?:_ia)?|jeu|vr|bureau|nuit)|pc\s*\.?10|strata|oculus|ovrservice|steam\s+sur\s+\.?10|night_prep|win10_pc_mode)\b"
 )
+_ROBOTICS_O4_RE = re.compile(
+    r"(?i)\b(o4|o4_humanoid|lbg[- ]?h1|humano[ïi]de|mujoco|robot\s+simul[ée]|mini[- ]?bot|walk_policy|bridge\s*8099)\b"
+)
+_GEMINI_COLLAB_RE = re.compile(
+    r"(?i)(?:\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|"
+    r"\banalyse\b.*\b(?:youtube\.com|youtu\.be|vid[ée]o\s+youtube|short\s+youtube)\b|"
+    r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+)"
+)
 
 
 # Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
@@ -539,6 +568,8 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
 
     if name == "pc_sort_images":
         return not bool(args.get("dry_run", True))
+    if name in ("o4_humanoid_control", "gemini_assist"):
+        return False
     if name == "win10_run_lbg_script":
         return True
     if name == "godot_game_forge":
@@ -583,6 +614,8 @@ def select_tools_for_prompt(
             matched_groups.append("windows_pc")
         if _ANTIGRAVITY_TOOLS_RE.search(probe_text) and "antigravity" not in matched_groups:
             matched_groups.append("antigravity")
+        if _GEMINI_COLLAB_RE.search(probe_text) and "gemini_collab" not in matched_groups:
+            matched_groups.append("gemini_collab")
         if _LOCAL_CODER_TOOLS_RE.search(probe_text) and "local_coder" not in matched_groups:
             matched_groups.append("local_coder")
         if _VIDEO_PIPELINE_TOOLS_RE.search(probe_text) and "video_pipeline" not in matched_groups:
@@ -603,6 +636,8 @@ def select_tools_for_prompt(
             matched_groups.append("vision")
         if _GODOT_GAMEDEV_RE.search(probe_text) and "godot_gamedev" not in matched_groups:
             matched_groups.append("godot_gamedev")
+        if _ROBOTICS_O4_RE.search(probe_text) and "robotics_o4" not in matched_groups:
+            matched_groups.append("robotics_o4")
 
     _collect(text)
     if recent_turns and (len(text) <= 80 or not matched_groups):
@@ -647,7 +682,8 @@ Règles :
 5. Pour chaîner plusieurs sondes/lectures en une passe utilise run_code_mode ; si un outil métier manque, appelle search_tools pour le charger à la demande.
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
 7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale.
-8. Boucle visuelle obligatoire (3D/UI) : après un rendu Blender (`blender_visual_check.py`), Godot (`--vue` / `capture_snapshot`) ou ComfyUI, appelle `inspect_image` (avec `ref_path` si une maquette existe) pour identifier et corriger les 3 défauts visuels majeurs avant validation."""
+8. Boucle visuelle obligatoire (3D/UI) : après un rendu Blender (`blender_visual_check.py`), Godot (`--vue` / `capture_snapshot`) ou ComfyUI, appelle `inspect_image` (avec `ref_path` si une maquette existe) pour identifier et corriger les 3 défauts visuels majeurs avant validation.
+9. Synergie Gemini + Claude Code : utilise `gemini_assist` (lecture seule : analyse URL YouTube, recherche Google avec grounding, second avis critique) puis confie l'implémentation code à `local_coder_run` (`claude -p` local 0 € sur .110)."""
 
 
 def _timeline_step(

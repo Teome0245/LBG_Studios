@@ -42,7 +42,7 @@ _FALLBACK_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 _CRITICAL_STATUSES = frozenset({"error", "failed", "fail", "down", "oom", "crash", "critical", "fatal"})
 _WARNING_STATUSES = frozenset({"warn", "warning", "degraded", "retry", "slow", "timeout"})
-_NOTIFY_EVENTS = frozenset({"batch_done", "render_done", "deploy_ok", "job_done", "change_detected"})
+_NOTIFY_EVENTS = frozenset({"batch_done", "render_done", "deploy_ok", "job_done", "change_detected", "monitor_up"})
 
 
 def _redact_text(text: str) -> str:
@@ -108,6 +108,63 @@ def classify_webhook_event(source: str, payload: dict[str, Any]) -> dict[str, An
         or data.get("url")
         or ""
     ).strip()
+
+    if source in ("uptime_kuma", "uptime-kuma") or (
+        isinstance(data.get("heartbeat"), dict) and isinstance(data.get("monitor"), dict)
+    ):
+        hb = data.get("heartbeat") if isinstance(data.get("heartbeat"), dict) else {}
+        mon = data.get("monitor") if isinstance(data.get("monitor"), dict) else {}
+        hb_status = hb.get("status")
+        if hb_status == 0 or str(hb_status).strip() == "0":
+            status = "down"
+            raw_sev = "critical"
+            event = "monitor_down"
+        elif hb_status == 1 or str(hb_status).strip() == "1":
+            status = "up"
+            raw_sev = "info"
+            event = "monitor_up"
+        elif not event:
+            event = "monitor_event"
+        mon_name = str(mon.get("name") or "").strip()
+        hb_msg = str(hb.get("msg") or data.get("msg") or "").strip()
+        mon_url = str(mon.get("url") or "").strip()
+        uk_parts = [p for p in (mon_name, hb_msg, mon_url) if p]
+        if uk_parts:
+            msg = " · ".join(uk_parts)
+    elif source == "karakeep" or "bookmarkId" in data or "jobId" in data:
+        op = str(data.get("operation") or data.get("type") or "bookmark").strip().lower()
+        event = op or "bookmark"
+        if not status:
+            status = "ok"
+        if not raw_sev:
+            raw_sev = "info"
+        title = str(data.get("title") or "").strip()
+        url = str(data.get("url") or "").strip()
+        raw_tags = data.get("tags")
+        if isinstance(raw_tags, list):
+            tags_str = ", ".join(str(t).strip() for t in raw_tags if str(t).strip())
+        else:
+            tags_str = str(raw_tags or "").strip()
+        label = title or url or str(data.get("bookmarkId") or data.get("jobId") or "").strip()
+        if label and tags_str:
+            msg = f"{label} (tags: {tags_str})"
+        elif label:
+            msg = label
+    elif source in ("o4_humanoid", "o4-humanoid"):
+        if event == "fall_detected" or status == "fallen":
+            status = "fallen"
+            raw_sev = "critical"
+            if not event:
+                event = "fall_detected"
+        elif event == "torque_saturation":
+            if not status:
+                status = "warning"
+            raw_sev = "warning"
+        elif event in ("walk_done", "pose_applied", "training_done"):
+            if not status:
+                status = "ok"
+            if not raw_sev:
+                raw_sev = "info"
 
     if raw_sev in ("critical", "crit", "fatal", "error") or status in _CRITICAL_STATUSES:
         severity = "critical"

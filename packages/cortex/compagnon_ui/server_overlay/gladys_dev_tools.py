@@ -416,6 +416,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "generate_3d_prop_comfyui": "studio_3d",
     "control_avatar_studio_3d": "studio_3d",
     "godot_game_forge": "studio_3d",
+    "o4_humanoid_control": "robotics_o4",
     "run_animatic_to_anime": "studio_3d",
     "cli_anything_bridge": "desktop_apps",
     "rea_analyze": "reverse_engineering",
@@ -1417,6 +1418,69 @@ _UNSAFE_WIN_ARG_RE = re.compile(r"[;&|`$\r\n<>]")
 
 
 _WIN10_PC_MODES = ("status", "studio_ia", "jeu", "bureau", "night_prep")
+
+
+_O4_HUMANOID_ACTIONS: tuple[str, ...] = ("health", "status", "report", "pose", "gesture", "look_at", "walk", "stop")
+
+
+async def o4_humanoid_control(
+    action: str = "status",
+    pose: str = "",
+    gesture: str = "",
+    yaw: float = 0.0,
+    pitch: float = 0.0,
+    vx: float = 0.35,
+    yaw_rate: float = 0.0,
+    step_s: float = 0.6,
+) -> dict[str, Any]:
+    """Pilote le bridge HTTP O4 humanoïde simulé (LBG_O4_BRIDGE_URL, défaut http://127.0.0.1:8099)."""
+    act = (action or "status").strip().lower()
+    if act not in _O4_HUMANOID_ACTIONS:
+        return {
+            "ok": False,
+            "error": "invalid_action",
+            "detail": f"Action O4 inconnue '{action}'. Autorisées : {', '.join(_O4_HUMANOID_ACTIONS)}.",
+            "allowed_actions": list(_O4_HUMANOID_ACTIONS),
+        }
+    bridge_url = (os.getenv("LBG_O4_BRIDGE_URL", "").strip() or "http://127.0.0.1:8099").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=3.0)) as client:
+            if act == "health":
+                resp = await client.get(f"{bridge_url}/health")
+            elif act == "status":
+                resp = await client.get(f"{bridge_url}/state")
+            elif act == "report":
+                resp = await client.get(f"{bridge_url}/report")
+            elif act == "pose":
+                resp = await client.post(f"{bridge_url}/pose", json={"pose": pose, "step_s": float(step_s)})
+            elif act == "gesture":
+                resp = await client.post(f"{bridge_url}/gesture", json={"gesture": gesture, "step_s": float(step_s)})
+            elif act == "look_at":
+                resp = await client.post(
+                    f"{bridge_url}/look_at",
+                    json={"yaw": float(yaw), "pitch": float(pitch), "step_s": float(step_s)},
+                )
+            elif act == "walk":
+                resp = await client.post(
+                    f"{bridge_url}/walk",
+                    json={"vx": float(vx), "yaw_rate": float(yaw_rate), "step_s": float(step_s)},
+                )
+            else:  # stop
+                resp = await client.post(f"{bridge_url}/stop", json={"step_s": float(step_s)})
+            if resp.status_code != 200:
+                return {
+                    "ok": False,
+                    "status_code": resp.status_code,
+                    "detail": f"Bridge O4 ({bridge_url}) a répondu HTTP {resp.status_code}.",
+                }
+            data = resp.json() if resp.content else {}
+            return data if isinstance(data, dict) else {"ok": True, "data": data}
+    except Exception as exc:
+        return {
+            "ok": False,
+            "reachable": False,
+            "detail": f"Bridge O4 injoignable ({bridge_url}) : {exc}. Lancer `python -m o4_sim.bridge_server`.",
+        }
 
 
 async def win10_pc_mode(
@@ -2743,6 +2807,80 @@ async def antigravity_write_relay_handoff(
     }
 
 
+def _load_gemini_bridge() -> Any:
+    """Charge dynamiquement `tools/gemini_bridge.py` depuis le workspace actif."""
+    import importlib.util
+
+    bridge_path = (get_workspace() / "tools" / "gemini_bridge.py").resolve()
+    if not bridge_path.is_file():
+        raise FileNotFoundError(f"gemini_bridge.py introuvable ({bridge_path}).")
+    spec = importlib.util.spec_from_file_location("lbg_gemini_bridge", str(bridge_path))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Impossible de charger le module depuis {bridge_path}.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def gemini_assist(
+    action: str = "ask",
+    prompt: str = "",
+    url: str = "",
+    context: str = "",
+    files: list[str] | None = None,
+    grounding: bool = False,
+    model: str = "",
+    backend: str = "auto",
+    timeout_s: int = 120,
+) -> dict[str, Any]:
+    """Assistance Gemini en lecture seule (status, ask, analyze_youtube, second_opinion)."""
+    act = (action or "ask").strip().lower()
+    allowed_actions = {"status", "ask", "analyze_youtube", "second_opinion"}
+    if act not in allowed_actions:
+        return {
+            "ok": False,
+            "error": f"Action invalide '{action}' (attendu: status|ask|analyze_youtube|second_opinion).",
+        }
+
+    ws = get_workspace()
+    try:
+        bridge = _load_gemini_bridge()
+    except Exception as exc:
+        return {"ok": False, "error": f"Chargement gemini_bridge impossible : {type(exc).__name__}: {exc}"}
+
+    if act == "status":
+        return await bridge.gemini_status(workspace=ws)
+    if act == "ask":
+        return await bridge.gemini_ask(
+            prompt,
+            model=model,
+            grounding=bool(grounding),
+            files=files,
+            backend=backend,
+            timeout_s=timeout_s,
+            workspace=ws,
+        )
+    if act == "analyze_youtube":
+        return await bridge.gemini_analyze_youtube(
+            url,
+            question=prompt,
+            model=model,
+            backend=backend,
+            timeout_s=timeout_s,
+            workspace=ws,
+        )
+    # second_opinion
+    return await bridge.gemini_second_opinion(
+        prompt,
+        context=context,
+        files=files,
+        model=model,
+        backend=backend,
+        timeout_s=timeout_s,
+        workspace=ws,
+    )
+
+
 async def scrapaltai_world_status(limit: int = 8) -> dict[str, Any]:
     """Récupère l'état live de Scrapaltaï (prime-hub .246:8787 : horloge, PNJ, événements)."""
     try:
@@ -3075,6 +3213,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "local_coder_run": local_coder_run,
     "antigravity_run_task": antigravity_run_task,
     "antigravity_write_relay_handoff": antigravity_write_relay_handoff,
+    "gemini_assist": gemini_assist,
     "scrapaltai_world_status": scrapaltai_world_status,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
@@ -3085,6 +3224,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "generate_3d_prop_comfyui": generate_3d_prop_comfyui,
     "control_avatar_studio_3d": control_avatar_studio_3d,
     "godot_game_forge": godot_game_forge,
+    "o4_humanoid_control": o4_humanoid_control,
     "run_animatic_to_anime": run_animatic_to_anime,
     "cli_anything_bridge": cli_anything_bridge,
     "rea_analyze": rea_analyze,
@@ -3513,6 +3653,29 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "o4_humanoid_control",
+            "description": "Pilote le prototype humanoïde simulé O4 MuJoCo (bridge HTTP :8099) : health, status, report, pose (stand/ready_arms/squat), gesture (wave_right/look_around), look_at, walk, stop.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["health", "status", "report", "pose", "gesture", "look_at", "walk", "stop"],
+                    },
+                    "pose": {"type": "string"},
+                    "gesture": {"type": "string"},
+                    "yaw": {"type": "number"},
+                    "pitch": {"type": "number"},
+                    "vx": {"type": "number"},
+                    "yaw_rate": {"type": "number"},
+                    "step_s": {"type": "number"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "win10_pc_mode",
             "description": "Pilote le mode du PC Windows .10 (Agent_IA :5005) : status, studio_ia (coupe vghd/Steam/VR, libère RTX 3060), jeu (stop Strata, lance Steam/VR/Battle.net), bureau (stop Strata, relance vghd/Rainmeter), night_prep (stop Strata/llama + vérif ComfyUI idle).",
             "parameters": {
@@ -3875,6 +4038,54 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "gemini_assist",
+            "description": (
+                "Assistance Gemini en LECTURE SEULE : status, ask (recherche Google si grounding=true), "
+                "analyze_youtube (URL vidéo/Short), second_opinion (revue critique). "
+                "Ne modifie aucun fichier ; confier ensuite le code à local_coder_run (claude -p 0 €)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["status", "ask", "analyze_youtube", "second_opinion"],
+                    },
+                    "prompt": {
+                        "type": "string",
+                        "description": "Question, sujet de second avis, ou question optionnelle pour analyze_youtube.",
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": "URL YouTube pour action='analyze_youtube'.",
+                    },
+                    "context": {
+                        "type": "string",
+                        "description": "Contexte additionnel pour action='second_opinion'.",
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Max 3 fichiers sûrs relatifs au workspace.",
+                    },
+                    "grounding": {
+                        "type": "boolean",
+                        "description": "Active Google Search grounding sur API Gemini.",
+                    },
+                    "model": {"type": "string"},
+                    "backend": {
+                        "type": "string",
+                        "enum": ["auto", "api", "cli", "agy"],
+                    },
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "scrapaltai_world_status",
             "description": "Consulte l'état live du monde Scrapaltaï sur prime-hub (.246:8787) : horloge, PNJ, faits marquants.",
             "parameters": {
@@ -4010,7 +4221,7 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
             req_timeout = 60.0
         else:
             req_timeout = 25.0
-    elif tool_name in ("win10_run_lbg_script", "win10_pc_mode", "manage_claude_queue"):
+    elif tool_name in ("win10_run_lbg_script", "win10_pc_mode", "o4_humanoid_control", "manage_claude_queue"):
         req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
@@ -4054,6 +4265,12 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
             req_timeout = max(120.0, float(t_arg or 180) + 30.0)
         except Exception:
             req_timeout = 210.0
+    elif tool_name == "gemini_assist":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 120
+            req_timeout = max(90.0, float(t_arg or 120) + 30.0)
+        except Exception:
+            req_timeout = 150.0
     elif isinstance(parsed_args, dict) and tool_name == "run_code_mode":
         try:
             req_timeout = max(45.0, float(parsed_args.get("timeout_s") or 30) + 15.0)
