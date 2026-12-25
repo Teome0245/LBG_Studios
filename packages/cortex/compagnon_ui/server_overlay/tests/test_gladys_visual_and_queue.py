@@ -395,3 +395,137 @@ def test_pc_sort_images_and_image_to_vrm_registration_and_routing() -> None:
     assert gal.requires_confirmation("pc_sort_images", {"action": "status"}) is False
     assert gal.requires_confirmation("pc_sort_images", {"action": "stop"}) is False
     assert gal.requires_confirmation("pc_sort_images", {"action": "start_bg", "path": r"O:\x"}) is True
+
+
+def test_gladys_loop_synthesizes_directly_when_llm_fails_after_successful_tool() -> None:
+    import httpx
+
+    call_count = 0
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url: str, **kwargs):
+            resp = MagicMock(status_code=200)
+            resp.json.return_value = [{"id": 0, "is_processing": False}]
+            return resp
+
+        async def post(self, url: str, json=None, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            assert "111:11434" not in url, f"Ne doit pas basculer sur .111 après un outil réussi ({url})"
+            if call_count == 1:
+                resp = MagicMock(status_code=200)
+                resp.json.return_value = {
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": "",
+                                "tool_calls": [
+                                    {
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {"name": "list_dir", "arguments": '{"path": "."}'},
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                }
+                return resp
+            raise httpx.ReadTimeout("timeout simulate")
+
+    async def _fake_exec(tool_name: str, arguments: dict | str):
+        return {"ok": True, "path": ".", "entries": ["a.py", "b.py"]}
+
+    with (
+        patch.object(gal, "get_active_workspace_label", return_value="/tmp/ws"),
+        patch.object(gal, "_resolve_gladys_turbo", return_value=None),
+        patch.object(gal, "_is_heavy_slot_busy", return_value=False),
+        patch.object(gal.httpx, "AsyncClient", _FakeClient),
+        patch.object(gal, "execute_tool_call", side_effect=_fake_exec),
+    ):
+        res = asyncio.run(gal.run_gladys_dev_agent("Liste le dossier courant", max_turns=3))
+
+    assert res["ok"] is True
+    assert res["provider"] != "ollama_fallback_111"
+    assert "list_dir" in res["content"]
+    assert "ReadTimeout" in res["content"]
+
+
+def test_gladys_loop_short_circuits_pc_sort_images_bg_control() -> None:
+    llm_calls = 0
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url: str, **kwargs):
+            resp = MagicMock(status_code=200)
+            resp.json.return_value = [{"id": 0, "is_processing": False}]
+            return resp
+
+        async def post(self, url: str, json=None, **kwargs):
+            nonlocal llm_calls
+            llm_calls += 1
+            resp = MagicMock(status_code=200)
+            resp.json.return_value = {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "id": "call_bg",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "pc_sort_images",
+                                        "arguments": '{"action": "start_bg", "path": "O:\\\\insp"}',
+                                    },
+                                }
+                            ],
+                        }
+                    }
+                ]
+            }
+            return resp
+
+    async def _fake_exec(tool_name: str, arguments: dict | str):
+        return {
+            "ok": True,
+            "state": "running",
+            "pid": 12345,
+            "folder": r"O:\insp",
+            "moved_total": 40,
+            "remaining_in_root": 400,
+        }
+
+    with (
+        patch.object(gal, "get_active_workspace_label", return_value="/tmp/ws"),
+        patch.object(gal, "_resolve_gladys_turbo", return_value=None),
+        patch.object(gal, "_is_heavy_slot_busy", return_value=False),
+        patch.object(gal.httpx, "AsyncClient", _FakeClient),
+        patch.object(gal, "execute_tool_call", side_effect=_fake_exec),
+    ):
+        res = asyncio.run(gal.run_gladys_dev_agent(r'Lance pc_sort_images action="start_bg" sur O:\insp', max_turns=4))
+
+    assert llm_calls == 1
+    assert res["ok"] is True
+    assert "running" in res["content"]
+    assert "12345" in res["content"]
+    assert "pc_sort_images" in res["content"]

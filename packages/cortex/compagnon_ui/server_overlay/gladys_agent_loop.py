@@ -425,12 +425,18 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "local_coder": (
         "manage_claude_queue",
+        "proxmox_snapshot",
         "local_coder_run",
         "gemini_assist",
         "read_file",
         "list_dir",
         "run_command",
         "antigravity_run_task",
+        "search_tools",
+    ),
+    "proxmox_ops": (
+        "proxmox_snapshot",
+        "read_file",
         "search_tools",
     ),
     "research": (
@@ -572,6 +578,8 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
         if act == "start_bg":
             return True
         return not bool(args.get("dry_run", True))
+    if name == "proxmox_snapshot":
+        return act in ("create", "rollback") and not bool(args.get("dry_run", False))
     if name in ("o4_humanoid_control", "gemini_assist"):
         return False
     if name == "win10_run_lbg_script":
@@ -808,6 +816,69 @@ def _trim_tools_for_light_fallback(
     return trimmed, names
 
 
+def _parse_tool_args_dict(t_args: Any) -> dict[str, Any]:
+    if isinstance(t_args, dict):
+        return t_args
+    if isinstance(t_args, str) and t_args.strip():
+        try:
+            parsed = json.loads(t_args)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    return {}
+
+
+def _summarize_executed_tools(
+    tool_outcomes: list[tuple[str, dict[str, Any]]],
+    *,
+    note: str = "",
+) -> str:
+    """Produit une synthèse factuelle courte en français à partir des retours réels d'outils."""
+    lines: list[str] = []
+    if note:
+        lines.append(note)
+
+    for t_name, res in tool_outcomes:
+        ok = bool(res.get("ok"))
+        badge = "✅" if ok else "⚠️"
+        if t_name == "pc_sort_images" and ok and (
+            "state" in res or "counts_by_category" in res or "already_running" in res
+        ):
+            parts: list[str] = []
+            state = res.get("state")
+            if state:
+                parts.append(f"état={state}")
+            if res.get("already_running"):
+                parts.append("déjà en cours (pas de doublon)")
+            if res.get("pid"):
+                parts.append(f"PID={res['pid']}")
+            if res.get("batches_done") is not None:
+                parts.append(f"lots={res['batches_done']}")
+            if res.get("moved_total") is not None:
+                parts.append(f"déplacées={res['moved_total']}")
+            elif res.get("moved") is not None:
+                parts.append(f"déplacées={res['moved']}")
+            if res.get("remaining_in_root") is not None:
+                suffix = "+" if res.get("root_listing_truncated") else ""
+                parts.append(f"restantes={res['remaining_in_root']}{suffix}")
+            if res.get("eta_minutes") is not None:
+                parts.append(f"ETA={res['eta_minutes']} min")
+            header = f"{badge} `pc_sort_images` — " + (", ".join(parts) if parts else "OK")
+            if res.get("folder"):
+                header += f"\n  Dossier : `{res['folder']}`"
+            counts = res.get("counts_by_category")
+            if isinstance(counts, dict) and any(int(v or 0) > 0 for v in counts.values()):
+                cat_str = ", ".join(f"{k}: {v}" for k, v in counts.items() if int(v or 0) > 0)
+                header += f"\n  Répartition : {cat_str}"
+            lines.append(header)
+        else:
+            snippet = redact_secrets(json.dumps(res, ensure_ascii=False)[:220])
+            lines.append(f"- {badge} `{t_name}` : {snippet}")
+
+    return redact_secrets("\n".join(lines).strip()) or "Outils exécutés (aucun détail disponible)."
+
+
 async def run_gladys_dev_agent(
     prompt: str,
     *,
@@ -870,6 +941,7 @@ async def run_gladys_dev_agent(
     messages.append({"role": "user", "content": prompt})
 
     tools_used: list[dict[str, Any]] = []
+    tool_outcomes: list[tuple[str, dict[str, Any]]] = []
     final_content = ""
     had_code_modification = False
     tests_validated = False
@@ -998,6 +1070,22 @@ async def run_gladys_dev_agent(
                         )
                         continue
                     if (
+                        not using_turbo
+                        and any(bool(r.get("ok")) for _, r in tool_outcomes)
+                    ):
+                        final_content = _summarize_executed_tools(
+                            tool_outcomes,
+                            note=f"Synthèse directe (LLM suivant indisponible : HTTP {resp.status_code}).",
+                        )
+                        timeline.append(
+                            _timeline_step(
+                                kind="synthesize",
+                                label="Synthèse directe post-outil",
+                                detail=f"HTTP {resp.status_code} → fallback .111 évité",
+                            )
+                        )
+                        break
+                    if (
                         not used_light_fallback
                         and DEFAULT_FALLBACK_URL
                         and active_url.rstrip("/") != DEFAULT_FALLBACK_URL.rstrip("/")
@@ -1040,6 +1128,22 @@ async def run_gladys_dev_agent(
                     )
                     continue
                 if (
+                    not using_turbo
+                    and any(bool(r.get("ok")) for _, r in tool_outcomes)
+                ):
+                    final_content = _summarize_executed_tools(
+                        tool_outcomes,
+                        note=f"Synthèse directe (LLM suivant indisponible : {type(exc).__name__}).",
+                    )
+                    timeline.append(
+                        _timeline_step(
+                            kind="synthesize",
+                            label="Synthèse directe post-outil",
+                            detail=f"{type(exc).__name__} → fallback .111 évité",
+                        )
+                    )
+                    break
+                if (
                     not used_light_fallback
                     and DEFAULT_FALLBACK_URL
                     and active_url.rstrip("/") != DEFAULT_FALLBACK_URL.rstrip("/")
@@ -1064,6 +1168,8 @@ async def run_gladys_dev_agent(
                 break
 
         if had_error or res_json is None:
+            if final_content and not had_error:
+                break
             break
 
         call_duration_ms = (time.time() - t_call) * 1000
@@ -1101,6 +1207,7 @@ async def run_gladys_dev_agent(
             break
 
         # Exécuter chaque tool_call
+        short_circuit_bg_sort = False
         for tc in tool_calls:
             tc_id = tc.get("id", f"call_{int(time.time()*1000)}")
             fn = tc.get("function", {})
@@ -1145,6 +1252,7 @@ async def run_gladys_dev_agent(
             ))
 
             tools_used.append({"tool": t_name, "ok": tool_result.get("ok"), "ms": tool_duration_ms})
+            tool_outcomes.append((t_name, tool_result))
 
             # Injecter la réponse de l'outil pour le tour suivant (redactée + bornée)
             messages.append({
@@ -1152,6 +1260,24 @@ async def run_gladys_dev_agent(
                 "tool_call_id": tc_id,
                 "content": format_tool_result_for_llm(tool_result),
             })
+
+            if (
+                len(tool_calls) == 1
+                and t_name == "pc_sort_images"
+                and tool_result.get("ok") is True
+                and str(_parse_tool_args_dict(t_args).get("action") or "").strip().lower()
+                in ("start_bg", "status", "stop")
+            ):
+                short_circuit_bg_sort = True
+
+        if short_circuit_bg_sort:
+            final_content = _summarize_executed_tools(tool_outcomes)
+            timeline.append(_timeline_step(
+                kind="synthesize",
+                label="Synthèse directe pc_sort_images",
+                detail="Contrôle background terminé sans tour LLM supplémentaire",
+            ))
+            break
 
     # Si les itérations d'outils sont épuisées et qu'aucune réponse texte n'a été formulée
     if not had_error and not final_content and len(messages) > 1:
@@ -1190,6 +1316,13 @@ async def run_gladys_dev_agent(
                     ))
         except Exception:
             pass
+        if not final_content and tool_outcomes:
+            final_content = _summarize_executed_tools(tool_outcomes)
+            timeline.append(_timeline_step(
+                kind="synthesize",
+                label="Synthèse directe post-outils",
+                detail="Fallback synthèse sans LLM",
+            ))
 
     total_latency = round(time.time() - t_start, 2)
 
