@@ -216,3 +216,67 @@ def test_continuous_sort_completes_and_respects_stop_flag(tmp_path: Path) -> Non
         stopped = wis.run_continuous_sort(str(folder), batch_size=2, report_dir=stop_dir)
     assert stopped["state"] == "stopped_by_user"
     assert mock_sort.call_count == 1
+
+
+def test_batch_skips_already_generated_sources(tmp_path: Path) -> None:
+    folder = tmp_path / "sorted_chars"
+    folder.mkdir()
+    _make_test_jpg(folder / "img1.jpg", (10, 20, 30))
+    _make_test_jpg(folder / "img2.jpg", (40, 50, 60))
+    _make_test_jpg(folder / "img3.jpg", (70, 80, 90))
+
+    factory_out = tmp_path / "vrm_factory"
+    done_pack = factory_out / "Insp_Existing"
+    done_pack.mkdir(parents=True)
+    # Chemin Windows volontaire pour valider la normalisation par basename insensible à la casse
+    (done_pack / "vlm_brief.json").write_text(
+        json.dumps({"source_path": r"O:\OneDrive\Photos\01_personnages_vrm\IMG1.JPG"}),
+        encoding="utf-8",
+    )
+
+    seen_sources: list[str] = []
+
+    def _fake_gen(src, **kwargs):
+        seen_sources.append(Path(src).name)
+        return {"ok": True, "source_path": src}
+
+    with patch.object(i2v, "generate_vrm_from_image", side_effect=_fake_gen):
+        res_skip = i2v.generate_vrm_batch(
+            str(folder),
+            batch_limit=3,
+            dry_run=True,
+            skip_generated=True,
+            factory_out_dir=factory_out,
+        )
+        assert res_skip["ok"] is True
+        assert res_skip["skipped_already_generated"] == 1
+        assert res_skip["requested"] == 2
+        assert seen_sources == ["img2.jpg", "img3.jpg"]
+
+        seen_sources.clear()
+        res_all = i2v.generate_vrm_batch(
+            str(folder),
+            batch_limit=3,
+            dry_run=True,
+            skip_generated=False,
+            factory_out_dir=factory_out,
+        )
+        assert res_all["ok"] is True
+        assert res_all["skipped_already_generated"] == 0
+        assert res_all["requested"] == 3
+        assert seen_sources == ["img1.jpg", "img2.jpg", "img3.jpg"]
+
+        # Cas où toutes les images ont déjà été converties
+        only_done = tmp_path / "only_done"
+        only_done.mkdir()
+        _make_test_jpg(only_done / "img1.jpg", (10, 20, 30))
+        res_empty = i2v.generate_vrm_batch(
+            str(only_done),
+            batch_limit=3,
+            dry_run=True,
+            skip_generated=True,
+            factory_out_dir=factory_out,
+        )
+        assert res_empty["ok"] is False
+        assert res_empty["skipped_already_generated"] == 1
+        assert "déjà été converties" in res_empty["error"]

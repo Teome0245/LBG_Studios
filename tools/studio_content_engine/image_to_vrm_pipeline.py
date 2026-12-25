@@ -413,8 +413,39 @@ def generate_vrm_from_image(
     }
 
 
-def _collect_folder_images(folder_path: str, limit: int) -> list[str]:
-    """Liste jusqu'à `limit` images d'un dossier, en priorisant `latest_manifest.json` si disponible."""
+def _load_already_generated_sources(factory_out_dir: Path | None = None) -> set[str]:
+    """Collecte les noms de fichiers (minuscules) déjà convertis via `*/vlm_brief.json`."""
+    root = factory_out_dir or bvf.FACTORY_OUT_DIR
+    seen: set[str] = set()
+    if not root.is_dir():
+        return seen
+    for brief_file in root.glob("*/vlm_brief.json"):
+        try:
+            data = json.loads(brief_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        src = str(data.get("source_path") or "").strip()
+        if not src:
+            continue
+        name = Path(src.replace("\\", "/")).name.strip().lower()
+        if name:
+            seen.add(name)
+    return seen
+
+
+def _collect_folder_images(
+    folder_path: str,
+    limit: int,
+    *,
+    skip_generated: bool = True,
+    factory_out_dir: Path | None = None,
+) -> tuple[list[str], int]:
+    """Liste jusqu'à `limit` images d'un dossier, en priorisant `latest_manifest.json` si disponible.
+
+    Retourne `(chemins_sélectionnés, nb_images_ignorées_car_déjà_générées)`.
+    """
     win_mode = is_windows_path(folder_path)
     candidates: list[str] = []
 
@@ -435,12 +466,25 @@ def _collect_folder_images(folder_path: str, limit: int) -> list[str]:
     else:
         p = Path(folder_path).expanduser().resolve()
         if p.is_file():
-            return [str(p)]
+            return [str(p)], 0
         if not p.is_dir():
             raise FileNotFoundError(f"Source introuvable : {p}")
         for child in sorted(p.iterdir(), key=lambda x: x.name.lower()):
             if child.is_file() and child.suffix.lower() in IMAGE_EXTENSIONS:
                 candidates.append(str(child))
+
+    skipped_count = 0
+    if skip_generated and candidates:
+        already = _load_already_generated_sources(factory_out_dir)
+        if already:
+            filtered: list[str] = []
+            for cp in candidates:
+                cname = Path(cp.replace("\\", "/")).name.strip().lower()
+                if cname in already:
+                    skipped_count += 1
+                else:
+                    filtered.append(cp)
+            candidates = filtered
 
     # Priorisation par vrm_suitability depuis latest_manifest.json si présent
     manifest_file = DEFAULT_REPORT_DIR / "latest_manifest.json"
@@ -460,7 +504,7 @@ def _collect_folder_images(folder_path: str, limit: int) -> list[str]:
         except Exception:
             pass
 
-    return candidates[:limit]
+    return candidates[:limit], skipped_count
 
 
 def _looks_like_folder(source_path: str) -> bool:
@@ -483,6 +527,8 @@ def generate_vrm_batch(
     vlm_model: str = "",
     endpoint_url: str = "",
     base_model_override: str = "",
+    skip_generated: bool = True,
+    factory_out_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Point d'entrée unique : traite une image seule ou un lot borné (1..10) depuis un dossier."""
     clean = (source_path or "").strip()
@@ -502,12 +548,28 @@ def generate_vrm_batch(
 
     eff_limit = max(1, min(int(batch_limit or 3), 10))
     try:
-        targets = _collect_folder_images(clean, eff_limit)
+        targets, skipped_already = _collect_folder_images(
+            clean,
+            eff_limit,
+            skip_generated=skip_generated,
+            factory_out_dir=factory_out_dir,
+        )
     except Exception as exc:
         return {"ok": False, "source_path": clean, "error": f"{type(exc).__name__}: {exc}"}
 
     if not targets:
-        return {"ok": False, "source_path": clean, "error": "Aucune image trouvée dans ce dossier."}
+        msg = (
+            f"Toutes les images trouvées dans ce dossier ont déjà été converties en VRM ({skipped_already} ignorées). "
+            "Ajoute de nouvelles images ou passe --include-generated."
+            if skipped_already > 0
+            else "Aucune image trouvée dans ce dossier."
+        )
+        return {
+            "ok": False,
+            "source_path": clean,
+            "skipped_already_generated": skipped_already,
+            "error": msg,
+        }
 
     items: list[dict[str, Any]] = []
     ok_count = 0
@@ -532,6 +594,7 @@ def generate_vrm_batch(
         "dry_run": bool(dry_run),
         "mode": mode,
         "source_path": clean,
+        "skipped_already_generated": skipped_already,
         "requested": len(targets),
         "succeeded": ok_count,
         "failed": len(targets) - ok_count,
@@ -546,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=["remix", "mpfb"], default="remix", help="Mode Blender (défaut: remix).")
     parser.add_argument("--batch-limit", type=int, default=3, help="Max images si --source est un dossier (1..10).")
     parser.add_argument("--dry-run", action="store_true", help="Analyse VLM + brief sans lancer Blender.")
+    parser.add_argument("--include-generated", action="store_true", help="Ne pas ignorer les images déjà converties en VRM.")
     parser.add_argument("--vlm-model", default="", help="Forcer un modèle VLM spécifique.")
     parser.add_argument("--endpoint-url", default="", help="Forcer un endpoint VLM.")
     parser.add_argument("--base-model", default="", help="Forcer une base VRM (ex: Base_Vita_CC0.vrm).")
@@ -560,6 +624,7 @@ def main(argv: list[str] | None = None) -> int:
         vlm_model=args.vlm_model,
         endpoint_url=args.endpoint_url,
         base_model_override=args.base_model,
+        skip_generated=not args.include_generated,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res.get("ok") else 1
