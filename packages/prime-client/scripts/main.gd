@@ -1112,18 +1112,21 @@ func toggle_planet_sphere_explorer(enable: Variant = null, planet_id: String = "
 		is_sphere_explorer_open = bool(enable)
 
 	if is_sphere_explorer_open and planet_sphere_3d == null:
+		var sphere_layer := CanvasLayer.new()
+		sphere_layer.name = "PlanetSphereLayer"
+		sphere_layer.layer = 95
+		add_child(sphere_layer)
 		planet_sphere_3d = _PlanetSphereExplorerScript.new()
 		planet_sphere_3d.name = "PlanetSphereExplorer3D"
-		var ui_node: Node = get_node_or_null("UI")
-		if ui_node:
-			ui_node.add_child(planet_sphere_3d)
-		else:
-			add_child(planet_sphere_3d)
+		sphere_layer.add_child(planet_sphere_3d)
 		planet_sphere_3d.explorer_closed.connect(_on_planet_sphere_closed)
 
 	var pc: Node = get_node_or_null("PlayerController")
 	if pc and "enabled" in pc:
 		pc.enabled = (not is_3d_mode) and (not is_sphere_explorer_open)
+
+	if world_ground_3d:
+		world_ground_3d.visible = is_3d_mode and (not is_sphere_explorer_open)
 
 	if planet_sphere_3d != null:
 		var start_xz := Vector2.INF
@@ -1142,6 +1145,8 @@ func _on_planet_sphere_closed(planet_id: String, world_xz: Vector2) -> void:
 	var pc: Node = get_node_or_null("PlayerController")
 	if pc and "enabled" in pc:
 		pc.enabled = not is_3d_mode
+	if world_ground_3d:
+		world_ground_3d.visible = is_3d_mode
 	if planet_id == "scrapaltai" and is_3d_mode and world_ground_3d != null and world_ground_3d.has_method("set_player_world_position"):
 		world_ground_3d.set_player_world_position(world_xz.x, world_xz.y)
 

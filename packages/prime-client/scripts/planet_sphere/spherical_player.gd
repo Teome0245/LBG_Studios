@@ -38,9 +38,14 @@ var _dragging: bool = false
 
 
 func _ready() -> void:
-	_build_collider()
-	_build_avatar()
-	_build_camera()
+	_ensure_nodes()
+
+
+func _ensure_nodes() -> void:
+	if _cam_pivot == null:
+		_build_collider()
+		_build_avatar()
+		_build_camera()
 
 
 func setup(origin: SphereOrigin64Ref, sampler: TerrainSamplerRef) -> void:
@@ -48,6 +53,7 @@ func setup(origin: SphereOrigin64Ref, sampler: TerrainSamplerRef) -> void:
 	_sampler = sampler
 	if sampler != null:
 		_planet_radius_m = sampler.get_planet_radius()
+	_ensure_nodes()
 
 
 func configure_planet(radius_m: float, gravity_m_s2: float) -> void:
@@ -177,6 +183,7 @@ func get_world_xz() -> Vector2:
 
 
 func get_camera() -> Camera3D:
+	_ensure_nodes()
 	return _camera
 
 
@@ -196,7 +203,7 @@ func teleport_to_dir(unit_dir: Vector3, altitude_above_surface: float) -> void:
 	else:
 		set_mode(Mode.WALK)
 		_zoom_dist = 7.5
-	_cam_pitch = -0.24 if altitude_above_surface < 1000.0 else -0.65
+	_cam_pitch = -0.10 if altitude_above_surface < 1000.0 else -0.65
 	_apply_camera_rig()
 
 

@@ -56,14 +56,45 @@ var _game_hour: float = 12.0
 var _hud_timer: float = 0.0
 
 
-func _ready() -> void:
+func _init() -> void:
 	name = "PlanetSphereExplorer3D"
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stretch = true
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _ready() -> void:
 	_is_headless = (DisplayServer.get_name() == "headless")
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_process(false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _built and _hud_layer != null:
+		_hud_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _sync_viewport_size() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _viewport == null or stretch:
+		return
+	var target := Vector2i(1280, 720)
+	var vp := get_viewport()
+	if vp != null:
+		var vr: Vector2 = vp.get_visible_rect().size
+		if vr.x > 16.0 and vr.y > 16.0:
+			target = Vector2i(int(vr.x), int(vr.y))
+	_viewport.size = target
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _active:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_ESCAPE:
+			set_active(false)
+			get_viewport().set_input_as_handled()
 
 
 func _ensure_built() -> void:
@@ -76,6 +107,8 @@ func _ensure_built() -> void:
 	_viewport.name = "PlanetSphereViewport"
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
+	_viewport.size = Vector2i(1280, 720)
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_viewport)
 
@@ -141,9 +174,12 @@ func set_active(active: bool, target_planet_id: String = "", start_xz: Vector2 =
 		_hud_layer.visible = active
 
 	if active:
+		_sync_viewport_size()
 		var want_id: String = target_planet_id if target_planet_id != "" else _current_planet_id
 		if _current_planet_def.is_empty() or want_id != _current_planet_id or start_xz != Vector2.INF:
 			switch_planet(want_id, start_xz)
+		if _player != null and _player.get_camera() != null:
+			_player.get_camera().current = true
 		_update_hud()
 	elif was_active and _player != null:
 		explorer_closed.emit(_current_planet_id, _player.get_world_xz())

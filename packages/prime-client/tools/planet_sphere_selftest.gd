@@ -95,6 +95,15 @@ func _init() -> void:
 	var explorer: SubViewportContainer = ExplorerRef.new()
 	root.add_child(explorer)
 	explorer.set_active(true, "scrapaltai")
+	if not explorer.stretch:
+		_fail("Explorer stretch doit être true")
+		return
+	if explorer._viewport == null or explorer._viewport.size.x < 640 or explorer._viewport.size.y < 360:
+		_fail("SubViewport explorer trop petit : %s" % str(explorer._viewport.size if explorer._viewport else Vector2i.ZERO))
+		return
+	if explorer._player == null or explorer._player.get_camera() == null or not explorer._player.get_camera().current:
+		_fail("Caméra joueur explorer non active")
+		return
 	var sum_sc: Dictionary = explorer.get_celestial_summary()
 	if int(sum_sc["suns_count"]) != 2 or int(sum_sc["moons_count"]) != 2 or int(sum_sc["sister_planets_count"]) != 4:
 		_fail("Astres Scrapaltaï invalides : %s" % str(sum_sc))
