@@ -306,9 +306,11 @@ class GladysDevAgentTurboTests(unittest.TestCase):
     def test_gladys_multi_url_priority_8085_then_8080_then_cooldown(
         self, mock_get: MagicMock
     ) -> None:
-        # Cas 1 : :8085 répond -> choisi en priorité sans sonder :8080
+        # Cas 1 : :8085 répond (via alias llama-server) -> choisi en priorité sans sonder :8080
         r_8085 = MagicMock(status_code=200)
-        r_8085.json.return_value = {"data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]}
+        r_8085.json.return_value = {
+            "data": [{"id": "qwen4-35b-a3b", "aliases": ["qwen4-35b-a3b", "qwen4-35b-a3b-ud-iq3_xxs"]}]
+        }
         mock_get.return_value = r_8085
         res1 = asyncio.run(gal._resolve_gladys_turbo())
         self.assertEqual(res1, ("http://192.168.0.10:8085/v1", "qwen4-35b-a3b-ud-iq3_xxs"))

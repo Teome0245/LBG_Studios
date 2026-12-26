@@ -343,6 +343,11 @@ async def _resolve_gladys_turbo() -> tuple[str, str] | None:
                     mid = item.get("id") or item.get("name") or item.get("model")
                     if isinstance(mid, str) and mid.strip():
                         available.append(mid.strip())
+                    aliases = item.get("aliases")
+                    if isinstance(aliases, list):
+                        for al in aliases:
+                            if isinstance(al, str) and al.strip():
+                                available.append(al.strip())
 
             if not available:
                 last_reason = f"aucun modèle exposé sur {turbo_url}"

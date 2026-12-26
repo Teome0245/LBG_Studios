@@ -30,7 +30,24 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SKILLS_DIR = REPO_ROOT / ".agents" / "skills" / "distilled"
 DEFAULT_CLAUDE_SETTINGS = Path.home() / ".claude" / "settings.json"
 DEFAULT_SLOTS_110_URL = "http://192.168.0.110:8085/slots"
+DEFAULT_QWEN4_8085_URL = "http://192.168.0.10:8085"
 DEFAULT_STRATA_URL = "http://192.168.0.10:8080"
+
+
+def resolve_qwen4_endpoint(preferred_url: str = "") -> str:
+    """Résout l'endpoint OpenAI-compatible Qwen 4 (priorité : param > env > :8085 MTP > :8080 Strata)."""
+    explicit = (preferred_url or os.getenv("LBG_QWEN4_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit[:-3] if explicit.endswith("/v1") else explicit
+    for base in (DEFAULT_QWEN4_8085_URL, DEFAULT_STRATA_URL):
+        try:
+            req = urllib.request.Request(f"{base}/v1/models", headers={"Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                if 200 <= getattr(resp, "status", 200) < 300:
+                    return base
+        except Exception:
+            continue
+    return DEFAULT_QWEN4_8085_URL
 
 VALID_STUDENTS = ("qwen3_110", "qwen4_10")
 VALID_STATUSES = ("draft", "verified", "accepted")
@@ -390,6 +407,7 @@ def run_trial(
     *,
     dry_run: bool = True,
     student: str | None = None,
+    endpoint: str = "",
     max_timeout_s: int = 300,
     skills_dir: Path | None = None,
     check_slot_live: bool = False,
@@ -407,13 +425,21 @@ def run_trial(
     if target_student not in VALID_STUDENTS:
         return {"ok": False, "error": f"Student invalide '{target_student}'."}
 
+    resolved_qwen4_url = resolve_qwen4_endpoint(endpoint) if (target_student == "qwen4_10" and not dry_run) else (endpoint.strip().rstrip("/") or DEFAULT_QWEN4_8085_URL)
+
     slot_info: dict[str, Any] | None = None
     if target_student == "qwen3_110" and (check_slot_live or not dry_run):
         slot_info = check_qwen3_110_slot()
 
     if dry_run:
         with tempfile.TemporaryDirectory(prefix=f"lbg_distill_dry_{clean_slug}_") as tmp:
-            plan = build_student_command(target_student, str(manifest.get("prompt") or ""), skill_path, Path(tmp))
+            plan = build_student_command(
+                target_student,
+                str(manifest.get("prompt") or ""),
+                skill_path,
+                Path(tmp),
+                strata_url=resolved_qwen4_url,
+            )
         # Redacter tout éventuel secret dans le plan affiché
         if "payload" in plan:
             plan["payload_preview_chars"] = len(json.dumps(plan["payload"]))
@@ -444,7 +470,13 @@ def run_trial(
 
     with tempfile.TemporaryDirectory(prefix=f"lbg_distill_trial_{clean_slug}_") as tmp:
         workdir = Path(tmp)
-        plan = build_student_command(target_student, str(manifest.get("prompt") or ""), skill_path, workdir)
+        plan = build_student_command(
+            target_student,
+            str(manifest.get("prompt") or ""),
+            skill_path,
+            workdir,
+            strata_url=resolved_qwen4_url,
+        )
         if plan["transport"] == "cli":
             env = dict(os.environ)
             env.setdefault("ANTHROPIC_API_KEY", "ollama")
@@ -591,6 +623,7 @@ def main(argv: list[str] | None = None) -> int:
     p_trial = sub.add_parser("trial")
     p_trial.add_argument("--slug", required=True)
     p_trial.add_argument("--student", choices=list(VALID_STUDENTS), default=None)
+    p_trial.add_argument("--endpoint", default="", help="Endpoint HTTP custom pour qwen4_10 (défaut: auto :8085 puis :8080).")
     p_trial.add_argument("--dry-run", action="store_true", default=False)
     p_trial.add_argument("--live", action="store_true", help="Exécute réellement le trial (sinon dry-run).")
     p_trial.add_argument("--timeout", type=int, default=300)
@@ -627,6 +660,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.slug,
                 dry_run=is_dry,
                 student=args.student,
+                endpoint=args.endpoint,
                 max_timeout_s=args.timeout,
                 skills_dir=sdir,
             )

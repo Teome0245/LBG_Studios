@@ -58,3 +58,4 @@ character/compagnon_v1.json	backend/src/config/character/compagnon_v1.json
 character/compagnon_v1.json	backend/src/services/character/compagnon_v1.json
 webhook_spool.py	backend/src/services/webhook_spool.py
 morning_briefing.py	backend/src/services/morning_briefing.py
+proxmox_snapshot.py	backend/src/services/proxmox_snapshot.py

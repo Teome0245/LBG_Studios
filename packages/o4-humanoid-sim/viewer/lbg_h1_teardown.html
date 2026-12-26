@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LBG-H1 Teardown 3D — Visualiseur Éclaté O4</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: rgba(12, 20, 34, 0.88);
+      --border: rgba(34, 211, 238, 0.28);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --green: #34d399;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+    #canvas-wrap { position: fixed; inset: 0; }
+    .hud {
+      position: fixed;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    #left-panel { top: 16px; left: 16px; width: 310px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    #right-panel { top: 16px; right: 16px; width: 310px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    #bottom-bar { bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 10px 18px; }
+    h1 { font-size: 16px; margin: 0 0 4px; letter-spacing: 0.5px; }
+    .sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); color: var(--cyan); margin-bottom: 8px; }
+    .btn-row { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    button {
+      flex: 1; min-width: 78px;
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text);
+      border: 1px solid rgba(148,163,184,0.28);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active { background: rgba(34,211,238,0.18); border-color: var(--cyan); color: #fff; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .stat { background: rgba(15,23,42,0.75); border: 1px solid rgba(148,163,184,0.18); border-radius: 10px; padding: 8px 10px; }
+    .stat .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+    .stat .v { font-size: 15px; font-weight: 800; margin-top: 2px; }
+    label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: var(--muted); }
+    input[type=range] { width: 180px; accent-color: var(--cyan); }
+    .joint-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 8px; border-radius: 8px; margin-bottom: 4px;
+      background: rgba(15,23,42,0.65); border: 1px solid transparent; cursor: pointer; font-size: 12px;
+    }
+    .joint-item:hover, .joint-item.selected { border-color: var(--cyan); background: rgba(34,211,238,0.1); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .crit { color: var(--red); } .warn { color: var(--amber); } .ok { color: var(--green); } .over { color: var(--cyan); }
+    #fallback-msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--muted); }
+    .bar-bg { height: 6px; background: rgba(148,163,184,0.2); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="fallback-msg">Impossible de charger Three.js depuis le CDN (mode hors ligne). Les données BOM &amp; couples O4 restent consultables dans les panneaux latéraux.</div>
+
+  <div id="left-panel" class="hud">
+    <div class="badge">O4 · SIM-TO-REAL · MUJOCO 4.2.0</div>
+    <h1>LBG-H1 — Teardown 3D</h1>
+    <div class="sub">Inspection éclatée, coupe X-Ray &amp; marges dynamiques marche RL</div>
+
+    <div class="btn-row" id="profile-buttons">
+      <button data-profile="full_c" class="active">Full C</button>
+      <button data-profile="mini_b">Mini-B</button>
+      <button data-profile="torso_a">Torso-A</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="k">DoF</div><div class="v" id="st-dof">23</div></div>
+      <div class="stat"><div class="k">Budget BOM</div><div class="v" id="st-cost">7 860 €</div></div>
+      <div class="stat"><div class="k">Taille</div><div class="v" id="st-height">1,35 m</div></div>
+      <div class="stat"><div class="k">Masse</div><div class="v" id="st-mass">34,53 kg</div></div>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-xray">X-Ray / Coupe</button>
+      <button id="btn-sf" class="active">Couleurs SF</button>
+    </div>
+
+    <div style="font-size:11px; color:var(--muted); margin:10px 0 6px; font-weight:700; letter-spacing:0.6px;">SOUS-SYSTÈMES BOM (€)</div>
+    <div id="bom-bars"></div>
+
+    <div style="font-size:11px; color:var(--muted); margin-top:12px; line-height:1.45;">
+      <span class="dot" style="background:var(--red)"></span>Critique (SF &lt; 1,5×)<br/>
+      <span class="dot" style="background:var(--amber)"></span>Serré (1,5× – 2,0×)<br/>
+      <span class="dot" style="background:var(--green)"></span>Nominal (2,0× – 4,0×)<br/>
+      <span class="dot" style="background:var(--cyan)"></span>Sur-dimensionné (≥ 4×, économisable)
+    </div>
+  </div>
+
+  <div id="right-panel" class="hud">
+    <div class="badge" id="joint-badge">ARTICULATION</div>
+    <h1 id="joint-name">knee_pitch</h1>
+    <div class="sub" id="joint-act">AK80-64 / QDD-120 · Limite 120,0 N·m</div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="k">Statique Lot 1</div><div class="v" id="j-static">20,87 N·m</div></div>
+      <div class="stat"><div class="k">Marche RL Lot 2</div><div class="v crit" id="j-walk">102,45 N·m</div></div>
+      <div class="stat"><div class="k">Facteur SF</div><div class="v crit" id="j-sf">1,17×</div></div>
+      <div class="stat"><div class="k">Coût unitaire</div><div class="v" id="j-cost">390 €</div></div>
+    </div>
+
+    <div style="font-size:11px; color:var(--muted); margin:8px 0 6px; font-weight:700; letter-spacing:0.6px;">ARTICULATIONS CLÉS (CLIC)</div>
+    <div id="joint-list"></div>
+  </div>
+
+  <div id="bottom-bar" class="hud">
+    <div>
+      <label for="explode"><span>Éclaté (Explode)</span><span id="explode-val">0%</span></label>
+      <input id="explode" type="range" min="0" max="100" value="0" />
+    </div>
+    <div class="btn-row" style="margin:0;">
+      <button data-anim="stand" class="active">Posture</button>
+      <button data-anim="walk">Marche RL</button>
+      <button data-anim="squat">Squat</button>
+    </div>
+  </div>
+
+  <script>
+    // Données exactes issues de packages/o4-humanoid-sim/src/o4_sim/profiles.py et docs/O4_HUMANOID_SIM_SPEC.md
+    window.O4_DATA = {
+      profiles: {
+        full_c: {
+          name: "full_c",
+          label: "LBG-H1 (Full C)",
+          dof: 23,
+          height_m: 1.35,
+          mass_kg: 34.53,
+          total_cost_eur: 7860,
+          free_base: true,
+          scale: 1.0,
+          subsystems: { legs: 3980, torso: 500, arms: 1400, head: 370, electronics_frame: 1850 }
+        },
+        mini_b: {
+          name: "mini_b",
+          label: "Mini-B (Tranché #1)",
+          dof: 19,
+          height_m: 0.58,
+          mass_kg: 3.8,
+          total_cost_eur: 1157,
+          free_base: true,
+          scale: 0.52,
+          subsystems: { legs: 465, torso: 92, arms: 169, head: 133, electronics_frame: 310 }
+        },
+        torso_a: {
+          name: "torso_a",
+          label: "Torso-A (Tranché #2)",
+          dof: 11,
+          height_m: 0.48,
+          mass_kg: 2.2,
+          total_cost_eur: 427,
+          free_base: false,
+          scale: 0.56,
+          subsystems: { legs: 0, torso: 67, arms: 192, head: 103, electronics_frame: 65 }
+        }
+      },
+      joints: [
+        { id: "knee_pitch", actuator: "AK80-64 / QDD-120", limit: 120.0, static_nm: 20.87, walk_nm: 102.45, sf: 1.17, cost: 390, zone: "legs" },
+        { id: "ankle_pitch", actuator: "QDD-45 Ankle", limit: 45.0, static_nm: 11.74, walk_nm: 32.45, sf: 1.39, cost: 180, zone: "legs" },
+        { id: "ankle_roll", actuator: "QDD-35 Ankle", limit: 35.0, static_nm: 1.53, walk_nm: 22.73, sf: 1.54, cost: 160, zone: "legs" },
+        { id: "hip_pitch", actuator: "AK80-64 / QDD-120", limit: 120.0, static_nm: 5.25, walk_nm: 73.67, sf: 1.63, cost: 390, zone: "legs" },
+        { id: "hip_roll", actuator: "AK80-9 / QDD-90", limit: 90.0, static_nm: 3.80, walk_nm: 28.40, sf: 3.17, cost: 310, zone: "legs" },
+        { id: "waist_yaw", actuator: "AK60-6 / QDD-60", limit: 60.0, static_nm: 7.05, walk_nm: 11.20, sf: 5.36, cost: 220, zone: "torso" },
+        { id: "shoulder_pitch", actuator: "AK10-9 / QDD-36", limit: 36.0, static_nm: 5.95, walk_nm: 6.80, sf: 5.29, cost: 165, zone: "arms" },
+        { id: "shoulder_roll", actuator: "AK10-9 / QDD-36", limit: 36.0, static_nm: 5.61, walk_nm: 6.10, sf: 5.90, cost: 165, zone: "arms" },
+        { id: "elbow_pitch", actuator: "QDD-24 Arm", limit: 24.0, static_nm: 2.79, walk_nm: 3.10, sf: 7.74, cost: 130, zone: "arms" },
+        { id: "neck_yaw", actuator: "STS3215 / Micro-QDD-8", limit: 8.0, static_nm: 0.45, walk_nm: 0.72, sf: 11.11, cost: 65, zone: "head" }
+      ]
+    };
+  </script>
+
+  <script type="module">
+    function sfColorHex(sf) {
+      if (sf < 1.5) return 0xf43f5e;
+      if (sf < 2.0) return 0xf59e0b;
+      if (sf < 4.0) return 0x34d399;
+      return 0x22d3ee;
+    }
+    function sfClass(sf) {
+      if (sf < 1.5) return "crit";
+      if (sf < 2.0) return "warn";
+      if (sf < 4.0) return "ok";
+      return "over";
+    }
+
+    let activeProfile = "full_c";
+    let selectedJointId = "knee_pitch";
+    let explodeRatio = 0.0;
+    let xrayMode = false;
+    let colorBySf = true;
+    let animMode = "stand";
+
+    function updatePanels() {
+      const p = window.O4_DATA.profiles[activeProfile];
+      document.getElementById("st-dof").textContent = String(p.dof);
+      document.getElementById("st-cost").textContent = p.total_cost_eur.toLocaleString("fr-FR") + " €";
+      document.getElementById("st-height").textContent = p.height_m.toFixed(2).replace(".", ",") + " m";
+      document.getElementById("st-mass").textContent = p.mass_kg.toFixed(2).replace(".", ",") + " kg";
+
+      const maxSub = Math.max(1, ...Object.values(p.subsystems));
+      const labels = { legs: "Jambes", torso: "Torse", arms: "Bras", head: "Tête", electronics_frame: "Élec / Châssis" };
+      const bomEl = document.getElementById("bom-bars");
+      bomEl.innerHTML = Object.entries(p.subsystems).map(([k, v]) => `
+        <div style="margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;">
+            <span>${labels[k] || k}</span><span>${v.toLocaleString("fr-FR")} €</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${Math.round((v / maxSub) * 100)}%;background:var(--cyan);"></div></div>
+        </div>
+      `).join("");
+
+      const j = window.O4_DATA.joints.find((x) => x.id === selectedJointId) || window.O4_DATA.joints[0];
+      document.getElementById("joint-name").textContent = j.id;
+      document.getElementById("joint-act").textContent = `${j.actuator} · Limite ${j.limit.toFixed(1).replace(".", ",")} N·m`;
+      document.getElementById("j-static").textContent = `${j.static_nm.toFixed(2).replace(".", ",")} N·m`;
+      const walkEl = document.getElementById("j-walk");
+      walkEl.textContent = `${j.walk_nm.toFixed(2).replace(".", ",")} N·m`;
+      walkEl.className = "v " + sfClass(j.sf);
+      const sfEl = document.getElementById("j-sf");
+      sfEl.textContent = `${j.sf.toFixed(2).replace(".", ",")}×`;
+      sfEl.className = "v " + sfClass(j.sf);
+      document.getElementById("j-cost").textContent = `${j.cost} €`;
+
+      const listEl = document.getElementById("joint-list");
+      listEl.innerHTML = window.O4_DATA.joints.map((item) => {
+        const cls = sfClass(item.sf);
+        const dotColor = item.sf < 1.5 ? "#f43f5e" : item.sf < 2.0 ? "#f59e0b" : item.sf < 4.0 ? "#34d399" : "#22d3ee";
+        return `
+          <div class="joint-item ${item.id === selectedJointId ? "selected" : ""}" data-joint="${item.id}">
+            <span><span class="dot" style="background:${dotColor}"></span>${item.id}</span>
+            <span class="${cls}">SF ${item.sf.toFixed(2).replace(".", ",")}×</span>
+          </div>
+        `;
+      }).join("");
+      listEl.querySelectorAll(".joint-item").forEach((el) => {
+        el.onclick = () => { selectedJointId = el.dataset.joint; updatePanels(); };
+      });
+    }
+
+    document.querySelectorAll("#profile-buttons button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#profile-buttons button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeProfile = btn.dataset.profile;
+        updatePanels();
+        if (window.__o4Rebuild) window.__o4Rebuild();
+      };
+    });
+    document.querySelectorAll("[data-anim]").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-anim]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        animMode = btn.dataset.anim;
+      };
+    });
+    document.getElementById("explode").oninput = (e) => {
+      explodeRatio = Number(e.target.value) / 100;
+      document.getElementById("explode-val").textContent = `${e.target.value}%`;
+    };
+    document.getElementById("btn-xray").onclick = (e) => {
+      xrayMode = !xrayMode;
+      e.target.classList.toggle("active", xrayMode);
+      if (window.__o4UpdateMats) window.__o4UpdateMats();
+    };
+    document.getElementById("btn-sf").onclick = (e) => {
+      colorBySf = !colorBySf;
+      e.target.classList.toggle("active", colorBySf);
+      if (window.__o4UpdateMats) window.__o4UpdateMats();
+    };
+    updatePanels();
+
+    try {
+      const THREE = await import("https://esm.sh/three@0.170.0");
+      const { OrbitControls } = await import("https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js");
+
+      const wrap = document.getElementById("canvas-wrap");
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x070b12, 0.22);
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 50);
+      camera.position.set(1.55, 1.15, 2.05);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      wrap.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.68, 0);
+      controls.enableDamping = true;
+
+      scene.add(new THREE.HemisphereLight(0xcbe8ff, 0x162033, 1.1));
+      const key = new THREE.DirectionalLight(0xffffff, 1.4);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x22d3ee, 0.9);
+      rim.position.set(-3, 2, -2);
+      scene.add(rim);
+
+      scene.add(new THREE.GridHelper(6, 24, 0x22d3ee, 0x1e293b));
+
+      const root = new THREE.Group();
+      scene.add(root);
+      const partRefs = [];
+      const jointMeshes = [];
+
+      function addPart(parent, geo, basePos, explodeVec, colorHex, jointId = null) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.38,
+          metalness: 0.55,
+          transparent: xrayMode,
+          opacity: xrayMode ? 0.32 : 1.0,
+          wireframe: xrayMode && !jointId,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(basePos);
+        if (jointId) mesh.userData.jointId = jointId;
+        parent.add(mesh);
+        partRefs.push({ mesh, basePos: basePos.clone(), explodeVec: explodeVec.clone(), baseColor: colorHex, jointId });
+        if (jointId) jointMeshes.push(mesh);
+        return mesh;
+      }
+
+      function rebuildRobot() {
+        while (root.children.length) root.remove(root.children[0]);
+        partRefs.length = 0;
+        jointMeshes.length = 0;
+
+        const p = window.O4_DATA.profiles[activeProfile];
+        const s = p.scale;
+        root.scale.setScalar(1);
+
+        const chassisColor = 0x334155;
+        const darkCarbon = 0x1e293b;
+        const jointById = Object.fromEntries(window.O4_DATA.joints.map((j) => [j.id, j]));
+        const jCol = (id) => (colorBySf && jointById[id] ? sfColorHex(jointById[id].sf) : 0x22d3ee);
+
+        const pelvisY = p.free_base ? 0.72 * s : 0.08;
+        const pelvis = new THREE.Group();
+        pelvis.position.set(0, pelvisY, 0);
+        root.add(pelvis);
+
+        if (!p.free_base) {
+          addPart(pelvis, new THREE.CylinderGeometry(0.14, 0.16, 0.05, 24), new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(0, -0.15, 0), 0x0f172a);
+        }
+        addPart(pelvis, new THREE.BoxGeometry(0.24 * s, 0.13 * s, 0.16 * s), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0), chassisColor);
+        addPart(pelvis, new THREE.CylinderGeometry(0.045 * s, 0.045 * s, 0.08 * s, 20), new THREE.Vector3(0, 0.09 * s, 0), new THREE.Vector3(0, 0.10 * s, 0), jCol("waist_yaw"), "waist_yaw");
+
+        const torso = new THREE.Group();
+        torso.position.set(0, 0.24 * s, 0);
+        pelvis.add(torso);
+        addPart(torso, new THREE.BoxGeometry(0.30 * s, 0.34 * s, 0.18 * s), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.18 * s, 0), darkCarbon);
+        addPart(torso, new THREE.BoxGeometry(0.18 * s, 0.10 * s, 0.03 * s), new THREE.Vector3(0, 0.05 * s, 0.10 * s), new THREE.Vector3(0, 0.18 * s, 0.20 * s), 0x22d3ee);
+
+        // Head
+        addPart(torso, new THREE.CylinderGeometry(0.03 * s, 0.03 * s, 0.06 * s, 16), new THREE.Vector3(0, 0.20 * s, 0), new THREE.Vector3(0, 0.30 * s, 0), jCol("neck_yaw"), "neck_yaw");
+        addPart(torso, new THREE.SphereGeometry(0.09 * s, 24, 18), new THREE.Vector3(0, 0.29 * s, 0), new THREE.Vector3(0, 0.44 * s, 0), chassisColor);
+        addPart(torso, new THREE.BoxGeometry(0.11 * s, 0.042 * s, 0.04 * s), new THREE.Vector3(0, 0.29 * s, 0.075 * s), new THREE.Vector3(0, 0.44 * s, 0.18 * s), 0x22d3ee);
+
+        // Arms
+        for (const sign of [-1, 1]) {
+          const arm = new THREE.Group();
+          arm.position.set(sign * 0.20 * s, 0.12 * s, 0);
+          arm.userData.side = sign;
+          torso.add(arm);
+          addPart(arm, new THREE.SphereGeometry(0.042 * s, 18, 14), new THREE.Vector3(0, 0, 0), new THREE.Vector3(sign * 0.18 * s, 0.06 * s, 0), jCol("shoulder_pitch"), "shoulder_pitch");
+          addPart(arm, new THREE.CapsuleGeometry(0.034 * s, 0.20 * s, 8, 16), new THREE.Vector3(sign * 0.02 * s, -0.14 * s, 0), new THREE.Vector3(sign * 0.28 * s, 0.02 * s, 0), chassisColor);
+          addPart(arm, new THREE.SphereGeometry(0.032 * s, 16, 12), new THREE.Vector3(sign * 0.02 * s, -0.27 * s, 0), new THREE.Vector3(sign * 0.36 * s, -0.02 * s, 0), jCol("elbow_pitch"), "elbow_pitch");
+          addPart(arm, new THREE.CapsuleGeometry(0.026 * s, 0.18 * s, 8, 16), new THREE.Vector3(sign * 0.02 * s, -0.40 * s, 0), new THREE.Vector3(sign * 0.44 * s, -0.06 * s, 0), darkCarbon);
+          arm.userData.kind = "arm";
+        }
+
+        // Legs (only if free_base)
+        if (p.free_base) {
+          for (const sign of [-1, 1]) {
+            const hip = new THREE.Group();
+            hip.position.set(sign * 0.105 * s, -0.05 * s, 0);
+            hip.userData.side = sign;
+            hip.userData.kind = "hip";
+            pelvis.add(hip);
+            addPart(hip, new THREE.CylinderGeometry(0.055 * s, 0.055 * s, 0.07 * s, 20), new THREE.Vector3(0, 0, 0), new THREE.Vector3(sign * 0.18 * s, -0.02 * s, 0), jCol("hip_pitch"), "hip_pitch");
+            addPart(hip, new THREE.CapsuleGeometry(0.048 * s, 0.24 * s, 8, 16), new THREE.Vector3(0, -0.18 * s, 0), new THREE.Vector3(sign * 0.18 * s, -0.10 * s, 0), chassisColor);
+            addPart(hip, new THREE.CylinderGeometry(0.052 * s, 0.052 * s, 0.07 * s, 20), new THREE.Vector3(0, -0.34 * s, 0), new THREE.Vector3(sign * 0.22 * s, -0.18 * s, 0.10 * s), jCol("knee_pitch"), "knee_pitch");
+            addPart(hip, new THREE.CapsuleGeometry(0.038 * s, 0.24 * s, 8, 16), new THREE.Vector3(0, -0.50 * s, 0), new THREE.Vector3(sign * 0.18 * s, -0.26 * s, 0), darkCarbon);
+            addPart(hip, new THREE.SphereGeometry(0.036 * s, 16, 12), new THREE.Vector3(0, -0.64 * s, 0), new THREE.Vector3(sign * 0.18 * s, -0.34 * s, 0.12 * s), jCol("ankle_pitch"), "ankle_pitch");
+            addPart(hip, new THREE.BoxGeometry(0.11 * s, 0.04 * s, 0.22 * s), new THREE.Vector3(0, -0.67 * s, 0.04 * s), new THREE.Vector3(sign * 0.18 * s, -0.42 * s, 0.06 * s), jCol("ankle_roll"), "ankle_roll");
+          }
+        }
+        controls.target.set(0, p.free_base ? 0.65 * s : 0.28, 0);
+      }
+
+      function updateMaterials() {
+        const jointById = Object.fromEntries(window.O4_DATA.joints.map((j) => [j.id, j]));
+        for (const ref of partRefs) {
+          const mat = ref.mesh.material;
+          mat.transparent = xrayMode;
+          mat.opacity = xrayMode ? (ref.jointId ? 0.92 : 0.22) : 1.0;
+          mat.wireframe = xrayMode && !ref.jointId;
+          if (ref.jointId && jointById[ref.jointId]) {
+            mat.color.setHex(colorBySf ? sfColorHex(jointById[ref.jointId].sf) : 0x22d3ee);
+            mat.emissive.setHex(ref.jointId === selectedJointId ? 0x38bdf8 : 0x000000);
+            mat.emissiveIntensity = ref.jointId === selectedJointId ? 0.45 : 0.0;
+          }
+        }
+      }
+
+      window.__o4Rebuild = () => { rebuildRobot(); updateMaterials(); };
+      window.__o4UpdateMats = updateMaterials;
+      rebuildRobot();
+      updateMaterials();
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      renderer.domElement.addEventListener("pointerdown", (ev) => {
+        pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(jointMeshes, false);
+        if (hits.length && hits[0].object.userData.jointId) {
+          selectedJointId = hits[0].object.userData.jointId;
+          updatePanels();
+          updateMaterials();
+        }
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        for (const ref of partRefs) {
+          ref.mesh.position.copy(ref.basePos).addScaledVector(ref.explodeVec, explodeRatio);
+        }
+        root.traverse((obj) => {
+          if (obj.userData.kind === "hip") {
+            const side = obj.userData.side || 1;
+            obj.rotation.x = animMode === "walk" ? Math.sin(t * 4.2 + (side > 0 ? 0 : Math.PI)) * 0.42 : (animMode === "squat" ? -0.55 : 0);
+          } else if (obj.userData.kind === "arm") {
+            const side = obj.userData.side || 1;
+            obj.rotation.x = animMode === "walk" ? Math.sin(t * 4.2 + (side > 0 ? Math.PI : 0)) * 0.34 : (animMode === "squat" ? -0.35 : Math.sin(t * 1.4) * 0.04);
+          }
+        });
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    } catch (err) {
+      document.getElementById("fallback-msg").style.display = "flex";
+    }
+  </script>
+</body>
+</html>
