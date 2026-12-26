@@ -272,6 +272,7 @@ func _dispatch(method: String, path: String, query: String, req_body: String) ->
 			"beast_count": int(sim.beast_count()) if sim and sim.has_method("beast_count") else 0,
 			"life": life,
 			"demographics": sim.demographics.snapshot(sim.entities, sim.world_clock.game_day if sim.world_clock != null else 1) if sim and sim.demographics != null else {},
+			"mobility": sim.mobility.snapshot(false) if sim and sim.mobility != null else {},
 			"ai_seats": seats,
 			"active_event": ev,
 			"world_stream": wstream,
@@ -390,9 +391,15 @@ func _dispatch(method: String, path: String, query: String, req_body: String) ->
 			return _ok({"ok": false, "error": "demographics_unavailable"}, 501)
 		var gday: int = sim.world_clock.game_day if sim.world_clock != null else 1
 		var demo: Dictionary = sim.demographics.snapshot(sim.entities, gday)
+		demo["life"] = sim.life.stats() if sim.life != null else {}
+		demo["mobility"] = sim.mobility.snapshot(false) if sim.mobility != null else {}
 		demo["urbanism"] = sim.urbanism.snapshot() if sim.urbanism != null else {}
 		demo["trails"] = sim.trails.summary() if sim.trails != null else {}
 		return _ok(demo)
+	if method == "GET" and path == "/v1/world/mobility":
+		if sim == null or sim.mobility == null:
+			return _ok({"ok": false, "error": "mobility_unavailable"}, 501)
+		return _ok(sim.mobility.snapshot(true))
 	if method == "GET" and path == "/v1/world/urbanism":
 		if sim == null or sim.urbanism == null:
 			return _ok({"ok": false, "error": "urbanism_unavailable"}, 501)

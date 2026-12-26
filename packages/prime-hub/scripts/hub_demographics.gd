@@ -348,11 +348,150 @@ func _make_npc_entity(
 
 
 func _stage_for_age(age_days: int) -> String:
+	if age_days < 90:
+		return "child"
 	if age_days < 240:
 		return "apprentice"
-	if age_days < 1120:
+	if age_days < 960:
 		return "maturity"
 	return "elder"
+
+
+func _initial_age_for_colonist(col_idx: int) -> int:
+	# Pyramide des âges réaliste (≤ 1090 < NATURAL_OLD_AGE_DAYS = 1200)
+	var bucket: int = posmod(col_idx * 7, 100)
+	if bucket < 10:
+		return 10 + posmod(col_idx * 13, 71) # child (10..80 j)
+	if bucket < 30:
+		return 100 + posmod(col_idx * 17, 131) # apprentice (100..230 j)
+	if bucket < 88:
+		return 260 + posmod(col_idx * 29, 641) # maturity (260..900 j)
+	return 965 + posmod(col_idx * 19, 126) # elder (965..1090 j)
+
+
+func relocate_colonist(
+	entities: Dictionary,
+	eid: String,
+	new_settlement: String,
+	new_pos: Vector3,
+	custom_db = null
+) -> bool:
+	if not entities.has(eid):
+		return false
+	if not SETTLEMENT_ANCHORS.has(new_settlement):
+		return false
+	var ent: Dictionary = entities[eid]
+	if str(ent.get("population_status", "alive")) in ["deceased", "departed"]:
+		return false
+	ent["settlement_id"] = new_settlement
+	ent["pos"] = new_pos
+	ent["target"] = Vector3.ZERO
+	ent["home_x"] = new_pos.x
+	ent["home_z"] = new_pos.z
+	ent["wander_r"] = 55.0 if new_settlement == "lost_heaven" else 70.0
+	entities[eid] = ent
+
+	if colonists_by_id.has(eid):
+		var c: Dictionary = colonists_by_id[eid]
+		c["settlement"] = new_settlement
+		c["pos_x"] = new_pos.x
+		c["pos_y"] = new_pos.y
+		c["pos_z"] = new_pos.z
+		colonists_by_id[eid] = c
+		var db = custom_db if custom_db != null else HubDbScript.get_shared()
+		if db != null and db.available:
+			db.enqueue([_upsert_colonist_sql(c)])
+	return true
+
+
+func sync_elder_mentorships(entities: Dictionary) -> Dictionary:
+	# 1. Nettoyer les liens invalides
+	var assigned_mentors: Dictionary = {} # candidate_eid -> elder_eid
+	var elders: Array[String] = []
+	for eid in entities.keys():
+		var e: Dictionary = entities[eid]
+		if str(e.get("kind", "")) != "npc":
+			continue
+		var alive: bool = str(e.get("population_status", "alive")) not in ["deceased", "departed"]
+		if not alive:
+			e["understudy_npc_id"] = ""
+			e["mentor_npc_id"] = ""
+			continue
+		var stg: String = str(e.get("lifecycle_stage", _stage_for_age(max(0, last_sync_day - int(e.get("birth_game_day", 1))))))
+		e["lifecycle_stage"] = stg
+		if stg == "elder":
+			elders.append(str(eid))
+			var cur_u: String = str(e.get("understudy_npc_id", ""))
+			var valid_u := false
+			if cur_u != "" and cur_u != str(eid) and entities.has(cur_u):
+				var ue: Dictionary = entities[cur_u]
+				var u_alive: bool = str(ue.get("population_status", "alive")) not in ["deceased", "departed"]
+				var u_stg: String = str(ue.get("lifecycle_stage", ""))
+				if u_alive and (u_stg == "apprentice" or u_stg == "maturity") and not assigned_mentors.has(cur_u):
+					valid_u = true
+					assigned_mentors[cur_u] = str(eid)
+					ue["mentor_npc_id"] = str(eid)
+			if not valid_u:
+				e["understudy_npc_id"] = ""
+		else:
+			e["understudy_npc_id"] = ""
+			var cur_m: String = str(e.get("mentor_npc_id", ""))
+			if cur_m != "" and (not entities.has(cur_m) or str(entities[cur_m].get("population_status", "alive")) in ["deceased", "departed"] or str(entities[cur_m].get("lifecycle_stage", "")) != "elder"):
+				e["mentor_npc_id"] = ""
+
+	# 2. Apparier chaque aîné sans binôme à un actif de la même colonie (priorité même rôle, non-ancre)
+	elders.sort()
+	var newly_paired := 0
+	var mentored_count := 0
+	var all_eids: Array = entities.keys()
+	all_eids.sort()
+	for elder_eid in elders:
+		var elder: Dictionary = entities[elder_eid]
+		if str(elder.get("understudy_npc_id", "")) != "":
+			mentored_count += 1
+			continue
+		var e_set: String = str(elder.get("settlement_id", "lost_heaven"))
+		var e_role: String = str(elder.get("role", ""))
+		var best_cand := ""
+		var best_score := -1
+		for cand_v in all_eids:
+			var cid: String = str(cand_v)
+			if cid == elder_eid or assigned_mentors.has(cid):
+				continue
+			var c: Dictionary = entities[cid]
+			if str(c.get("kind", "")) != "npc":
+				continue
+			if str(c.get("population_status", "alive")) in ["deceased", "departed"]:
+				continue
+			var c_stg: String = str(c.get("lifecycle_stage", ""))
+			if c_stg != "apprentice" and c_stg != "maturity":
+				continue
+			var score := 0
+			if str(c.get("settlement_id", "")) == e_set:
+				score += 100
+			if str(c.get("role", "")) == e_role and e_role != "":
+				score += 20
+			if not is_anchor_npc(cid):
+				score += 10
+			if c_stg == "apprentice":
+				score += 5
+			if score > best_score:
+				best_score = score
+				best_cand = cid
+		if best_cand != "":
+			elder["understudy_npc_id"] = best_cand
+			entities[elder_eid] = elder
+			var cand_ent: Dictionary = entities[best_cand]
+			cand_ent["mentor_npc_id"] = elder_eid
+			entities[best_cand] = cand_ent
+			assigned_mentors[best_cand] = elder_eid
+			newly_paired += 1
+			mentored_count += 1
+	return {
+		"elder_count": elders.size(),
+		"elder_mentored_count": mentored_count,
+		"newly_paired": newly_paired,
+	}
 
 
 func _count_resident_npcs(entities: Dictionary) -> int:
@@ -451,7 +590,7 @@ func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom
 		var role: String = COLONIST_ROLES[(col_idx - 1) % COLONIST_ROLES.size()]
 		var cname := "Colon %s #%03d" % [prefix.to_upper(), col_idx - 1]
 		var cpos: Vector3 = _deterministic_pos(settlement, col_idx)
-		var birth_d: int = max(1, last_sync_day - ((col_idx * 7) % 180))
+		var birth_d: int = last_sync_day - _initial_age_for_colonist(col_idx)
 		entities[cid] = _make_npc_entity(cid, cname, role, settlement, cpos, birth_d, 50)
 		colonists_by_id[cid] = _serialize_colonist(entities[cid])
 		sql_batch.append(_upsert_colonist_sql(colonists_by_id[cid]))
@@ -461,10 +600,40 @@ func sync_population(entities: Dictionary, game_day: int, gen_mem = null, custom
 		current += 1
 		spawned_now += 1
 
+	# Migration douce pour les bases SQLite existantes (ex. .246 J440 sans aînés non-ancres)
+	if last_sync_day >= 300:
+		var has_non_anchor_elder := false
+		for eid in entities.keys():
+			var e_chk: Dictionary = entities[eid]
+			if str(e_chk.get("kind", "")) != "npc" or is_anchor_npc(str(eid)):
+				continue
+			if str(e_chk.get("population_status", "alive")) in ["deceased", "departed"]:
+				continue
+			if str(e_chk.get("lifecycle_stage", "")) == "elder":
+				has_non_anchor_elder = true
+				break
+		if not has_non_anchor_elder:
+			for eid in entities.keys():
+				if not colonists_by_id.has(eid) or is_anchor_npc(str(eid)):
+					continue
+				var e_mig: Dictionary = entities[eid]
+				if str(e_mig.get("population_status", "alive")) in ["deceased", "departed"]:
+					continue
+				if int(e_mig.get("birth_game_day", 1)) <= last_sync_day - 100 and (abs(hash(str(eid))) % 10 == 0):
+					var new_bd: int = last_sync_day - 980
+					e_mig["birth_game_day"] = new_bd
+					e_mig["lifecycle_stage"] = "elder"
+					entities[eid] = e_mig
+					var c_mig: Dictionary = colonists_by_id[eid]
+					c_mig["birth_game_day"] = new_bd
+					colonists_by_id[eid] = c_mig
+					sql_batch.append(_upsert_colonist_sql(c_mig))
+
 	if db != null and db.available and not sql_batch.is_empty():
 		db.enqueue(sql_batch)
 
 	_apply_anchor_offices(entities)
+	sync_elder_mentorships(entities)
 	if last_sync_day >= MIN_LIFECYCLE_DAY or current >= int(config.get("demographic_target", DEFAULT_TARGET_MAX)):
 		lifecycle_active = true
 
@@ -695,6 +864,7 @@ func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, cus
 		shuttle_arrivals = 1
 
 	var anchor_office_changes: Dictionary = _tick_anchor_offices(entities, last_sync_day, gen_mem, db)
+	var mentorships: Dictionary = sync_elder_mentorships(entities)
 
 	if db != null and db.available and not sql_batch.is_empty():
 		db.enqueue(sql_batch)
@@ -707,6 +877,7 @@ func tick_lifecycle_day(entities: Dictionary, game_day: int, gen_mem = null, cus
 		"shuttle_arrivals": shuttle_arrivals,
 		"mentorings": int(anchor_office_changes["mentoring"]),
 		"office_transitions": int(anchor_office_changes["transitioned"]),
+		"elder_mentored": int(mentorships["elder_mentored_count"]),
 	}
 
 
@@ -714,8 +885,10 @@ func snapshot(entities: Dictionary, game_day: int) -> Dictionary:
 	var by_settlement: Dictionary = {}
 	for s in settlements:
 		by_settlement[s] = 0
+	var by_stage: Dictionary = {"child": 0, "apprentice": 0, "maturity": 0, "elder": 0}
 	var active_npcs := 0
 	var lod_remote_count := 0
+	var elder_mentored_count := 0
 	for eid in entities.keys():
 		var e: Dictionary = entities[eid]
 		if str(e.get("kind", "")) != "npc":
@@ -727,6 +900,10 @@ func snapshot(entities: Dictionary, game_day: int) -> Dictionary:
 			lod_remote_count += 1
 		var sid: String = str(e.get("settlement_id", "lost_heaven"))
 		by_settlement[sid] = int(by_settlement.get(sid, 0)) + 1
+		var stg: String = str(e.get("lifecycle_stage", _stage_for_age(max(0, game_day - int(e.get("birth_game_day", 1))))))
+		by_stage[stg] = int(by_stage.get(stg, 0)) + 1
+		if stg == "elder" and str(e.get("understudy_npc_id", "")) != "":
+			elder_mentored_count += 1
 	return {
 		"ok": true,
 		"game_day": game_day,
@@ -744,6 +921,9 @@ func snapshot(entities: Dictionary, game_day: int) -> Dictionary:
 		"anchor_life_expectancy_game_days": ANCHOR_LIFE_EXPECTANCY_DAYS,
 		"anchor_succession_start_game_days": ANCHOR_SUCCESSION_START_DAY,
 		"anchor_offices": anchor_offices,
+		"elder_count": int(by_stage["elder"]),
+		"elder_mentored_count": elder_mentored_count,
+		"by_stage": by_stage,
 		"by_settlement": by_settlement,
 	}
 

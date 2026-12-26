@@ -4,6 +4,7 @@ class_name HubLife
 ## Repos : marche vers un logement PNJ, puis inactive (hors zone_state).
 
 const _HubPaths = preload("res://scripts/hub_paths.gd")
+const _HubDemographics = preload("res://scripts/hub_demographics.gd")
 
 var pois: Dictionary = {}
 var triplons: Array = []
@@ -243,9 +244,235 @@ func spawn_all(entities: Dictionary) -> void:
 		}
 
 
-func tick_life(entities: Dictionary, now: float) -> void:
+func sync_population_schedules(entities: Dictionary, now: float, game_hour: float = 12.0) -> int:
+	# 1. Purger les résidents disparus ou décédés
+	var to_erase: Array = []
 	for eid in _sched.keys():
 		var sch: Dictionary = _sched[eid]
+		if str(sch.get("kind", "")) != "resident":
+			continue
+		if not entities.has(eid):
+			to_erase.append(eid)
+			continue
+		var ent_c: Dictionary = entities[eid]
+		if str(ent_c.get("population_status", "alive")) in ["deceased", "departed"]:
+			to_erase.append(eid)
+	for eid in to_erase:
+		_sched.erase(eid)
+
+	# 2. Enregistrer tous les PNJ vivants non déjà planifiés (hors caravane)
+	var added := 0
+	for eid_v in entities.keys():
+		var eid: String = str(eid_v)
+		if _sched.has(eid) or eid.begins_with("npc:caravan_"):
+			continue
+		var ent: Dictionary = entities[eid]
+		if str(ent.get("kind", "")) != "npc":
+			continue
+		if str(ent.get("population_status", "alive")) in ["deceased", "departed"]:
+			continue
+		var g: String = str(ent.get("goal", ""))
+		if g.begins_with("caravan_") or g.begins_with("escort_") or g.begins_with("show_"):
+			continue
+		var stage: String = str(ent.get("lifecycle_stage", "maturity"))
+		var has_understudy: bool = str(ent.get("understudy_npc_id", "")) != ""
+		var phase: String = _pick_resident_phase(stage, has_understudy, game_hour, eid, "")
+		var sch_new := {
+			"kind": "resident",
+			"settlement_id": str(ent.get("settlement_id", "lost_heaven")),
+			"lifecycle_stage": stage,
+			"has_understudy": has_understudy,
+			"phase": phase,
+			"phase_until": now + _phase_dur_for_stage(stage, phase),
+			"meta": {"eid": eid, "role": str(ent.get("role", "colonist"))},
+		}
+		_sched[eid] = sch_new
+		if g != "intercity_travel":
+			_apply_resident_phase(entities, eid, sch_new, phase)
+		added += 1
+	return added
+
+
+func _pick_resident_phase(
+	stage: String,
+	_has_understudy: bool,
+	game_hour: float,
+	eid: String,
+	cur_phase: String
+) -> String:
+	var h: int = abs(hash("%s:%s:%.1f" % [eid, cur_phase, game_hour])) % 100
+	if stage == "child":
+		# Enfants : jamais de travail (60% jeu/apprentissage, 40% repos)
+		if cur_phase == "leisure":
+			return "rest" if h < 45 else "leisure"
+		return "leisure" if h < 65 else "rest"
+	if stage == "elder":
+		# Aînés : temps loisir majoritaire (~65% loisir, 25% repos, 10% supervision légère)
+		if h < 65:
+			return "leisure"
+		if h < 90:
+			return "rest"
+		return "work"
+	# Actifs (apprentice / maturity) : pondéré par l'heure du jour
+	var is_day: bool = (game_hour >= 6.0 and game_hour < 20.0)
+	if is_day:
+		if h < 60:
+			return "work"
+		if h < 85:
+			return "leisure"
+		return "rest"
+	if h < 15:
+		return "work"
+	if h < 35:
+		return "leisure"
+	return "rest"
+
+
+func _phase_dur_for_stage(stage: String, phase: String) -> float:
+	if stage == "elder":
+		if phase == "leisure":
+			return _rng.randf_range(600.0, 1080.0)
+		if phase == "work":
+			return _rng.randf_range(180.0, 320.0)
+		return _rng.randf_range(360.0, 620.0)
+	if stage == "child":
+		if phase == "leisure":
+			return _rng.randf_range(420.0, 780.0)
+		return _rng.randf_range(420.0, 720.0)
+	return _phase_dur(phase)
+
+
+func _resident_pos_for_phase(ent: Dictionary, eid: String, phase: String) -> Vector3:
+	var sid: String = str(ent.get("settlement_id", "lost_heaven"))
+	var h: int = abs(hash(eid))
+	if sid == "lost_heaven":
+		var work_keys := ["plaza", "market", "artisan", "warehouse", "dock"]
+		var leis_keys := ["cantina", "inn", "plaza", "market"]
+		var rest_keys := _LODGE_KEYS
+		var key: String = str(work_keys[h % work_keys.size()])
+		if phase == "leisure":
+			key = str(leis_keys[h % leis_keys.size()])
+		elif phase == "rest":
+			key = str(rest_keys[h % rest_keys.size()])
+		var base_lh: Vector3 = pois.get(key, Vector3(4749.0, 0.15, -737.0))
+		var ang := float(h % 360) * PI / 180.0
+		var rad := 4.0 + float(h % 14)
+		return Vector3(base_lh.x + cos(ang) * rad, 0.15, base_lh.z + sin(ang) * rad)
+
+	var anchor: Vector3 = _HubDemographics.SETTLEMENT_ANCHORS.get(sid, Vector3(4749.0, 0.15, -737.0))
+	var ang_r := float(h % 360) * PI / 180.0
+	var base_off := Vector3.ZERO
+	if phase == "work":
+		base_off = Vector3(cos(ang_r) * 28.0, 0.0, sin(ang_r) * 28.0)
+	elif phase == "leisure":
+		base_off = Vector3(cos(ang_r + 1.0) * 14.0, 0.0, sin(ang_r + 1.0) * 14.0)
+	else:
+		base_off = Vector3(cos(ang_r + 2.5) * 44.0, 0.0, sin(ang_r + 2.5) * 44.0)
+	return Vector3(anchor.x + base_off.x, 0.15, anchor.z + base_off.z)
+
+
+func _apply_resident_phase(entities: Dictionary, eid: String, sch: Dictionary, phase: String) -> void:
+	if not entities.has(eid):
+		return
+	var ent: Dictionary = entities[eid]
+	var cur_goal: String = str(ent.get("goal", ""))
+	if cur_goal == "intercity_travel" or cur_goal.begins_with("caravan_") or cur_goal.begins_with("escort_") or cur_goal.begins_with("show_"):
+		return
+	var stage: String = str(ent.get("lifecycle_stage", sch.get("lifecycle_stage", "maturity")))
+	sch["lifecycle_stage"] = stage
+	sch["has_understudy"] = str(ent.get("understudy_npc_id", "")) != ""
+	var pos := _resident_pos_for_phase(ent, eid, phase)
+	ent["life_phase"] = phase
+	ent["home_x"] = pos.x
+	ent["home_z"] = pos.z
+	if stage == "child":
+		if phase == "leisure":
+			ent["active"] = true
+			ent["goal"] = "child_play"
+			ent["activity"] = "Jeu & Apprentissage"
+			ent["target"] = pos
+			ent["speed"] = 4.2
+			ent["wander_r"] = 18.0
+		else:
+			ent["active"] = false
+			ent["goal"] = "rest"
+			ent["activity"] = "Repos"
+			ent["pos"] = pos
+			ent["target"] = Vector3.ZERO
+			ent["speed"] = 0.0
+			ent["wander_r"] = 0.0
+	elif stage == "elder":
+		if phase == "work":
+			ent["active"] = true
+			ent["goal"] = "elder_council"
+			ent["activity"] = "Supervision / Conseil"
+			ent["target"] = pos
+			ent["speed"] = 3.0
+			ent["wander_r"] = 8.0
+		elif phase == "leisure":
+			ent["active"] = true
+			ent["goal"] = "elder_leisure"
+			ent["activity"] = "Loisir / Transmission"
+			ent["target"] = pos
+			ent["speed"] = 2.8
+			ent["wander_r"] = 12.0
+		else:
+			ent["active"] = false
+			ent["goal"] = "rest"
+			ent["activity"] = "Repos"
+			ent["pos"] = pos
+			ent["target"] = Vector3.ZERO
+			ent["speed"] = 0.0
+			ent["wander_r"] = 0.0
+	else:
+		if phase == "work":
+			ent["active"] = true
+			ent["goal"] = "resident_work"
+			ent["activity"] = "En service"
+			ent["target"] = pos
+			ent["speed"] = 4.2
+			ent["wander_r"] = 14.0
+		elif phase == "leisure":
+			ent["active"] = true
+			ent["goal"] = "resident_leisure"
+			ent["activity"] = "Loisir"
+			ent["target"] = pos
+			ent["speed"] = 3.8
+			ent["wander_r"] = 16.0
+		else:
+			ent["active"] = false
+			ent["goal"] = "rest"
+			ent["activity"] = "Repos"
+			ent["pos"] = pos
+			ent["target"] = Vector3.ZERO
+			ent["speed"] = 0.0
+			ent["wander_r"] = 0.0
+	entities[eid] = ent
+
+
+func tick_life(entities: Dictionary, now: float, game_hour: float = 12.0) -> void:
+	for eid in _sched.keys():
+		var sch: Dictionary = _sched[eid]
+		if str(sch.get("kind", "")) == "resident":
+			if not entities.has(eid):
+				continue
+			var ent_r: Dictionary = entities[eid]
+			var rg: String = str(ent_r.get("goal", ""))
+			if rg == "intercity_travel" or rg.begins_with("caravan_") or rg.begins_with("escort_") or rg.begins_with("show_"):
+				continue
+			var stage_r: String = str(ent_r.get("lifecycle_stage", sch.get("lifecycle_stage", "maturity")))
+			var has_u: bool = str(ent_r.get("understudy_npc_id", "")) != ""
+			sch["lifecycle_stage"] = stage_r
+			sch["has_understudy"] = has_u
+			if now < float(sch.get("phase_until", 0.0)):
+				_sched[eid] = sch
+				continue
+			var next_r := _pick_resident_phase(stage_r, has_u, game_hour, str(eid), str(sch.get("phase", "")))
+			sch["phase"] = next_r
+			sch["phase_until"] = now + _phase_dur_for_stage(stage_r, next_r)
+			_sched[eid] = sch
+			_apply_resident_phase(entities, str(eid), sch, next_r)
+			continue
 		if now < float(sch.get("phase_until", 0.0)):
 			continue
 		var next := _next_phase(str(sch.get("phase", "work")))
@@ -403,21 +630,34 @@ func stats() -> Dictionary:
 	var n_work := 0
 	var n_lei := 0
 	var n_rest := 0
+	var n_residents := 0
+	var elder_mentored := 0
+	var by_stage := {"child": 0, "apprentice": 0, "maturity": 0, "elder": 0}
 	for eid in _sched.keys():
-		var p := str((_sched[eid] as Dictionary).get("phase", ""))
+		var sch: Dictionary = _sched[eid]
+		var p := str(sch.get("phase", ""))
 		if p == "work":
 			n_work += 1
 		elif p == "leisure":
 			n_lei += 1
 		else:
 			n_rest += 1
+		if str(sch.get("kind", "")) == "resident":
+			n_residents += 1
+			var stg: String = str(sch.get("lifecycle_stage", "maturity"))
+			by_stage[stg] = int(by_stage.get(stg, 0)) + 1
+			if stg == "elder" and bool(sch.get("has_understudy", false)):
+				elder_mentored += 1
 	var total := _sched.size()
 	return {
 		"npc_scheduled": total,
+		"residents_scheduled": n_residents,
 		"work": n_work,
 		"leisure": n_lei,
 		"rest": n_rest,
 		"active_ratio": float(n_work + (n_lei if allow_leisure_citizens else 0)) / float(maxi(total, 1)),
 		"allow_leisure_citizens": allow_leisure_citizens,
 		"triplons": triplons.size(),
+		"by_stage": by_stage,
+		"elder_mentored": elder_mentored,
 	}

@@ -45,6 +45,7 @@ const HubDefeatSystemScript = preload("res://scripts/hub_defeat_system.gd")
 const HubDemographicsScript = preload("res://scripts/hub_demographics.gd")
 const HubUrbanismScript = preload("res://scripts/hub_urbanism.gd")
 const HubTrailsScript = preload("res://scripts/hub_trails.gd")
+const HubIntercityMobilityScript = preload("res://scripts/hub_intercity_mobility.gd")
 const _HubPaths = preload("res://scripts/hub_paths.gd")
 
 const HUMAN_OID := HubSimDefsScript.HUMAN_OID
@@ -100,6 +101,7 @@ var t4c = null
 var demographics = null
 var urbanism = null
 var trails = null
+var mobility = null
 
 var bot_defs: Array = []
 var tick: int = 0
@@ -311,6 +313,16 @@ func reset() -> void:
 	if demographics != null:
 		demographics.sync_population(entities, world_clock.game_day if world_clock != null else 1, gen_mem)
 		demographics.refresh_lod_flags(entities)
+	if life != null and life.has_method("sync_population_schedules"):
+		life.sync_population_schedules(
+			entities,
+			Time.get_unix_time_from_system(),
+			world_clock.get_game_hour() if world_clock != null else 12.0
+		)
+	if mobility == null:
+		mobility = HubIntercityMobilityScript.new()
+	mobility.setup(self)
+	mobility.tick(self, 0.1)
 	if combat != null:
 		combat.ensure_density_beasts()
 
@@ -941,6 +953,12 @@ func step(dt: float) -> void:
 			if demographics != null:
 				demographics.sync_population(entities, world_clock.game_day, gen_mem_tick)
 				demographics.tick_lifecycle_day(entities, world_clock.game_day, gen_mem_tick)
+			if life != null and life.has_method("sync_population_schedules"):
+				life.sync_population_schedules(
+					entities,
+					Time.get_unix_time_from_system(),
+					world_clock.get_game_hour() if world_clock != null else 12.0
+				)
 			if urbanism != null:
 				urbanism.tick_day(entities, world_clock.game_day, housing_cities)
 			if trails != null:
@@ -952,7 +970,13 @@ func step(dt: float) -> void:
 	if events != null and tick % _life_tick_every == 0 and events.has_method("tick"):
 		events.tick(Time.get_unix_time_from_system())
 	if life != null and tick % _life_tick_every == 0:
-		life.tick_life(entities, Time.get_unix_time_from_system())
+		var now_life := Time.get_unix_time_from_system()
+		var g_hour: float = world_clock.get_game_hour() if world_clock != null else 12.0
+		if tick % (_life_tick_every * 10) == 0 and life.has_method("sync_population_schedules"):
+			life.sync_population_schedules(entities, now_life, g_hour)
+		life.tick_life(entities, now_life, g_hour)
+	if mobility != null and tick % _life_tick_every == 0:
+		mobility.tick(self, dt * float(_life_tick_every))
 	if creatures != null and tick % _life_tick_every == 0:
 		creatures.tick_creatures(dt * float(_life_tick_every))
 	if swg_combat != null and tick % _life_tick_every == 0:
@@ -981,7 +1005,7 @@ func step(dt: float) -> void:
 				continue
 			# Escorte / show : mouvement géré par modules dédiés.
 			var g := str(e.get("goal", ""))
-			if g.begins_with("escort_") or g.begins_with("show_") or g.begins_with("caravan_"):
+			if g.begins_with("escort_") or g.begins_with("show_") or g.begins_with("caravan_") or g == "intercity_travel":
 				continue
 			var step_dt := minf(1.5, dt * float(_life_tick_every)) if is_remote_lod else dt
 			_step_npc(e, step_dt)
