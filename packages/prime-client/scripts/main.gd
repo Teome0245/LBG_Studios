@@ -53,6 +53,9 @@ const _SwgDialogBoxScript = preload("res://scripts/swg_dialog_box.gd")
 const _SwgSpaceFlightScript = preload("res://scripts/swg_space_flight_3d.gd")
 const _DefeatOverlayScript = preload("res://scripts/defeat_overlay_panel.gd")
 const _WorldGround3DScript = preload("res://scripts/world_ground_3d.gd")
+const _PlanetCatalogScript = preload("res://scripts/planet_sphere/planet_catalog.gd")
+const _CelestialSkyScript = preload("res://scripts/planet_sphere/celestial_sky_system.gd")
+const _PlanetSphereExplorerScript = preload("res://scripts/planet_sphere/planet_sphere_explorer_3d.gd")
 const _SwgSpellbookScript = preload("res://scripts/swg_spellbook_panel.gd")
 
 var gameplay_ops: RefCounted = null
@@ -84,6 +87,8 @@ var swg_quick_bar: Control = null
 var swg_spellbook_panel: Node = null
 var world_ground_3d: Control = null
 var is_3d_mode: bool = false
+var planet_sphere_3d: SubViewportContainer = null
+var is_sphere_explorer_open: bool = false
 var _lightsaber_active: bool = false
 var _is_mounted: bool = false
 var _active_pet_id: String = ""
@@ -232,6 +237,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_mount()
 		elif event.keycode == KEY_F10:
 			toggle_3d_mode()
+		elif event.keycode == KEY_F11:
+			toggle_planet_sphere_explorer()
 		elif event.keycode == KEY_V:
 			_toggle_camera_3d()
 		elif event.keycode == KEY_B:
@@ -497,6 +504,7 @@ func _setup_swg_quick_bar(hud_layer: Control) -> void:
 		{"label": "🐎 Monture [T]", "color": Color(0.95, 0.65, 0.25), "fn": Callable(self, "_toggle_mount")},
 		{"label": "📡 Sonde [F5]", "color": Color(1.0, 0.4, 0.4), "fn": Callable(self, "_deploy_arakyd_probe")},
 		{"label": "🏛 Mairie", "color": Color(1.0, 0.85, 0.3), "fn": func(): if swg_dialog_box: swg_dialog_box.open_dialog("Hôtel de Ville de Lost Heaven", "terminal_cityhall")},
+		{"label": "🪐 Planètes 3D [F11]", "color": Color(1.0, 0.78, 0.32), "fn": Callable(self, "toggle_planet_sphere_explorer")},
 		{"label": "🌍 Galaxie", "color": Color(0.7, 0.6, 1.0), "fn": func(): if swg_dialog_box: swg_dialog_box.open_dialog("Console Galactique", "terminal_planets")}
 	]
 
@@ -1095,6 +1103,47 @@ func _on_3d_camera_mode_changed(mode_name: String) -> void:
 	if swg_chat_box:
 		swg_chat_box.add_log("[color=#33eeff]🎥 Caméra 3D : %s (Touche [V])[/color]" % mode_name, "spatial")
 	_show_toast("Caméra : %s" % mode_name)
+
+
+func toggle_planet_sphere_explorer(enable: Variant = null, planet_id: String = "") -> void:
+	if enable == null:
+		is_sphere_explorer_open = not is_sphere_explorer_open
+	else:
+		is_sphere_explorer_open = bool(enable)
+
+	if is_sphere_explorer_open and planet_sphere_3d == null:
+		planet_sphere_3d = _PlanetSphereExplorerScript.new()
+		planet_sphere_3d.name = "PlanetSphereExplorer3D"
+		var ui_node: Node = get_node_or_null("UI")
+		if ui_node:
+			ui_node.add_child(planet_sphere_3d)
+		else:
+			add_child(planet_sphere_3d)
+		planet_sphere_3d.explorer_closed.connect(_on_planet_sphere_closed)
+
+	var pc: Node = get_node_or_null("PlayerController")
+	if pc and "enabled" in pc:
+		pc.enabled = (not is_3d_mode) and (not is_sphere_explorer_open)
+
+	if planet_sphere_3d != null:
+		var start_xz := Vector2.INF
+		if is_sphere_explorer_open and (planet_id == "" or planet_id == "scrapaltai"):
+			var pxz: Vector2 = _player_world_xz()
+			if pxz != Vector2.INF:
+				start_xz = pxz
+		planet_sphere_3d.set_active(is_sphere_explorer_open, planet_id, start_xz)
+
+	if is_sphere_explorer_open:
+		_show_toast("Explorateur Sphères Géantes 3D [F11]")
+
+
+func _on_planet_sphere_closed(planet_id: String, world_xz: Vector2) -> void:
+	is_sphere_explorer_open = false
+	var pc: Node = get_node_or_null("PlayerController")
+	if pc and "enabled" in pc:
+		pc.enabled = not is_3d_mode
+	if planet_id == "scrapaltai" and is_3d_mode and world_ground_3d != null and world_ground_3d.has_method("set_player_world_position"):
+		world_ground_3d.set_player_world_position(world_xz.x, world_xz.y)
 
 
 func _on_3d_player_moved(new_pos: Vector3) -> void:

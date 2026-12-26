@@ -120,6 +120,7 @@ elif [[ "${MODE}" == "quick" ]]; then
   run_client_test "Client Prime modulaire & Inventaire DnD" "res://tools/client_modular_selftest.gd"
   run_client_test "World Terrain Builder & Scatter Procédural" "res://tools/terrain_builder_selftest.gd"
   run_client_test "Feeling O2 (Traces sable, Surfaces, SFX, Bâtiments 3D, GLB)" "res://tools/prime_o2_feeling_selftest.gd"
+  run_client_test "Sphères Géantes 3D Multi-Planètes (5 mondes, astres, CDLOD)" "res://tools/planet_sphere_selftest.gd"
 
 else
   run_test "Simulateur HubSim (combat, présence, ticks)" "res://tools/sim_selftest.gd"
@@ -154,6 +155,7 @@ else
   run_client_test "Client Prime modulaire & Inventaire DnD" "res://tools/client_modular_selftest.gd"
   run_client_test "World Terrain Builder & Scatter Procédural" "res://tools/terrain_builder_selftest.gd"
   run_client_test "Feeling O2 (Traces sable, Surfaces, SFX, Bâtiments 3D, GLB)" "res://tools/prime_o2_feeling_selftest.gd"
+  run_client_test "Sphères Géantes 3D Multi-Planètes (5 mondes, astres, CDLOD)" "res://tools/planet_sphere_selftest.gd"
 fi
 
 TOTAL_DURATION=$(( $(date +%s) - START_TS ))

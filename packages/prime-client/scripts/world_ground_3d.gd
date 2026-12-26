@@ -18,6 +18,9 @@ enum CameraMode {
 	ISOMETRIC     # Caméra isométrique 3/4 classique orbitale (style T4C / RTS)
 }
 
+const _PlanetCatalogScript = preload("res://scripts/planet_sphere/planet_catalog.gd")
+const _CelestialSkyScript = preload("res://scripts/planet_sphere/celestial_sky_system.gd")
+
 const BUILDINGS_PATH := "res://assets/maps/lost_heaven_buildings.json"
 const PROPS_PATH := "res://assets/maps/lost_heaven_props.json"
 const VRM_AVATAR_PATH := "res://assets/avatars/Compagnon.vrm"
@@ -45,6 +48,7 @@ var _spring_arm: SpringArm3D = null
 var _camera: Camera3D = null
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
+var _celestial_sky: Node3D = null
 var _terrain_root: Node3D = null
 var _city_root: Node3D = null
 var _dust_particles: CPUParticles3D = null
@@ -245,6 +249,17 @@ func _setup_pbr_atmosphere_and_sky() -> void:
 	sun_secondary.light_energy = 0.40
 	sun_secondary.shadow_enabled = false # Pas de surcoût de shadow maps
 	_world_root.add_child(sun_secondary)
+
+	# Astres visibles dans le ciel (2 soleils binaires + 2 lunes, sans doubler les lumières)
+	_celestial_sky = _CelestialSkyScript.new()
+	_celestial_sky.name = "ScrapaltaiCelestialSky"
+	_world_root.add_child(_celestial_sky)
+	_celestial_sky.configure_for_planet(
+		_PlanetCatalogScript.get_planet("scrapaltai"),
+		_PlanetCatalogScript.PLANETS,
+		true,
+		false
+	)
 
 
 ## 3. Relief Désertique & Grande Étendue Sablonneuse (Shader PBR & Rides Éoliennes)
@@ -1340,6 +1355,9 @@ func _physics_process(delta: float) -> void:
 	_player_node.move_and_slide()
 	player_moved_3d.emit(_player_node.position)
 	_camera_rig.position = _camera_rig.position.lerp(_player_node.position, delta * 12.0)
+
+	if _celestial_sky != null:
+		_celestial_sky.update_frame(delta, _camera_rig.position, Vector3.ZERO, 0.0)
 
 	if _dust_particles != null:
 		_dust_particles.position = _player_node.position

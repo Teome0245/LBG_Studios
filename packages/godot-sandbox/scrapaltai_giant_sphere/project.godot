@@ -1,0 +1,25 @@
+; Engine configuration file.
+; Prototype isolé Scrapaltaï Géante 3D (Option B : sphère R=20.37 km, C=128 km, Cube-Sphere CDLOD + Floating Origin 64-bit)
+
+config_version=5
+
+[application]
+
+config/name="Scrapaltai Giant Sphere 3D"
+config/description="Prototype Sandbox Godot 4.6 — Vraie sphère géante 3D marchable (C=128 km, R=20.37 km, D=40.74 km)"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
