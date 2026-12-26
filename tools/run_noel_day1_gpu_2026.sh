@@ -30,6 +30,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   fi
   "${PY_BIN}" "${REPO_ROOT}/tools/noel_slack_deploy_gate.py" notify \
     --stage day1_gpu --cr "${CR_FILE}" --rc 0 --dry-run
+  "${PY_BIN}" "${REPO_ROOT}/tools/noel_slack_deploy_gate.py" notify \
+    --stage day1_code --cr "${CR_FILE}" --queue "${REPO_ROOT}/docs/claude_queue_noel_day1.json" --rc 0 --dry-run
   exit 0
 fi
 
@@ -81,6 +83,10 @@ fi
 
 "${PY_BIN}" "${REPO_ROOT}/tools/noel_slack_deploy_gate.py" notify \
   --stage day1_gpu --cr "${CR_FILE}" --rc "${RC_BENCH}" \
+  >>"${LOG_FILE}" 2>&1 || true
+
+"${PY_BIN}" "${REPO_ROOT}/tools/noel_slack_deploy_gate.py" notify \
+  --stage day1_code --cr "${CR_FILE}" --queue "${REPO_ROOT}/docs/claude_queue_noel_day1.json" --rc 0 \
   >>"${LOG_FILE}" 2>&1 || true
 
 echo "=== [NOEL 2026 JOUR 1 - GPU] Fin ${DONE_TS} (rc=${RC_BENCH}) ===" | tee -a "${LOG_FILE}"

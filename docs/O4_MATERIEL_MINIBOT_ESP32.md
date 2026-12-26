@@ -21,3 +21,17 @@
 - **2 × `ESP32-S3-DevKitC-1 (N16R8)`** (~8–10 €/u — 1 actif + 1 de secours/test).
 - **1 lot de 4 à 6 servos `MG90S` (pignons métal)** (~15 € — éviter les `SG90` plastique).
 - **1 module `PCA9685`** (~4 €) + **1 alimentation 5V 3A dédiée servos** *(règle d'or : ne jamais alimenter les servos par la broche 5V de l'ESP32)*.
+
+## Simulation MuJoCo (avant achat / impression 3D)
+
+Permet de valider le modèle mécanique et le futur protocole ESP32 ↔ Gladys en simulation avant d'acheter des pièces ou d'imprimer en 3D.
+
+- **Installation** : créer un venv Python dédié puis installer `pip install mujoco` (open source, CPU suffisant pour un mini-bot).
+- **Quand l'utiliser** :
+  - **Configs A / B** (tête 2–3 servos, rover) : *optionnel* — utile surtout pour vérifier les butées mécaniques et les couples.
+  - **Config C** (bipède / quadrupède / équilibrage dynamique) : *recommandé* avant achat et impression 3D (valide les lois PID/LQR et la stabilité).
+- **Checklist *sim-to-real gap*** :
+  - Mesurer le **centre de masse réel** et la masse totale avant d'ajuster le modèle.
+  - Estimer le **moment d'inertie** (test pendule simple + gyroscope).
+  - Prendre en compte le **jeu d'engrenage** (`2–3°` typiques sur micro-servos) et la non-linéarité de couple moteur.
+  - Prévoir un **interrupteur de coupure facile d'accès** (évite que le robot se coupe ou force lors d'une chute).

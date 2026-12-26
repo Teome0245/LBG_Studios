@@ -1,0 +1,21 @@
+; Engine configuration file.
+; Prototype isolé Scrapaltaï 3D 64x64km (Option A : chunks + Floating Origin + transition orbitale)
+
+config_version=5
+
+[application]
+
+config/name="Scrapaltai World 64km"
+config/description="Prototype Sandbox Godot 4.6 — Monde continu 64x64km avec Floating Origin et transition orbitale"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

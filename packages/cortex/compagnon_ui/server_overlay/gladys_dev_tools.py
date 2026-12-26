@@ -21,6 +21,11 @@ from typing import Any
 
 import httpx
 
+try:
+    from .proxmox_snapshot import proxmox_snapshot
+except ImportError:
+    from proxmox_snapshot import proxmox_snapshot
+
 logger = logging.getLogger("lbg.gladys.dev_tools")
 
 
@@ -427,6 +432,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "win10_run_lbg_script": "windows_pc",
     "win10_pc_mode": "windows_pc",
     "manage_claude_queue": "local_coder",
+    "proxmox_snapshot": "local_coder",
 }
 
 
@@ -3253,6 +3259,7 @@ TOOL_DISPATCH: dict[str, Any] = {
     "win10_run_lbg_script": win10_run_lbg_script,
     "win10_pc_mode": win10_pc_mode,
     "manage_claude_queue": manage_claude_queue,
+    "proxmox_snapshot": proxmox_snapshot,
 }
 
 
@@ -4134,6 +4141,26 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "proxmox_snapshot",
+            "description": "Gère les snapshots Proxmox VE via token API restreint (list, create, rollback ; jamais delete). create/rollback requièrent confirmation HITL.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list", "create", "rollback"]},
+                    "node": {"type": "string", "description": "Nœud autorisé (ex: lbgr720, nuc)."},
+                    "vmid": {"type": "string", "description": "Identifiant LXC/VM (2 à 5 chiffres)."},
+                    "kind": {"type": "string", "enum": ["lxc", "qemu"]},
+                    "snapname": {"type": "string", "description": "Nom du snapshot (requis pour create/rollback)."},
+                    "description": {"type": "string"},
+                    "dry_run": {"type": "boolean"},
+                },
+                "required": ["action", "node", "vmid"],
+            },
+        },
+    },
 ]
 
 
@@ -4241,7 +4268,7 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
             req_timeout = 60.0
         else:
             req_timeout = 25.0
-    elif tool_name in ("win10_run_lbg_script", "win10_pc_mode", "o4_humanoid_control", "manage_claude_queue"):
+    elif tool_name in ("win10_run_lbg_script", "win10_pc_mode", "o4_humanoid_control", "manage_claude_queue", "proxmox_snapshot"):
         req_timeout = 30.0
     elif tool_name == "run_animatic_to_anime":
         req_timeout = 600.0
