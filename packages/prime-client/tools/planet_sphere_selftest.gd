@@ -68,6 +68,10 @@ func _init() -> void:
 	var wg: SubViewportContainer = WorldGround3DRef.new()
 	root.add_child(wg)
 
+	if int(wg._sphere_terrain.get_stats()["collider_count"]) != 0:
+		_fail("WorldGround3D doit désactiver les colliders BVH terrain (%s)" % str(wg._sphere_terrain.get_stats()))
+		return
+
 	if not wg._vrm_is_vrm1("res://assets/avatars/Compagnon.vrm"):
 		_fail("Compagnon.vrm doit être détecté VRM 1.0")
 		return

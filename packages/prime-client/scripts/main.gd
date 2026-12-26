@@ -193,7 +193,7 @@ func _init_modules() -> void:
 func _process(delta: float) -> void:
 	_handle_camera_move(delta)
 	_frame_count += 1
-	if is_3d_mode and world_ground_3d != null and entity_manager != null and (_frame_count % 3 == 0):
+	if is_3d_mode and world_ground_3d != null and entity_manager != null and (_frame_count % 6 == 0):
 		world_ground_3d.sync_entities_from_manager(entity_manager, _possessed_id)
 	if _frame_count % 60 == 0:
 		_update_info()
@@ -1074,10 +1074,12 @@ func toggle_3d_mode(enable: Variant = null) -> void:
 					camera.position = e.position
 					_cam_target = e.position
 
-	# Bascule visibilité du sol 2.5D
+	# Bascule visibilité du sol 2.5D et des sprites d'entités 2D
 	var wmap: CanvasItem = get_node_or_null("WorldMap") as CanvasItem
 	if wmap:
 		wmap.visible = not is_3d_mode
+	if entity_manager and entity_manager is CanvasItem:
+		(entity_manager as CanvasItem).visible = not is_3d_mode
 
 	if swg_chat_box:
 		var mode_name := "Full 3D Scrapaltai (3ème Personne / [V] Isométrique)" if is_3d_mode else "2.5D Top-Down Canonique"

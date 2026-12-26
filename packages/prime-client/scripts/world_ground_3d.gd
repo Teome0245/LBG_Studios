@@ -317,6 +317,7 @@ func _setup_desert_environment() -> void:
 
 	_sphere_terrain = _CubeSphereTerrainScript.new()
 	_sphere_terrain.name = "CubeSphereTerrain"
+	_sphere_terrain.enable_colliders = false
 	_sphere_pivot.add_child(_sphere_terrain)
 
 	_sphere_beacons_root = Node3D.new()
@@ -1282,6 +1283,7 @@ func set_player_world_position(world_x: float, world_z: float) -> void:
 	var lx := world_x - LH_ANCHOR_X
 	var lz := -(world_z - LH_ANCHOR_Z)
 	_player_node.position = Vector3(lx, sample_ground_y_local(lx, lz) + 0.12, lz)
+	_player_node.reset_physics_interpolation()
 	_update_camera_settings(true)
 
 
@@ -1328,6 +1330,7 @@ func _update_camera_settings(instant: bool = false) -> void:
 		_camera_rig.rotation_degrees = Vector3(0.0, _cam_yaw_cur, 0.0)
 		_spring_arm.rotation_degrees = Vector3(_cam_pitch_cur, 0.0, 0.0)
 		_spring_arm.spring_length = _cam_zoom_cur
+		_camera_rig.reset_physics_interpolation()
 		_cam_initialized = true
 
 
@@ -1342,7 +1345,8 @@ func _process(delta: float) -> void:
 		var t_rot: float = 1.0 - exp(-dt * 18.0)
 		var t_zoom: float = 1.0 - exp(-dt * 12.0)
 		if _player_node != null:
-			_cam_pos_cur = _cam_pos_cur.lerp(_player_node.position, t_pos)
+			var target_player_pos: Vector3 = _player_node.get_global_transform_interpolated().origin if _player_node.is_inside_tree() else _player_node.position
+			_cam_pos_cur = _cam_pos_cur.lerp(target_player_pos, t_pos)
 			_camera_rig.position = _cam_pos_cur
 		_cam_yaw_cur = lerpf(_cam_yaw_cur, camera_yaw, t_rot)
 		_cam_pitch_cur = lerpf(_cam_pitch_cur, camera_pitch, t_rot)
@@ -1965,6 +1969,7 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		return
 
 	var ref_pos := _player_node.position if _player_node != null else Vector3.ZERO
+	var max_r2: float = ENTITY_3D_SYNC_RADIUS_M * ENTITY_3D_SYNC_RADIUS_M
 	var all_ents: Array = entity_mgr.get_all_entities()
 	var current_ids: Dictionary = {}
 	var candidates: Array = []
@@ -1978,6 +1983,10 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		var world_pos: Vector3 = e_node.get_world_pos_3d() if e_node.has_method("get_world_pos_3d") else (e_node.get("core3_pos") if e_node.get("core3_pos") != null else Vector3.ZERO)
 		var lx_e: float = world_pos.x - LH_ANCHOR_X
 		var lz_e: float = -(world_pos.z - LH_ANCHOR_Z)
+		var dx_e: float = lx_e - ref_pos.x
+		var dz_e: float = lz_e - ref_pos.z
+		if dx_e * dx_e + dz_e * dz_e > max_r2:
+			continue
 		var pos_3d := Vector3(lx_e, sample_ground_y_local(lx_e, lz_e), lz_e)
 		var dist := pos_3d.distance_to(ref_pos)
 		if dist > ENTITY_3D_SYNC_RADIUS_M:
@@ -2472,6 +2481,7 @@ func configure_planet_3d(planet_id: String) -> void:
 		_sphere_origin.set_origin_from_dir(anchor_dir, _sphere_planet_radius + _sphere_anchor_h)
 		_sphere_pivot.basis = _sphere_anchor_basis.inverse()
 		_sphere_pivot.position = Vector3(0.0, -0.04, 0.0)
+		_sphere_terrain.enable_colliders = false
 		_sphere_terrain.setup(_sphere_sampler, _sphere_origin)
 		_sphere_terrain.update_lod(Vector3.ZERO, true)
 		_rebuild_sphere_beacons(is_scrapaltai)
@@ -2486,8 +2496,8 @@ func configure_planet_3d(planet_id: String) -> void:
 	if _player_node != null:
 		_player_node.position = Vector3(0.0, 0.5, 0.0)
 		_player_node.velocity = Vector3.ZERO
-	if _camera_rig != null and _player_node != null:
-		_camera_rig.position = _player_node.position
+		_player_node.reset_physics_interpolation()
+	_update_camera_settings(true)
 
 	_rebuild_planet_sites_list()
 	_update_planet_panel_ui()
@@ -2529,8 +2539,8 @@ func teleport_to_site_3d(site: Dictionary) -> void:
 	if _player_node != null:
 		_player_node.position = Vector3(0.0, 0.5, 0.0)
 		_player_node.velocity = Vector3.ZERO
-		if _camera_rig != null:
-			_camera_rig.position = _player_node.position
+		_player_node.reset_physics_interpolation()
+		_update_camera_settings(true)
 	_apply_planet_atmosphere(0.0, true)
 	_update_planet_panel_ui()
 
@@ -2660,9 +2670,9 @@ func teleport_altitude_3d(alt_m: float) -> void:
 		return
 	_player_node.position.y = maxf(0.2, alt_m)
 	_player_node.velocity = Vector3.ZERO
+	_player_node.reset_physics_interpolation()
 	toggle_flight_mode(alt_m > 10.0)
-	if _camera_rig != null:
-		_camera_rig.position = _player_node.position
+	_update_camera_settings(true)
 	_apply_planet_atmosphere(alt_m)
 	_update_planet_panel_ui()
 

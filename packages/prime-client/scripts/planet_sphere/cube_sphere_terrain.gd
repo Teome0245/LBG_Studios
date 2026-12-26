@@ -13,7 +13,7 @@ const SPLIT_FACTOR: float = 1.15
 const MERGE_FACTOR: float = 1.55
 const COLLIDER_MAX_DIST_M: float = 150.0
 const COLLIDER_MIN_DEPTH: int = 8
-const MAX_BUILDS_PER_FRAME: int = 3
+const MAX_BUILDS_PER_FRAME: int = 1
 
 # 6 faces : [normal, u_axis, v_axis]
 const CUBE_FACES: Array[Array] = [
@@ -59,6 +59,7 @@ var _roots: Array[QuadNode] = []
 var _face_flip_winding: Array[bool] = []
 var _build_queue: Array[QuadNode] = []
 var _active_leaves: Array[QuadNode] = []
+var enable_colliders: bool = true
 
 
 func _init() -> void:
@@ -208,7 +209,7 @@ func update_lod(focus_local_pos: Vector3, force_sync: bool = false) -> void:
 		if leaf.mesh_inst != null:
 			leaf.mesh_inst.position = local_pos
 		var dist: float = local_pos.distance_to(focus_local_pos)
-		var need_collider: bool = leaf.depth >= COLLIDER_MIN_DEPTH and (dist - leaf.arc_m * 0.72) <= COLLIDER_MAX_DIST_M
+		var need_collider: bool = enable_colliders and leaf.depth >= COLLIDER_MIN_DEPTH and (dist - leaf.arc_m * 0.72) <= COLLIDER_MAX_DIST_M
 		if need_collider and leaf.body == null:
 			_attach_collider(leaf)
 		elif not need_collider and leaf.body != null:
@@ -326,7 +327,7 @@ func _build_patch(node: QuadNode) -> void:
 			colors[idx] = _sampler.sample_color(d, heights[idx], slope)
 
 	# Surface 0 : grille principale du terrain
-	var keep_collider_tris: bool = node.depth >= COLLIDER_MIN_DEPTH
+	var keep_collider_tris: bool = enable_colliders and node.depth >= COLLIDER_MIN_DEPTH
 	var col_tris := PackedVector3Array()
 	if keep_collider_tris:
 		col_tris.resize(res * res * 6)
