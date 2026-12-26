@@ -290,18 +290,7 @@ func _setup_desert_environment() -> void:
 	_terrain_root.name = "TerrainEnvironment"
 	_world_root.add_child(_terrain_root)
 
-	# Collision plate locale invisible (640x640 m) pour le sol instantané de Lost Heaven
-	var body := StaticBody3D.new()
-	body.name = "GroundStaticBody"
-	var col_shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(640.0, 1.0, 640.0)
-	col_shape.shape = box
-	col_shape.position = Vector3(0.0, -0.5, 0.0)
-	body.add_child(col_shape)
-	_terrain_root.add_child(body)
-
-	# Sphère géante CDLOD unifiée (remplace l'ancien MainSandPlane blanc plat)
+	# Sphère géante CDLOD unifiée (remplace l'ancien MainSandPlane blanc plat et le faux collider plat 640x640)
 	_sphere_origin = _SphereOrigin64Script.new()
 	_sphere_sampler = _TerrainSamplerScript.new()
 	_sphere_pivot = Node3D.new()
@@ -407,6 +396,7 @@ func _setup_desert_environment() -> void:
 	rock_mat.albedo_color = Color(0.58, 0.40, 0.28)
 	rock_mat.roughness = 0.96
 
+	var mesas: Array[MeshInstance3D] = []
 	for i in range(mesa_positions.size()):
 		var mesa := MeshInstance3D.new()
 		mesa.name = "Mesa_%d" % i
@@ -419,8 +409,13 @@ func _setup_desert_environment() -> void:
 		mesa.material_override = rock_mat
 		_terrain_root.add_child(mesa)
 		_lh_plaza_nodes.append(mesa)
+		mesas.append(mesa)
 
 	configure_planet_3d("scrapaltai")
+	# Coller les mesas sur la vraie courbure/relief sphérique (fondation enfoncée)
+	for m in mesas:
+		var m_h: float = (m.mesh as CylinderMesh).height
+		m.position.y = sample_ground_y_local(m.position.x, m.position.z) + m_h * 0.35
 	_build_planet_panel()
 
 
@@ -500,21 +495,24 @@ func _spawn_swg_building(b: Dictionary, mat_adobe: Material, mat_dome: Material,
 
 	# Conversion en coordonnées relatives au centre de Lost Heaven
 	# Core3: +X=Est, +Z=Nord -> Godot 3D: +X=Est, -Z=Nord
-	var pos_3d := Vector3(bx - LH_ANCHOR_X, 0.0, -(bz - LH_ANCHOR_Z))
-	if pos_3d.length() > 1800.0:
+	var lx := bx - LH_ANCHOR_X
+	var lz := -(bz - LH_ANCHOR_Z)
+	if Vector2(lx, lz).length() > 1600.0:
 		return
+	var gy := sample_ground_y_local(lx, lz)
+	var pos_3d := Vector3(lx, gy, lz)
 
 	var b_node := Node3D.new()
 	b_node.name = "Building_%s" % bid.replace("poi:", "")
 	b_node.position = pos_3d
 	_city_root.add_child(b_node)
 
-	# Socle de fondation en dalle surélevée
+	# Socle de fondation profond (-1.6 .. +0.1 m) : aucun coin ne flotte sur la courbure
 	var slab := MeshInstance3D.new()
 	var slab_box := BoxMesh.new()
-	slab_box.size = Vector3(size_m * 0.92, 0.4, size_m * 0.92)
+	slab_box.size = Vector3(size_m * 0.92, 1.7, size_m * 0.92)
 	slab.mesh = slab_box
-	slab.position = Vector3(0.0, 0.2, 0.0)
+	slab.position = Vector3(0.0, -0.75, 0.0)
 	slab.material_override = mat_metal
 	b_node.add_child(slab)
 
@@ -833,8 +831,14 @@ func _spawn_perimeter_fence(mat_adobe: Material, mat_metal: Material) -> void:
 			var p1: Dictionary = pts[i]
 			var p2: Dictionary = pts[(i + 1) % pts.size()] # Bouclage
 
-			var v1 := Vector3(float(p1.get("x", 0.0)) - LH_ANCHOR_X, 0.0, -(float(p1.get("z", 0.0)) - LH_ANCHOR_Z))
-			var v2 := Vector3(float(p2.get("x", 0.0)) - LH_ANCHOR_X, 0.0, -(float(p2.get("z", 0.0)) - LH_ANCHOR_Z))
+			var x1 := float(p1.get("x", 0.0)) - LH_ANCHOR_X
+			var z1 := -(float(p1.get("z", 0.0)) - LH_ANCHOR_Z)
+			var x2 := float(p2.get("x", 0.0)) - LH_ANCHOR_X
+			var z2 := -(float(p2.get("z", 0.0)) - LH_ANCHOR_Z)
+			var y1 := sample_ground_y_local(x1, z1)
+			var y2 := sample_ground_y_local(x2, z2)
+			var v1 := Vector3(x1, y1, z1)
+			var v2 := Vector3(x2, y2, z2)
 
 			var mid := (v1 + v2) * 0.5
 			var dist := v1.distance_to(v2)
@@ -845,7 +849,7 @@ func _spawn_perimeter_fence(mat_adobe: Material, mat_metal: Material) -> void:
 			var seg_rot_y := atan2(diff_seg.x, diff_seg.z)
 
 			if i in gate_indices:
-				# Arche monumentale de porte ouverte (passage entièrement dégagé)
+				# Arche monumentale de porte ouverte (poteaux enfoncés dans le sol)
 				var gate_arch := Node3D.new()
 				gate_arch.position = mid
 				gate_arch.rotation.y = seg_rot_y
@@ -856,9 +860,9 @@ func _spawn_perimeter_fence(mat_adobe: Material, mat_metal: Material) -> void:
 					var pcyl := CylinderMesh.new()
 					pcyl.top_radius = 1.0
 					pcyl.bottom_radius = 1.2
-					pcyl.height = 6.0
+					pcyl.height = 7.5
 					post.mesh = pcyl
-					post.position = Vector3(offset_x, 3.0, 0.0)
+					post.position = Vector3(offset_x, 2.25, 0.0)
 					post.material_override = mat_metal
 					gate_arch.add_child(post)
 
@@ -874,12 +878,12 @@ func _spawn_perimeter_fence(mat_adobe: Material, mat_metal: Material) -> void:
 				fence_root.add_child(gate_arch)
 				continue
 
-			# Segment de rempart SWG Tatooine (hauteur mesurée de 3.8m, laissant respirer l'horizon)
+			# Segment de rempart SWG Tatooine avec fondation de 1.5 m enfoncée dans le sol
 			var wall_seg := MeshInstance3D.new()
 			var w_box := BoxMesh.new()
-			w_box.size = Vector3(2.4, 3.8, dist)
+			w_box.size = Vector3(2.4, 5.3, dist)
 			wall_seg.mesh = w_box
-			wall_seg.position = Vector3(mid.x, 1.9, mid.z)
+			wall_seg.position = Vector3(mid.x, mid.y + 1.15, mid.z)
 			wall_seg.rotation.y = seg_rot_y
 			wall_seg.material_override = mat_adobe
 			fence_root.add_child(wall_seg)
@@ -888,21 +892,21 @@ func _spawn_perimeter_fence(mat_adobe: Material, mat_metal: Material) -> void:
 			var w_body := StaticBody3D.new()
 			var w_col := CollisionShape3D.new()
 			var w_cbox := BoxShape3D.new()
-			w_cbox.size = Vector3(2.4, 4.5, dist)
+			w_cbox.size = Vector3(2.4, 5.3, dist)
 			w_col.shape = w_cbox
-			w_body.position = Vector3(mid.x, 2.25, mid.z)
+			w_body.position = Vector3(mid.x, mid.y + 1.15, mid.z)
 			w_body.rotation.y = seg_rot_y
 			w_body.add_child(w_col)
 			fence_root.add_child(w_body)
 
-			# Bastion / Tourelle d'angle cylindrique
+			# Bastion / Tourelle d'angle cylindrique ancré dans le sol
 			var bastion := MeshInstance3D.new()
 			var b_cyl := CylinderMesh.new()
 			b_cyl.top_radius = 1.6
 			b_cyl.bottom_radius = 2.0
-			b_cyl.height = 4.8
+			b_cyl.height = 6.3
 			bastion.mesh = b_cyl
-			bastion.position = Vector3(v1.x, 2.4, v1.z)
+			bastion.position = Vector3(v1.x, y1 + 1.65, v1.z)
 			bastion.material_override = mat_metal
 			fence_root.add_child(bastion)
 		break
@@ -942,20 +946,27 @@ func _spawn_streets_and_paths() -> void:
 		for i in range(pts.size() - 1):
 			var p1: Dictionary = pts[i]
 			var p2: Dictionary = pts[i + 1]
-			var v1 := Vector3(float(p1.get("x", 0.0)) - LH_ANCHOR_X, 0.03, -(float(p1.get("z", 0.0)) - LH_ANCHOR_Z))
-			var v2 := Vector3(float(p2.get("x", 0.0)) - LH_ANCHOR_X, 0.03, -(float(p2.get("z", 0.0)) - LH_ANCHOR_Z))
+			var x1 := float(p1.get("x", 0.0)) - LH_ANCHOR_X
+			var z1 := -(float(p1.get("z", 0.0)) - LH_ANCHOR_Z)
+			var x2 := float(p2.get("x", 0.0)) - LH_ANCHOR_X
+			var z2 := -(float(p2.get("z", 0.0)) - LH_ANCHOR_Z)
+			var y1 := sample_ground_y_local(x1, z1)
+			var y2 := sample_ground_y_local(x2, z2)
+			var v1 := Vector3(x1, y1, z1)
+			var v2 := Vector3(x2, y2, z2)
+			var horiz_dist := Vector2(x2 - x1, z2 - z1).length()
 			var dist := v1.distance_to(v2)
 			if dist <= 0.2 or dist > 200.0:
 				continue
 
-			var mid := (v1 + v2) * 0.5
+			var mid := Vector3((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 0.05, (z1 + z2) * 0.5)
 			var r_box := BoxMesh.new()
-			r_box.size = Vector3(8.0, 0.06, dist)
+			r_box.size = Vector3(8.0, 0.14, dist)
 			var road_mesh := MeshInstance3D.new()
 			road_mesh.mesh = r_box
 			road_mesh.position = mid
-			var diff := (v2 - v1).normalized()
-			road_mesh.rotation.y = atan2(diff.x, diff.z)
+			var diff := Vector3(x2 - x1, 0.0, z2 - z1).normalized()
+			road_mesh.rotation = Vector3(-atan2(y2 - y1, maxf(0.001, horiz_dist)), atan2(diff.x, diff.z), 0.0)
 			road_mesh.material_override = road_mat
 			streets_root.add_child(road_mesh)
 
@@ -987,10 +998,12 @@ func _spawn_swg_props(mat_adobe: Material, mat_metal: Material, mat_banner: Mate
 		var kind := str(p.get("kind", ""))
 		var px := float(p.get("x", 0.0))
 		var pz := float(p.get("z", 0.0))
-		var p_pos := Vector3(px - LH_ANCHOR_X, 0.0, -(pz - LH_ANCHOR_Z))
+		var lx := px - LH_ANCHOR_X
+		var lz := -(pz - LH_ANCHOR_Z)
+		var p_pos := Vector3(lx, sample_ground_y_local(lx, lz), lz)
 
 		# Ignorer les props trop lointains (> 400m du centre)
-		if p_pos.length() > 400.0 and not ("lh_" in pid):
+		if Vector2(lx, lz).length() > 400.0 and not ("lh_" in pid):
 			continue
 
 		match kind:
@@ -1251,7 +1264,7 @@ func set_player_world_position(world_x: float, world_z: float) -> void:
 		return
 	var lx := world_x - LH_ANCHOR_X
 	var lz := -(world_z - LH_ANCHOR_Z)
-	_player_node.position = Vector3(lx, 0.0, lz)
+	_player_node.position = Vector3(lx, sample_ground_y_local(lx, lz) + 0.12, lz)
 	if _camera_rig != null:
 		_camera_rig.position = _player_node.position
 
@@ -1322,7 +1335,8 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
 		input_dir.x += 1.0
 
-	if not is_flight_mode and Input.is_physical_key_pressed(KEY_SPACE) and _player_node.is_on_floor():
+	var ground_y_now: float = sample_ground_y_local(_player_node.position.x, _player_node.position.z)
+	if not is_flight_mode and Input.is_physical_key_pressed(KEY_SPACE) and (_player_node.is_on_floor() or absf(_player_node.position.y - ground_y_now) < 0.18):
 		_player_node.velocity.y = jump_velocity
 
 	if input_dir != Vector2.ZERO:
@@ -1423,6 +1437,12 @@ func _physics_process(delta: float) -> void:
 			_apply_avatar_idle_pose(_idle_timer)
 
 	_player_node.move_and_slide()
+	if not is_flight_mode:
+		var post_gy: float = sample_ground_y_local(_player_node.position.x, _player_node.position.z)
+		if _player_node.position.y < post_gy:
+			_player_node.position.y = post_gy
+			if _player_node.velocity.y < 0.0:
+				_player_node.velocity.y = 0.0
 	player_moved_3d.emit(_player_node.position)
 	_camera_rig.position = _camera_rig.position.lerp(_player_node.position, delta * 12.0)
 
@@ -1569,13 +1589,15 @@ func _handle_left_click(screen_pos: Vector2) -> void:
 	var dir := _camera.project_ray_normal(screen_pos)
 
 	if abs(dir.y) > 0.0001:
-		var t := -from.y / dir.y
+		var plane_y: float = _player_node.position.y if _player_node != null else 0.0
+		var t := (plane_y - from.y) / dir.y
 		if t > 0.0:
 			var hit_pos := from + dir * t
+			hit_pos.y = sample_ground_y_local(hit_pos.x, hit_pos.z)
 			click_target_pos = hit_pos
 			is_click_moving = true
 			if _target_marker != null:
-				_target_marker.position = Vector3(hit_pos.x, 0.08, hit_pos.z)
+				_target_marker.position = Vector3(hit_pos.x, hit_pos.y + 0.08, hit_pos.z)
 				_target_marker.visible = true
 			# Aligner immédiatement l'orientation de l'avatar vers le point de destination
 			if _player_mesh != null and _player_node != null:
@@ -1593,9 +1615,11 @@ func _handle_right_click(screen_pos: Vector2) -> void:
 	var dir := _camera.project_ray_normal(screen_pos)
 	var hit_pos := Vector3.ZERO
 	if abs(dir.y) > 0.0001:
-		var t := -from.y / dir.y
+		var plane_y: float = _player_node.position.y if _player_node != null else 0.0
+		var t := (plane_y - from.y) / dir.y
 		if t > 0.0:
 			hit_pos = from + dir * t
+			hit_pos.y = sample_ground_y_local(hit_pos.x, hit_pos.z)
 	# Émission vers main.gd pour ouvrir le menu radial SWG
 	terrain_right_clicked_3d.emit(screen_pos, hit_pos)
 
@@ -1781,7 +1805,9 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		if oid <= 0 or oid == local_possessed_id:
 			continue
 		var world_pos: Vector3 = e_node.get_world_pos_3d() if e_node.has_method("get_world_pos_3d") else (e_node.get("core3_pos") if e_node.get("core3_pos") != null else Vector3.ZERO)
-		var pos_3d := Vector3(world_pos.x - LH_ANCHOR_X, 0.0, -(world_pos.z - LH_ANCHOR_Z))
+		var lx_e: float = world_pos.x - LH_ANCHOR_X
+		var lz_e: float = -(world_pos.z - LH_ANCHOR_Z)
+		var pos_3d := Vector3(lx_e, sample_ground_y_local(lx_e, lz_e), lz_e)
 		var dist := pos_3d.distance_to(ref_pos)
 		if dist > ENTITY_3D_SYNC_RADIUS_M:
 			continue
@@ -1930,13 +1956,19 @@ func set_emergent_buildings_3d(structures: Array) -> void:
 			continue
 		var wx: float = float(st.get("pos_x", 0.0))
 		var wz: float = float(st.get("pos_z", 0.0))
-		var p3 := Vector3(wx - LH_ANCHOR_X, 0.0, -(wz - LH_ANCHOR_Z))
+		var lx_b: float = wx - LH_ANCHOR_X
+		var lz_b: float = -(wz - LH_ANCHOR_Z)
+		var p3 := Vector3(lx_b, sample_ground_y_local(lx_b, lz_b), lz_b)
 		var stype: String = str(st.get("struct_type", "adobe_house"))
 
 		var root := Node3D.new()
 		root.name = "Bldg_%s" % stype
 		root.position = p3
 		root.rotation.y = fmod(absf(wx * 0.031 + wz * 0.017), TAU)
+		# Fondation légère (-0.9 .. +0.1 m) pour éviter tout jour sous les bâtiments émergents
+		var plinth := BoxMesh.new()
+		plinth.size = Vector3(8.2, 1.0, 6.2)
+		_add_emergent_part(root, plinth, m_metal, Vector3(0.0, -0.4, 0.0))
 
 		match stype:
 			"craft_workshop":
@@ -2111,7 +2143,9 @@ func _stamp_sand_track(pos: Vector3, heading_yaw: float, surface: String) -> voi
 	_track_left_foot = not _track_left_foot
 
 	var right_vec := Vector3(cos(heading_yaw), 0.0, -sin(heading_yaw))
-	var track_pos := Vector3(pos.x, 0.028, pos.z) + right_vec * (0.14 * side_sign)
+	var tx: float = pos.x + right_vec.x * (0.14 * side_sign)
+	var tz: float = pos.z + right_vec.z * (0.14 * side_sign)
+	var track_pos := Vector3(tx, sample_ground_y_local(tx, tz) + 0.05, tz)
 	var basis := Basis(Vector3.UP, heading_yaw)
 	var xf := Transform3D(basis, track_pos)
 	var col := Color(0.40, 0.28, 0.16, 0.44) if surface == "sand" else Color(0.48, 0.36, 0.24, 0.28)
@@ -2192,6 +2226,17 @@ func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vecto
 		root.add_child(lbl)
 
 	return root
+
+
+func sample_ground_y_local(lx: float, lz: float) -> float:
+	if _sphere_sampler == null or _sphere_pivot == null:
+		return 0.0
+	var r_anchor: float = _sphere_planet_radius + _sphere_anchor_h
+	var v_world := Vector3(lx, r_anchor, lz)
+	var unit_dir: Vector3 = (_sphere_anchor_basis * v_world).normalized()
+	var r_surf: float = _sphere_planet_radius + _sphere_sampler.sample_height(unit_dir)
+	var sq: float = maxf(0.0, r_surf * r_surf - lx * lx - lz * lz)
+	return sqrt(sq) - r_anchor + _sphere_pivot.position.y
 
 
 func get_entity_3d_count() -> int:

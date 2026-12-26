@@ -85,6 +85,28 @@ func _init() -> void:
 		_fail("WorldGround3D doit démarrer sur Scrapaltaï avec LostHeavenCity3D visible")
 		return
 
+	# Collage exact sur la courbure sphérique (zéro bâtiment/PNJ/trace à Y=0 à 500 m)
+	var y0: float = wg.sample_ground_y_local(0.0, 0.0)
+	if absf(y0 + 0.04) >= 0.05:
+		_fail("sample_ground_y_local(0, 0) attendu ≈ -0.04, obtenu %f" % y0)
+		return
+	var y500: float = wg.sample_ground_y_local(500.0, 0.0)
+	if y500 >= -5.5 or y500 <= -7.0:
+		_fail("sample_ground_y_local(500, 0) hors plage courbure (-7.0..-5.5) : %f" % y500)
+		return
+	var far_bldg_checked: int = 0
+	for ch in wg._city_root.get_children():
+		if ch.name.begins_with("Building_") and ch is Node3D:
+			var bp: Vector3 = (ch as Node3D).position
+			if Vector2(bp.x, bp.z).length() > 250.0:
+				far_bldg_checked += 1
+				if absf(bp.y) < 0.5:
+					_fail("Bâtiment lointain %s encore collé à Y=0 (%s)" % [ch.name, str(bp)])
+					return
+	if far_bldg_checked == 0:
+		_fail("Aucun bâtiment lointain (>250 m) trouvé dans LostHeavenCity3D")
+		return
+
 	wg.configure_planet_3d("khar_zuun")
 	if wg.get_current_planet_id() != "khar_zuun" or wg._city_root.visible or not wg._arrival_pad.visible:
 		_fail("Switch vers Khar'Zuun doit masquer Lost Heaven et afficher la plateforme d'arrivée")

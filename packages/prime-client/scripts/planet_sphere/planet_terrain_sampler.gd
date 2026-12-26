@@ -5,8 +5,10 @@ class_name PlanetTerrainSampler
 const PlanetMathRef := preload("res://scripts/planet_sphere/planet_math.gd")
 const PlanetCatalogRef := preload("res://scripts/planet_sphere/planet_catalog.gd")
 
-const SETTLEMENT_FLAT_INNER_M: float = 320.0
-const SETTLEMENT_FLAT_OUTER_M: float = 650.0
+const SETTLEMENT_FLAT_INNER_M: float = 420.0
+const SETTLEMENT_FLAT_OUTER_M: float = 800.0
+const HUB_FLAT_INNER_M: float = 850.0
+const HUB_FLAT_OUTER_M: float = 1350.0
 
 var planet_id: String = "scrapaltai"
 var planet_radius_m: float = PlanetMathRef.PLANET_RADIUS_M
@@ -127,19 +129,26 @@ func _load_settlements_from_list(items: Array) -> void:
 		if not (item is Dictionary):
 			continue
 		var s: Dictionary = (item as Dictionary).duplicate()
+		var sid: String = str(s.get("id", ""))
+		var role: String = str(s.get("role", ""))
 		var wx: float = float(s.get("x", 0.0))
 		var wz: float = float(s.get("z", 0.0))
 		var dir: Vector3 = PlanetMathRef.world_xz_to_sphere_dir(wx, wz)
 		var base_h: float = _sample_raw_height(dir)
 		var min_pad: float = 18.0
 		var pad_h: float = clampf(base_h * 0.65, min_pad, 110.0)
+		var is_major: bool = (sid == "city:lost_heaven" or role == "hub_joueur" or role == "capital")
+		var inner_m: float = HUB_FLAT_INNER_M if is_major else SETTLEMENT_FLAT_INNER_M
+		var outer_m: float = HUB_FLAT_OUTER_M if is_major else SETTLEMENT_FLAT_OUTER_M
 		s["unit_dir"] = dir
 		s["pad_height_m"] = pad_h
 		_settlements.append(s)
 		_settlement_pads.append({
 			"dir": dir,
 			"height_m": pad_h,
-			"id": str(s.get("id", "")),
+			"id": sid,
+			"cos_inner": cos(inner_m / planet_radius_m),
+			"cos_outer": cos(outer_m / planet_radius_m),
 		})
 
 
@@ -224,11 +233,13 @@ func sample_height(unit_dir: Vector3) -> float:
 	for pad in _settlement_pads:
 		var p_dir: Vector3 = pad["dir"]
 		var cos_a: float = d.dot(p_dir)
-		if cos_a > _cos_outer:
+		var p_cos_outer: float = float(pad.get("cos_outer", _cos_outer))
+		var p_cos_inner: float = float(pad.get("cos_inner", _cos_inner))
+		if cos_a > p_cos_outer:
 			var pad_h: float = float(pad["height_m"])
-			if cos_a >= _cos_inner:
+			if cos_a >= p_cos_inner:
 				return pad_h
-			var t: float = clampf((cos_a - _cos_outer) / maxf(1e-8, _cos_inner - _cos_outer), 0.0, 1.0)
+			var t: float = clampf((cos_a - p_cos_outer) / maxf(1e-8, p_cos_inner - p_cos_outer), 0.0, 1.0)
 			var smooth_t: float = t * t * (3.0 - 2.0 * t)
 			h = lerpf(h, pad_h, smooth_t)
 	return h
