@@ -40,6 +40,7 @@ L'exploration planétaire sépare strictement **l'autorité serveur** (`prime-hu
 Tout est recentré dans **une seule vue 3D unifiée** (`WorldGround3D`, **`[F10]`**) afin de conserver l'avatar VRM `Compagnon.vrm`, Lost Heaven 3D, les PNJ VRM et le HUD MMO sans mélange de vues :
 - **`[F10]`** (`world_ground_3d.gd`) : vue 3D unifiée avec vraie **sphère géante CDLOD** ancrée tangentiellement sous Lost Heaven (remplace l'ancien plan plat blanc surexposé, `tonemap_exposure = 0.78`), pixels d'icônes UI filtrés sur `scrapaltai_planet.jpg` (vrai désert ocre/terracotta, zéro tache verte), **2 soleils binaires et 2 lunes** visibles dans le ciel.
 - **`[F11]`** ou bouton **`🪐 Planètes 3D [F11]`** : active `[F10]` si besoin et ouvre le **panneau compact** intégré pour changer parmi les **5 planètes**, activer le **vol orbital** (`Espace` monter, `C` descendre), sauter aux paliers (`Sol / 400m / 5km / Orbite 35km`) ou aux colonies/sites.
+- **`[F8]`** : bascule directement le **Vol Orbital 3D unifié** dans `[F10]` (l'ancienne scène isolée `SpaceFlightLayer` n'est plus instanciée au démarrage ; `packages/prime-client/scripts/swg_space_flight_3d.gd` est conservé en réserve pour réutiliser cockpit PVKK, répartiteur Tri-Voie, dogfight et saut hyperspatial directement au-dessus des 5 sphères).
 - **Orientation PNJ (VRM 0.x vs VRM 1.0)** : `_vrm_is_vrm1()` inspecte l'entête JSON binaire du `.vrm` (`VRMC_vrm` = VRM 1.0 → `180°`, VRM 0.x → `0°`) pour que **tous** les avatars marchent dans le bon sens.
 
 ---

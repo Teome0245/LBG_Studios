@@ -50,7 +50,6 @@ const _SwgFactionDialogScript = preload("res://scripts/swg_faction_dialog.gd")
 const _SwgSpeciesSystemScript = preload("res://scripts/swg_species_system.gd")
 const _SwgSpeciesDialogScript = preload("res://scripts/swg_species_dialog.gd")
 const _SwgDialogBoxScript = preload("res://scripts/swg_dialog_box.gd")
-const _SwgSpaceFlightScript = preload("res://scripts/swg_space_flight_3d.gd")
 const _DefeatOverlayScript = preload("res://scripts/defeat_overlay_panel.gd")
 const _WorldGround3DScript = preload("res://scripts/world_ground_3d.gd")
 const _SwgSpellbookScript = preload("res://scripts/swg_spellbook_panel.gd")
@@ -446,13 +445,6 @@ func _ensure_swg_ui() -> void:
 		defeat_overlay.struggle_requested.connect(_on_defeat_struggle)
 		defeat_overlay.submit_requested.connect(_on_defeat_submit)
 		defeat_overlay.ransom_requested.connect(_on_defeat_ransom)
-	if swg_space_flight == null:
-		var space_layer := CanvasLayer.new()
-		space_layer.name = "SpaceFlightLayer"
-		space_layer.layer = 100
-		add_child(space_layer)
-		swg_space_flight = _SwgSpaceFlightScript.new()
-		space_layer.add_child(swg_space_flight)
 	if hud_layer and swg_quick_bar == null:
 		_setup_swg_quick_bar(hud_layer)
 	if _swg_action_http == null:
@@ -495,7 +487,6 @@ func _setup_swg_quick_bar(hud_layer: Control) -> void:
 	swg_quick_bar = panel
 
 	var buttons_info = [
-		{"label": "🚀 Espace 3D [F8]", "color": Color(0.2, 0.8, 1.0), "fn": Callable(self, "_toggle_space_flight")},
 		{"label": "✦ Sabre [F4]", "color": Color(0.3, 0.95, 0.85), "fn": Callable(self, "_toggle_lightsaber")},
 		{"label": "✨ Heal [F6]", "color": Color(0.4, 1.0, 0.5), "fn": Callable(self, "_execute_force_heal")},
 		{"label": "🐎 Monture [T]", "color": Color(0.95, 0.65, 0.25), "fn": Callable(self, "_toggle_mount")},
@@ -597,11 +588,17 @@ func _deploy_arakyd_probe() -> void:
 
 
 func _toggle_space_flight() -> void:
-	_ensure_swg_ui()
-	if swg_space_flight:
-		swg_space_flight.toggle_space_flight()
+	# Option 1 : F8 bascule directement le vol orbital unifié dans WorldGround3D ([F10]).
+	# swg_space_flight_3d.gd est conservé en réserve (briques cockpit PVKK / dogfight / hyperspace).
+	if not is_3d_mode:
+		toggle_3d_mode(true)
+	if world_ground_3d != null and world_ground_3d.has_method("toggle_flight_mode"):
+		world_ground_3d.toggle_flight_mode()
+		var active: bool = bool(world_ground_3d.get("is_flight_mode"))
+		var label := "ACTIF" if active else "OFF"
 		if swg_chat_box:
-			swg_chat_box.add_log("[color=#ffff44]🚀 Bascule Vol Spatial Jump to Lightspeed (JTL) 3D ![/color]", "spatial")
+			swg_chat_box.add_log("[color=#44ddff]🚀 Vol Orbital 3D : %s [F8] (Espace monter / C descendre)[/color]" % label, "spatial")
+		_show_toast("Vol Orbital 3D : %s [F8]" % label)
 
 
 func _execute_force_heal() -> void:
