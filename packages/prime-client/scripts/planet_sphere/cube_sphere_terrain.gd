@@ -13,7 +13,7 @@ const SPLIT_FACTOR: float = 1.15
 const MERGE_FACTOR: float = 1.55
 const COLLIDER_MAX_DIST_M: float = 150.0
 const COLLIDER_MIN_DEPTH: int = 8
-const MAX_BUILDS_PER_FRAME: int = 8
+const MAX_BUILDS_PER_FRAME: int = 3
 
 # 6 faces : [normal, u_axis, v_axis]
 const CUBE_FACES: Array[Array] = [

@@ -137,6 +137,23 @@ var _right_dragged: bool = false
 var _walk_cycle: float = 0.0
 var _idle_timer: float = 0.0
 var _is_moving: bool = false
+var _walk_blend: float = 0.0
+var _run_blend: float = 0.0
+var _air_blend: float = 0.0
+var _flight_tilt_x: float = 0.0
+var _flight_tilt_z: float = 0.0
+
+# --- Lissage caméra & frame pacing (anti micro-saccades) ---
+var _cam_yaw_cur: float = 0.0
+var _cam_pitch_cur: float = -18.0
+var _cam_zoom_cur: float = 5.5
+var _cam_pos_cur: Vector3 = Vector3.ZERO
+var _cam_initialized: bool = false
+var _last_atmo_alt: float = -99999.0
+var _last_atmo_planet: String = ""
+var _last_lod_focus: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _lod_check_accum: float = 0.0
+var _last_emitted_player_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
 
 # --- Traces persistantes dans le sable & physique par surface ---
 const MAX_SAND_TRACKS: int = 160
@@ -1265,8 +1282,7 @@ func set_player_world_position(world_x: float, world_z: float) -> void:
 	var lx := world_x - LH_ANCHOR_X
 	var lz := -(world_z - LH_ANCHOR_Z)
 	_player_node.position = Vector3(lx, sample_ground_y_local(lx, lz) + 0.12, lz)
-	if _camera_rig != null:
-		_camera_rig.position = _player_node.position
+	_update_camera_settings(true)
 
 
 func get_player_world_position() -> Vector2:
@@ -1296,18 +1312,46 @@ func set_camera_mode(mode: CameraMode) -> void:
 		if _camera != null:
 			_camera.fov = 48.0
 		camera_mode_changed.emit("Isométrique 3/4 (T4C / SWG)")
-	_update_camera_settings()
+	_update_camera_settings(true)
 
 
-func _update_camera_settings() -> void:
+func _update_camera_settings(instant: bool = false) -> void:
 	if _camera_rig == null or _spring_arm == null:
 		return
-	if _player_node != null:
-		_camera_rig.position = _player_node.position
+	if instant or not _cam_initialized:
+		_cam_yaw_cur = camera_yaw
+		_cam_pitch_cur = camera_pitch
+		_cam_zoom_cur = camera_zoom
+		if _player_node != null:
+			_cam_pos_cur = _player_node.position
+			_camera_rig.position = _cam_pos_cur
+		_camera_rig.rotation_degrees = Vector3(0.0, _cam_yaw_cur, 0.0)
+		_spring_arm.rotation_degrees = Vector3(_cam_pitch_cur, 0.0, 0.0)
+		_spring_arm.spring_length = _cam_zoom_cur
+		_cam_initialized = true
 
-	_camera_rig.rotation_degrees = Vector3(0.0, camera_yaw, 0.0)
-	_spring_arm.rotation_degrees = Vector3(camera_pitch, 0.0, 0.0)
-	_spring_arm.spring_length = camera_zoom
+
+func _process(delta: float) -> void:
+	if not visible or _camera_rig == null or _spring_arm == null:
+		return
+	var dt: float = minf(delta, 0.1)
+	if not _cam_initialized:
+		_update_camera_settings(true)
+	else:
+		var t_pos: float = 1.0 - exp(-dt * 14.0)
+		var t_rot: float = 1.0 - exp(-dt * 18.0)
+		var t_zoom: float = 1.0 - exp(-dt * 12.0)
+		if _player_node != null:
+			_cam_pos_cur = _cam_pos_cur.lerp(_player_node.position, t_pos)
+			_camera_rig.position = _cam_pos_cur
+		_cam_yaw_cur = lerpf(_cam_yaw_cur, camera_yaw, t_rot)
+		_cam_pitch_cur = lerpf(_cam_pitch_cur, camera_pitch, t_rot)
+		_cam_zoom_cur = lerpf(_cam_zoom_cur, camera_zoom, t_zoom)
+		_camera_rig.rotation_degrees = Vector3(0.0, _cam_yaw_cur, 0.0)
+		_spring_arm.rotation_degrees = Vector3(_cam_pitch_cur, 0.0, 0.0)
+		_spring_arm.spring_length = _cam_zoom_cur
+
+	_step_entities_smooth(dt)
 
 
 ## 8. Boucle Physique : Gravité, Déplacement ZQSD, Sprint, Saut et Animation
@@ -1381,17 +1425,22 @@ func _physics_process(delta: float) -> void:
 			climb += 1.0
 		if Input.is_key_pressed(KEY_C):
 			climb -= 1.0
-		_player_node.velocity = move_vec * f_speed + Vector3(0.0, climb * f_speed * 0.75, 0.0)
+		var target_vel: Vector3 = move_vec * f_speed + Vector3(0.0, climb * f_speed * 0.75, 0.0)
+		var t_vel: float = 1.0 - exp(-delta * 6.5)
+		_player_node.velocity = _player_node.velocity.lerp(target_vel, t_vel)
 		_player_node.position += _player_node.velocity * delta
 		if _player_node.position.y < 1.2:
 			_player_node.position.y = 1.2
+			if _player_node.velocity.y < 0.0:
+				_player_node.velocity.y = 0.0
+		var f_horiz: float = Vector2(_player_node.velocity.x, _player_node.velocity.z).length()
 		if move_vec != Vector3.ZERO:
 			var t_ang := atan2(-move_vec.x, -move_vec.z)
-			_player_mesh.rotation.y = lerp_angle(_player_mesh.rotation.y, t_ang, delta * 14.0)
+			_player_mesh.rotation.y = lerp_angle(_player_mesh.rotation.y, t_ang, 1.0 - exp(-delta * 12.0))
+		_apply_avatar_blended_pose(delta, f_horiz, maxf(1.0, f_speed), is_sprinting, true)
 		if _camera != null:
 			_camera.near = clampf(maxf(0.0, _player_node.position.y) * 0.015, 0.25, 250.0)
 			_camera.far = maxf(65000.0, maxf(0.0, _player_node.position.y) + 65000.0)
-		_camera_rig.position = _camera_rig.position.lerp(_player_node.position, minf(1.0, delta * 14.0))
 		_update_unified_sphere_and_sky(delta)
 		return
 
@@ -1399,24 +1448,18 @@ func _physics_process(delta: float) -> void:
 		_camera.near = 0.25
 		_camera.far = 65000.0
 
+	var t_accel: float = 1.0 - exp(-delta * maxf(4.0, accel))
+	var t_decel: float = 1.0 - exp(-delta * maxf(4.0, decel))
 	if move_vec != Vector3.ZERO:
 		_is_moving = true
-		_player_node.velocity.x = move_toward(_player_node.velocity.x, move_vec.x * eff_speed, eff_speed * delta * accel)
-		_player_node.velocity.z = move_toward(_player_node.velocity.z, move_vec.z * eff_speed, eff_speed * delta * accel)
+		_player_node.velocity.x = lerpf(_player_node.velocity.x, move_vec.x * eff_speed, t_accel)
+		_player_node.velocity.z = lerpf(_player_node.velocity.z, move_vec.z * eff_speed, t_accel)
 
 		# Orientation rigoureuse face à la destination de marche (vers l'avant)
 		var target_angle := atan2(-move_vec.x, -move_vec.z)
-		_player_mesh.rotation.y = lerp_angle(_player_mesh.rotation.y, target_angle, delta * 14.0)
+		_player_mesh.rotation.y = lerp_angle(_player_mesh.rotation.y, target_angle, 1.0 - exp(-delta * 14.0))
 
-		_walk_cycle += delta * (14.0 if is_sprinting else 9.5)
-
-		# Animation dynamique de l'avatar du Compagnon (foulée et rebond)
-		if _vrm_avatar != null:
-			_vrm_avatar.position.y = abs(sin(_walk_cycle * 2.0)) * 0.05
-			_vrm_avatar.rotation.z = sin(_walk_cycle) * 0.035
-			_apply_avatar_walk_pose(_walk_cycle)
-
-		if _player_node.is_on_floor():
+		if _player_node.is_on_floor() or absf(_player_node.position.y - ground_y_now) < 0.22:
 			var flat_now := Vector2(_player_node.position.x, _player_node.position.z)
 			var flat_last := Vector2(_last_track_pos.x, _last_track_pos.z)
 			if not _has_last_track_pos or flat_now.distance_to(flat_last) >= TRACK_STEP_DIST:
@@ -1427,14 +1470,12 @@ func _physics_process(delta: float) -> void:
 				player_footstep_3d.emit(surface, is_sprinting)
 	else:
 		_is_moving = false
-		_idle_timer += delta
-		_player_node.velocity.x = move_toward(_player_node.velocity.x, 0.0, eff_speed * delta * decel)
-		_player_node.velocity.z = move_toward(_player_node.velocity.z, 0.0, eff_speed * delta * decel)
+		_player_node.velocity.x = lerpf(_player_node.velocity.x, 0.0, t_decel)
+		_player_node.velocity.z = lerpf(_player_node.velocity.z, 0.0, t_decel)
 
-		if _vrm_avatar != null:
-			_vrm_avatar.position.y = lerp(_vrm_avatar.position.y, sin(_idle_timer * 1.6) * 0.012, delta * 6.0)
-			_vrm_avatar.rotation.z = lerp(_vrm_avatar.rotation.z, 0.0, delta * 8.0)
-			_apply_avatar_idle_pose(_idle_timer)
+	var in_air: bool = not _player_node.is_on_floor() and absf(_player_node.position.y - ground_y_now) >= 0.22
+	var horiz_spd: float = Vector2(_player_node.velocity.x, _player_node.velocity.z).length()
+	_apply_avatar_blended_pose(delta, horiz_spd, maxf(1.0, eff_speed), is_sprinting, in_air)
 
 	_player_node.move_and_slide()
 	if not is_flight_mode:
@@ -1443,13 +1484,72 @@ func _physics_process(delta: float) -> void:
 			_player_node.position.y = post_gy
 			if _player_node.velocity.y < 0.0:
 				_player_node.velocity.y = 0.0
-	player_moved_3d.emit(_player_node.position)
-	_camera_rig.position = _camera_rig.position.lerp(_player_node.position, delta * 12.0)
+	if _player_node.position.distance_squared_to(_last_emitted_player_pos) > 0.0004:
+		_last_emitted_player_pos = _player_node.position
+		player_moved_3d.emit(_player_node.position)
 
 	_update_unified_sphere_and_sky(delta)
 
 	if _dust_particles != null:
 		_dust_particles.position = _player_node.position
+
+
+## Pose procédurale unifiée avec blend continu Idle ↔ Marche ↔ Sprint ↔ Air/Vol
+func _apply_avatar_blended_pose(delta: float, horiz_speed: float, max_walk: float, is_sprinting: bool, in_air: bool) -> void:
+	_idle_timer += delta
+	var target_walk: float = clampf(horiz_speed / maxf(1.0, max_walk), 0.0, 1.0) if not in_air else 0.0
+	var target_run: float = target_walk if (is_sprinting and not in_air) else 0.0
+	var target_air: float = 1.0 if in_air else 0.0
+	var tb: float = 1.0 - exp(-delta * 10.0)
+	_walk_blend = lerpf(_walk_blend, target_walk, tb)
+	_run_blend = lerpf(_run_blend, target_run, tb)
+	_air_blend = lerpf(_air_blend, target_air, 1.0 - exp(-delta * 8.0))
+	_walk_cycle += delta * lerpf(8.5, 13.5, _run_blend) * maxf(0.15, _walk_blend)
+
+	if _vrm_avatar != null:
+		var walk_bob: float = absf(sin(_walk_cycle * 2.0)) * 0.055 * _walk_blend
+		var idle_bob: float = sin(_idle_timer * 1.6) * 0.012 * (1.0 - _walk_blend) * (1.0 - _air_blend)
+		_vrm_avatar.position.y = lerpf(_vrm_avatar.position.y, walk_bob + idle_bob, 1.0 - exp(-delta * 12.0))
+		var target_tilt_x: float = lerpf(0.0, -0.22, _air_blend * clampf(horiz_speed / 25.0, 0.0, 1.0))
+		var target_tilt_z: float = sin(_walk_cycle) * 0.032 * _walk_blend
+		_flight_tilt_x = lerpf(_flight_tilt_x, target_tilt_x, 1.0 - exp(-delta * 8.0))
+		_flight_tilt_z = lerpf(_flight_tilt_z, target_tilt_z, 1.0 - exp(-delta * 10.0))
+		_vrm_avatar.rotation.x = _flight_tilt_x
+		_vrm_avatar.rotation.z = _flight_tilt_z
+
+	if _vrm_skeleton == null:
+		return
+	var breathe := sin(_idle_timer * 1.8) * 0.025
+	var arm_amp: float = lerpf(0.42, 0.62, _run_blend) * _walk_blend
+	var leg_amp: float = lerpf(0.50, 0.72, _run_blend) * _walk_blend
+	var arm_sw := sin(_walk_cycle) * arm_amp
+	var leg_sw := sin(_walk_cycle) * leg_amp
+	var air_arm_back := deg_to_rad(18.0) * _air_blend
+
+	if _bone_l_arm >= 0:
+		var q_l := Quaternion(Vector3(0, 0, 1), -deg_to_rad(70.0 + breathe * 36.0 * (1.0 - _walk_blend))) * Quaternion(Vector3(1, 0, 0), arm_sw + air_arm_back)
+		_vrm_skeleton.set_bone_pose_rotation(_bone_l_arm, q_l)
+	if _bone_r_arm >= 0:
+		var q_r := Quaternion(Vector3(0, 0, 1), deg_to_rad(70.0 + breathe * 36.0 * (1.0 - _walk_blend))) * Quaternion(Vector3(1, 0, 0), -arm_sw + air_arm_back)
+		_vrm_skeleton.set_bone_pose_rotation(_bone_r_arm, q_r)
+	if _bone_l_forearm >= 0:
+		var fa_l: float = deg_to_rad(lerpf(12.0, 28.0, _walk_blend)) + absf(arm_sw) * 0.22
+		_vrm_skeleton.set_bone_pose_rotation(_bone_l_forearm, Quaternion(Vector3(1, 0, 0), fa_l))
+	if _bone_r_forearm >= 0:
+		var fa_r: float = deg_to_rad(lerpf(12.0, 28.0, _walk_blend)) + absf(arm_sw) * 0.22
+		_vrm_skeleton.set_bone_pose_rotation(_bone_r_forearm, Quaternion(Vector3(1, 0, 0), fa_r))
+	if _bone_l_leg >= 0:
+		_vrm_skeleton.set_bone_pose_rotation(_bone_l_leg, Quaternion(Vector3(1, 0, 0), -leg_sw + deg_to_rad(10.0) * _air_blend))
+	if _bone_r_leg >= 0:
+		_vrm_skeleton.set_bone_pose_rotation(_bone_r_leg, Quaternion(Vector3(1, 0, 0), leg_sw + deg_to_rad(18.0) * _air_blend))
+	if _bone_l_knee >= 0:
+		_vrm_skeleton.set_bone_pose_rotation(_bone_l_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, leg_sw) * 0.65 + deg_to_rad(16.0) * _air_blend))
+	if _bone_r_knee >= 0:
+		_vrm_skeleton.set_bone_pose_rotation(_bone_r_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, -leg_sw) * 0.65 + deg_to_rad(10.0) * _air_blend))
+	if _bone_spine >= 0:
+		var sp_x: float = deg_to_rad(breathe * 14.0 * (1.0 - _walk_blend) + lerpf(5.0, 11.0, _run_blend) * _walk_blend + 10.0 * _air_blend)
+		var sp_y: float = sin(_walk_cycle) * 0.06 * _walk_blend
+		_vrm_skeleton.set_bone_pose_rotation(_bone_spine, Quaternion(Vector3(0, 1, 0), sp_y) * Quaternion(Vector3(1, 0, 0), sp_x))
 
 
 ## Pose Procédurale au Repos (Bras le long du corps, respiration naturelle — Fin de la T-Pose)
@@ -1703,6 +1803,77 @@ static func _extract_vrm_bones(skel: Skeleton3D) -> Dictionary:
 	}
 
 
+static func _apply_npc_vrm_pose_blended(skel: Skeleton3D, bones: Dictionary, cycle: float, walk_blend: float, now_s: float) -> void:
+	if skel == null or not is_instance_valid(skel):
+		return
+	var wb: float = clampf(walk_blend, 0.0, 1.0)
+	var l_arm: int = int(bones.get("l_arm", -1))
+	var r_arm: int = int(bones.get("r_arm", -1))
+	var l_fore: int = int(bones.get("l_fore", -1))
+	var r_fore: int = int(bones.get("r_fore", -1))
+	var l_sign: float = float(bones.get("l_arm_sign", -1.0))
+	var r_sign: float = float(bones.get("r_arm_sign", 1.0))
+	var l_leg: int = int(bones.get("l_leg", -1))
+	var r_leg: int = int(bones.get("r_leg", -1))
+	var l_knee: int = int(bones.get("l_knee", -1))
+	var r_knee: int = int(bones.get("r_knee", -1))
+	var br := sin(now_s * 1.4) * 0.025 * (1.0 - wb)
+	var arm_sw := sin(cycle) * 0.42 * wb
+	var leg_sw := sin(cycle) * 0.50 * wb
+	if l_arm >= 0:
+		skel.set_bone_pose_rotation(l_arm, Quaternion(Vector3(0, 0, 1), l_sign * deg_to_rad(lerpf(70.0, 68.0, wb) + br * 35.0)) * Quaternion(Vector3(1, 0, 0), arm_sw + deg_to_rad(5.0 * (1.0 - wb))))
+	if r_arm >= 0:
+		skel.set_bone_pose_rotation(r_arm, Quaternion(Vector3(0, 0, 1), r_sign * deg_to_rad(lerpf(70.0, 68.0, wb) + br * 35.0)) * Quaternion(Vector3(1, 0, 0), -arm_sw + deg_to_rad(5.0 * (1.0 - wb))))
+	if l_fore >= 0:
+		skel.set_bone_pose_rotation(l_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(lerpf(10.0, 18.0, wb))))
+	if r_fore >= 0:
+		skel.set_bone_pose_rotation(r_fore, Quaternion(Vector3(1, 0, 0), deg_to_rad(lerpf(10.0, 18.0, wb))))
+	if l_leg >= 0:
+		skel.set_bone_pose_rotation(l_leg, Quaternion(Vector3(1, 0, 0), -leg_sw))
+	if r_leg >= 0:
+		skel.set_bone_pose_rotation(r_leg, Quaternion(Vector3(1, 0, 0), leg_sw))
+	if l_knee >= 0:
+		skel.set_bone_pose_rotation(l_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, leg_sw) * 0.6))
+	if r_knee >= 0:
+		skel.set_bone_pose_rotation(r_knee, Quaternion(Vector3(1, 0, 0), maxf(0.0, -leg_sw) * 0.6))
+
+
+func _step_entities_smooth(delta: float) -> void:
+	if _active_entities_3d.is_empty():
+		return
+	var now_s := float(Time.get_ticks_msec()) * 0.001
+	var t_pos: float = 1.0 - exp(-delta * 9.0)
+	var t_yaw: float = 1.0 - exp(-delta * 10.0)
+	var t_blend: float = 1.0 - exp(-delta * 8.0)
+	for oid in _active_entities_3d.keys():
+		var ent_node: Node3D = _active_entities_3d[oid]
+		if ent_node == null or not is_instance_valid(ent_node):
+			continue
+		var meta: Dictionary = _entity_3d_meta.get(oid, {})
+		var target_pos: Vector3 = meta.get("target_pos", ent_node.position)
+		var prev_pos: Vector3 = ent_node.position
+		ent_node.position = ent_node.position.lerp(target_pos, t_pos)
+		var delta_v := ent_node.position - prev_pos
+		var horiz_step := Vector2(delta_v.x, delta_v.z).length()
+		var inst_speed := horiz_step / maxf(0.001, delta)
+		var want_wb: float = clampf(inst_speed / 3.5, 0.0, 1.0) if horiz_step > 0.003 else 0.0
+		var wb: float = lerpf(float(meta.get("walk_blend", 0.0)), want_wb, t_blend)
+		meta["walk_blend"] = wb
+		var rig: Node3D = meta.get("rig") as Node3D
+		if rig != null and is_instance_valid(rig):
+			if horiz_step > 0.006:
+				var target_yaw := atan2(-delta_v.x, -delta_v.z)
+				rig.rotation.y = lerp_angle(rig.rotation.y, target_yaw, t_yaw)
+			meta["walk_cycle"] = float(meta.get("walk_cycle", 0.0)) + delta * lerpf(1.2, 8.5, wb)
+			if bool(meta.get("has_vrm", false)):
+				var skel: Skeleton3D = meta.get("skel") as Skeleton3D
+				var bones: Dictionary = meta.get("bones", {})
+				_apply_npc_vrm_pose_blended(skel, bones, float(meta["walk_cycle"]), wb, now_s + float(oid % 13))
+				var vnode: Node3D = meta.get("vrm_node") as Node3D
+				if vnode != null and is_instance_valid(vnode):
+					vnode.position.y = absf(sin(float(meta["walk_cycle"]) * 2.0)) * 0.04 * wb
+
+
 static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: float, moving: bool) -> void:
 	if skel == null or not is_instance_valid(skel):
 		return
@@ -1839,19 +2010,17 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 				"skel": null,
 				"bones": {},
 				"walk_cycle": float(oid % 31) * 0.4,
+				"walk_blend": 0.0,
 				"has_vrm": false,
 				"vrm_node": null,
 				"last_pos": pos_3d,
+				"target_pos": pos_3d,
 			}
 
 		var ent_node: Node3D = _active_entities_3d[oid]
 		var meta: Dictionary = _entity_3d_meta.get(oid, {})
 		if ent_node != null and is_instance_valid(ent_node):
-			var prev_pos: Vector3 = ent_node.position
-			ent_node.position = ent_node.position.lerp(pos_3d, 0.28)
-			var delta_v := ent_node.position - prev_pos
-			var speed_xz := Vector2(delta_v.x, delta_v.z).length()
-			var moving := speed_xz > 0.008
+			meta["target_pos"] = pos_3d
 
 			# Upgrade progressif vers vrai VRM du stock (1 nouveau chargement max/frame pour 0 freeze)
 			var wants_vrm := (kind == "npc" or kind == "player") and dist <= VRM_LOD_DIST_M and active_vrm_count < MAX_VRM_NPCS_3D
@@ -1865,22 +2034,6 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 						active_vrm_count += 1
 						if not already_cached:
 							vrm_loaded_this_frame += 1
-
-			var rig: Node3D = meta.get("rig") as Node3D
-			if rig != null and is_instance_valid(rig):
-				if moving:
-					var target_yaw := atan2(-delta_v.x, -delta_v.z)
-					rig.rotation.y = lerp_angle(rig.rotation.y, target_yaw, 0.22)
-					meta["walk_cycle"] = float(meta.get("walk_cycle", 0.0)) + minf(0.45, speed_xz * 2.2)
-				else:
-					meta["walk_cycle"] = now_s + float(oid % 13)
-				if bool(meta.get("has_vrm", false)):
-					var skel: Skeleton3D = meta.get("skel") as Skeleton3D
-					var bones: Dictionary = meta.get("bones", {})
-					_apply_npc_vrm_pose(skel, bones, float(meta.get("walk_cycle", 0.0)), moving)
-					var vnode: Node3D = meta.get("vrm_node") as Node3D
-					if vnode != null and is_instance_valid(vnode):
-						vnode.position.y = absf(sin(float(meta["walk_cycle"]) * 2.0)) * 0.04 if moving else 0.0
 
 	# Nettoyage des entités hors portée / disparues
 	var to_remove: Array = []
@@ -2327,7 +2480,7 @@ func configure_planet_3d(planet_id: String) -> void:
 	if _celestial_sky != null:
 		_celestial_sky.configure_for_planet(pdef, _PlanetCatalogScript.PLANETS, false, false)
 
-	_apply_planet_atmosphere(0.0)
+	_apply_planet_atmosphere(0.0, true)
 
 	is_flight_mode = false
 	if _player_node != null:
@@ -2378,13 +2531,17 @@ func teleport_to_site_3d(site: Dictionary) -> void:
 		_player_node.velocity = Vector3.ZERO
 		if _camera_rig != null:
 			_camera_rig.position = _player_node.position
-	_apply_planet_atmosphere(0.0)
+	_apply_planet_atmosphere(0.0, true)
 	_update_planet_panel_ui()
 
 
-func _apply_planet_atmosphere(alt_m: float) -> void:
+func _apply_planet_atmosphere(alt_m: float, force: bool = false) -> void:
 	if _world_env == null or _world_env.environment == null or _current_planet_def.is_empty():
 		return
+	if not force and _last_atmo_planet == _current_planet_id and absf(alt_m - _last_atmo_alt) < 25.0:
+		return
+	_last_atmo_planet = _current_planet_id
+	_last_atmo_alt = alt_m
 	var env := _world_env.environment
 	var t: float = clampf((alt_m - 1500.0) / 10500.0, 0.0, 1.0)
 	var sky_ground: Color = _current_planet_def.get("sky_ground", Color(0.84, 0.62, 0.39))
@@ -2474,8 +2631,14 @@ func _update_unified_sphere_and_sky(delta: float) -> void:
 		return
 	var alt_m: float = maxf(0.0, _player_node.position.y)
 	if _sphere_terrain != null and _sphere_pivot != null:
+		_lod_check_accum += delta
 		var focus_in_sphere: Vector3 = _sphere_anchor_basis * (_player_node.position - _sphere_pivot.position)
-		_sphere_terrain.update_lod(focus_in_sphere, false)
+		var moved_far: bool = focus_in_sphere.distance_to(_last_lod_focus) >= 6.0
+		var has_pending: bool = (_lod_check_accum >= 0.06 and int(_sphere_terrain.get_stats()["pending_builds"]) > 0)
+		if moved_far or has_pending:
+			_lod_check_accum = 0.0
+			_last_lod_focus = focus_in_sphere
+			_sphere_terrain.update_lod(focus_in_sphere, false)
 	if _celestial_sky != null and _sphere_pivot != null and _sphere_origin != null:
 		var center_world: Vector3 = _sphere_pivot.position + (_sphere_pivot.basis * _sphere_origin.planet_center_local())
 		_celestial_sky.update_frame(delta, _camera_rig.position if _camera_rig != null else _player_node.position, center_world, alt_m)
