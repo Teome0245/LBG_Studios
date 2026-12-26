@@ -433,6 +433,8 @@ TOOL_CATEGORIES: dict[str, str] = {
     "win10_pc_mode": "windows_pc",
     "manage_claude_queue": "local_coder",
     "proxmox_snapshot": "local_coder",
+    "skill_distill": "skill_distill",
+    "morning_briefing": "morning_briefing",
 }
 
 
@@ -2904,6 +2906,92 @@ async def gemini_assist(
     )
 
 
+def _load_skill_distiller() -> Any:
+    """Charge dynamiquement `tools/gladys_skill_distiller.py` depuis le workspace actif."""
+    import importlib.util
+
+    path = (get_workspace() / "tools" / "gladys_skill_distiller.py").resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"gladys_skill_distiller.py introuvable ({path}).")
+    spec = importlib.util.spec_from_file_location("lbg_gladys_skill_distiller", str(path))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Impossible de charger le module depuis {path}.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def skill_distill(
+    action: str = "list",
+    slug: str = "",
+    task_name: str = "",
+    description: str = "",
+    prompt: str = "",
+    steps: list[str] | None = None,
+    pitfalls: list[str] | None = None,
+    verify_cmd: str = "",
+    student: str = "qwen3_110",
+    dry_run: bool = True,
+    force: bool = False,
+    timeout_s: int = 300,
+) -> dict[str, Any]:
+    """Workflow skill-distill LBG : status, list, show, draft, trial, promote."""
+    act = (action or "list").strip().lower()
+    allowed = {"status", "list", "show", "draft", "trial", "promote"}
+    if act not in allowed:
+        return {"ok": False, "error": f"Action invalide '{action}' (attendu: {'|'.join(sorted(allowed))})."}
+
+    try:
+        distiller = _load_skill_distiller()
+    except Exception as exc:
+        return {"ok": False, "error": f"Chargement gladys_skill_distiller impossible : {type(exc).__name__}: {exc}"}
+
+    skills_dir = get_workspace() / ".agents" / "skills" / "distilled"
+    try:
+        if act == "status":
+            return distiller.status_summary(skills_dir=skills_dir)
+        if act == "list":
+            return distiller.list_skills(skills_dir=skills_dir)
+        if act == "show":
+            return distiller.show_skill(slug, skills_dir=skills_dir)
+        if act == "draft":
+            return distiller.draft_skill(
+                slug=slug,
+                task_name=task_name or slug,
+                description=description,
+                prompt=prompt,
+                steps=steps,
+                pitfalls=pitfalls,
+                verify_cmd=verify_cmd,
+                student=student,
+                skills_dir=skills_dir,
+            )
+        if act == "trial":
+            return distiller.run_trial(
+                slug,
+                dry_run=bool(dry_run),
+                student=student or None,
+                max_timeout_s=timeout_s,
+                skills_dir=skills_dir,
+            )
+        return distiller.promote_skill(slug, force=bool(force), skills_dir=skills_dir)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+async def morning_briefing(hours: int = 14, save_snapshot: bool = False) -> dict[str, Any]:
+    """Récupère le briefing matinal de Lia (infra .156 + vie/comportements MMO .246 + crons de nuit)."""
+    try:
+        from src.services import morning_briefing as mb  # type: ignore
+    except ImportError:
+        import morning_briefing as mb  # type: ignore
+
+    return await mb.build_morning_briefing(
+        hours=max(1, min(int(hours or 14), 72)),
+        save_snapshot=bool(save_snapshot),
+    )
+
+
 async def scrapaltai_world_status(limit: int = 8) -> dict[str, Any]:
     """Récupère l'état live de Scrapaltaï (prime-hub .246:8787 : horloge, PNJ, événements)."""
     try:
@@ -3237,6 +3325,8 @@ TOOL_DISPATCH: dict[str, Any] = {
     "antigravity_run_task": antigravity_run_task,
     "antigravity_write_relay_handoff": antigravity_write_relay_handoff,
     "gemini_assist": gemini_assist,
+    "skill_distill": skill_distill,
+    "morning_briefing": morning_briefing,
     "scrapaltai_world_status": scrapaltai_world_status,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
@@ -4113,6 +4203,55 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "skill_distill",
+            "description": (
+                "Distille une tâche validée en skill réutilisable SKILL.md pour modèles locaux 0 € "
+                "(qwen3_110 ou qwen4_10). Actions : status, list, show, draft, trial (dry_run=true par défaut), promote."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["status", "list", "show", "draft", "trial", "promote"],
+                    },
+                    "slug": {"type": "string", "description": "Identifiant sûr [a-z0-9_-]."},
+                    "task_name": {"type": "string"},
+                    "description": {"type": "string"},
+                    "prompt": {"type": "string", "description": "Prompt de référence de la tâche."},
+                    "steps": {"type": "array", "items": {"type": "string"}},
+                    "pitfalls": {"type": "array", "items": {"type": "string"}},
+                    "verify_cmd": {"type": "string", "description": "Commande de preuve objective."},
+                    "student": {"type": "string", "enum": ["qwen3_110", "qwen4_10"]},
+                    "dry_run": {"type": "boolean"},
+                    "force": {"type": "boolean"},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "morning_briefing",
+            "description": (
+                "Génère le briefing matinal de Lia (lecture seule) : état Uptime Kuma .156, "
+                "évolution de la vie et des comportements MMO .246 (PNJ, bâtiments, pistes, événements), "
+                "et bilan des crons/webhooks de nuit."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "hours": {"type": "integer", "description": "Fenêtre d'analyse crons/webhooks (défaut 14 h)."},
+                    "save_snapshot": {"type": "boolean", "description": "Sauvegarder le snapshot MMO pour le prochain delta."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "scrapaltai_world_status",
             "description": "Consulte l'état live du monde Scrapaltaï sur prime-hub (.246:8787) : horloge, PNJ, faits marquants.",
             "parameters": {
@@ -4322,6 +4461,16 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
             req_timeout = max(90.0, float(t_arg or 120) + 30.0)
         except Exception:
             req_timeout = 150.0
+    elif tool_name == "skill_distill":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 300
+            act = str((parsed_args or {}).get("action") or "list").strip().lower() if isinstance(parsed_args, dict) else "list"
+            if act == "trial" and not bool((parsed_args or {}).get("dry_run", True)):
+                req_timeout = max(120.0, float(t_arg or 300) + 30.0)
+            else:
+                req_timeout = 45.0
+        except Exception:
+            req_timeout = 90.0
     elif isinstance(parsed_args, dict) and tool_name == "run_code_mode":
         try:
             req_timeout = max(45.0, float(parsed_args.get("timeout_s") or 30) + 15.0)

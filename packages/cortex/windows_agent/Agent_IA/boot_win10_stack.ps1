@@ -86,6 +86,16 @@ try {
 $comfyPort = 8188
 $comfyListening = [bool](Get-NetTCPConnection -LocalPort $comfyPort -State Listen -ErrorAction SilentlyContinue)
 Write-BootLog "Check :$comfyPort listening=$comfyListening"
+
+# 4. Briefing matinal parle de Lia (non-bloquant, 1x/jour entre 06h et 13h)
+$briefScript = Join-Path $agentDir "morning_briefing_win10.ps1"
+if (Test-Path $briefScript) {
+    Write-BootLog "Step 3: launch morning_briefing_win10.ps1 (async)"
+    Start-Process -FilePath "powershell.exe" `
+        -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", $briefScript) `
+        -WindowStyle Hidden | Out-Null
+}
+
 Write-BootLog "=== BootStack done (agent_ok=$agentOk comfy_listening=$comfyListening agent_rc=$agentRc comfy_rc=$comfyRc) ==="
 
 exit 0

@@ -27,6 +27,7 @@ $files = @(
     "start_strata.ps1",
     "stop_strata.ps1",
     "night_shutdown_win10.ps1",
+    "morning_briefing_win10.ps1",
     "optimize_win10_startup.ps1",
     "setup_autologon_win10.ps1",
     "install_agent_ia_scheduled_tasks.ps1",

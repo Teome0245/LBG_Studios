@@ -293,6 +293,48 @@ class GladysDevAgentTurboTests(unittest.TestCase):
             {"Authorization": "Bearer sk-test-strata"},
         )
 
+    @patch("httpx.AsyncClient.get")
+    @patch.dict(
+        "os.environ",
+        {
+            "LBG_GLADYS_TURBO_URL": "http://192.168.0.10:8085/v1,http://192.168.0.10:8080/v1",
+            "LBG_GLADYS_TURBO_MODEL": "qwen4-35b-a3b-ud-iq3_xxs",
+            "LBG_GLADYS_TURBO_ENABLED": "1",
+        },
+        clear=False,
+    )
+    def test_gladys_multi_url_priority_8085_then_8080_then_cooldown(
+        self, mock_get: MagicMock
+    ) -> None:
+        # Cas 1 : :8085 répond -> choisi en priorité sans sonder :8080
+        r_8085 = MagicMock(status_code=200)
+        r_8085.json.return_value = {"data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]}
+        mock_get.return_value = r_8085
+        res1 = asyncio.run(gal._resolve_gladys_turbo())
+        self.assertEqual(res1, ("http://192.168.0.10:8085/v1", "qwen4-35b-a3b-ud-iq3_xxs"))
+        self.assertEqual(mock_get.call_count, 1)
+
+        # Cas 2 : :8085 down -> fallback propre sur :8080 sans cooldown
+        mock_get.reset_mock()
+
+        def _get_fallback(url: str, *args, **kwargs):
+            if ":8085/" in url:
+                raise ConnectionError("8085 off")
+            r = MagicMock(status_code=200)
+            r.json.return_value = {"data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]}
+            return r
+
+        mock_get.side_effect = _get_fallback
+        res2 = asyncio.run(gal._resolve_gladys_turbo())
+        self.assertEqual(res2, ("http://192.168.0.10:8080/v1", "qwen4-35b-a3b-ud-iq3_xxs"))
+        self.assertEqual(gal._TURBO_COOLDOWN_UNTIL, 0.0)
+
+        # Cas 3 : :8085 et :8080 down -> cooldown déclenché
+        mock_get.side_effect = ConnectionError("all off")
+        res3 = asyncio.run(gal._resolve_gladys_turbo())
+        self.assertIsNone(res3)
+        self.assertGreater(gal._TURBO_COOLDOWN_UNTIL, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

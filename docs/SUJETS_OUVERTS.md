@@ -1,6 +1,6 @@
 # Sujets ouverts — LBG Studios
 
-**Mis à jour** : 2026-12-21  
+**Mis à jour** : 2026-12-26  
 **Rôle** : liste des sujets **pas encore traités** (hors tickets déjà `done`).  
 **Pas** un plan d’exécution détaillé — juste le backlog explicite.  
 Quand un sujet est clos : le déplacer en § Clos (avec date) ou le supprimer.
@@ -11,9 +11,9 @@ Canon session : [`SESSION_EN_COURS.md`](SESSION_EN_COURS.md) · priorités : [`P
 
 ## Ouverts
 
-### Campagne autonome Noël 2026 (programmée — 25 & 26 décembre)
+### Campagne autonome Noël 2026 *(clos 2026-12-26)*
 
-- **O1-O2-CAMPAGNE-NOEL-2026** *(planifiée, timers `systemd --user` actifs sur `.143`)* : 5 lots exécutés automatiquement par Gladys / `claude_queue_runner.py` (zéro déploiement prod) — `proxmox_snapshot`, bench Qwen 4 `moe-cache` + `draft-mtp` (`:8086`), radar HF fin 2026 + section MuJoCo O4, prototype sandbox Scrapaltaï 3D `64 × 64 km`, et pipeline dataset cohérent Lia (Blender + ComfyUI). Handoff maître : [`handoff_gladys_noel_2026.md`](handoff_gladys_noel_2026.md) · relecture prévue le **27 décembre**.
+_O1-O2-CAMPAGNE-NOEL-2026 clos le 2026-12-26 (commits `16532ea` + `1985924` : 5 lots livrés, Qwen 4 `moe7000_mtp_on` officialisé, LoRA `lia_compagnon_v2` entraîné)._
 
 ### Plan de route Veille Vidéos (2026-12-15 — O1 → O2 → Studio → O4)
 
@@ -77,6 +77,7 @@ _Aucun sujet ouvert — O-UX-DND clos 2026-10-14._
 
 | ID | Sujet | Clos |
 |----|--------|------|
+| O1-O2-CAMPAGNE-NOEL-2026 | Campagne autonome Noël 2026 (5 lots + Qwen 4 `moe7000_mtp_on` + LoRA `lia_compagnon_v2`) | **2026-12-26** · commits `16532ea` + `1985924` · `proxmox_snapshot`, bench Qwen 4 `:8086` (`39,25 tok/s` moy. / `41,13` code / `46,38` JSON), radar HF + Mistral 5, sandbox `64×64 km`, dataset Lia V2 + LoRA `lia_compagnon_v2` |
 | O1-GLADYS-REBOOT-AUTORUN | Boot propre Win `.10` (Option 3 : 0 Go VRAM), Strata à la demande & matrice LLM | **2026-12-21** · `boot_win10_stack.ps1` (`LBG-Win10-BootStack`), `start_strata.ps1` (`UD-IQ3_XXS 128K`), `stop_strata.ps1`, nettoyage doublons logon, sondes parallèles `< 0,9 s` + routes `/strata/status\|start\|stop` (`25/25` tests), fix `LBG_REASON_HEAVY_BASE_URL` `.110:8085/v1` sur CT `.100` · validé LIVE avant & après reboot réel de `.10` |
 | O-LIA-WARDROBE | Garde-robe modulaire techwear Lia (`WardrobeManager` + presets CAS v2) | **2026-12-16** · 6 pièces primitives carbone/cyan (`cyber_visor`, `tech_collar`, `shoulder_rig`, `holo_wrist`, `utility_belt`, `studio_headset`) + 4 presets (`android_raw` Drop 21h30, `techwear_cyber`, `studio_engineer`, `stealth_night`) + commandes `list_wardrobe_presets` / `apply_wardrobe_preset` dans `studio_main.gd` · `test_lot3_cas_v2.gd` & `ci_godot_headless.sh --quick` **PASS** |
 | O1-VEILLE-CTX-TECHLEAD-STRATA | Compaction 58 %, Tech Lead lecture seule & Strata `.10:8080` LIVE CT `.100` | **2026-12-16** · `gladys_agent_loop.py` + `claude_queue_runner.py` (`--review`, `--backend strata`) + kit Win `.10` (`install_strata_qwen4_win10.ps1`, `TEST_STRATA_QWEN4_WIN10.cmd`) · CT `.100` déployé atomiquement (`package_sha=b86692caeadd26f9…`) sur Strata `.10:8080` (`qwen4-35b-a3b-ud-iq3_xxs`, smoke LIVE `26,89 s`) |

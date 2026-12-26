@@ -984,6 +984,66 @@ async def webhooks_ingest_route(
     return res
 
 
+def _import_morning_briefing():
+    try:
+        from src.services import morning_briefing as mb
+    except ImportError:
+        import morning_briefing as mb  # type: ignore
+    return mb
+
+
+@router.get("/briefing/morning")
+@router.get("/briefing/morning/")
+async def morning_briefing_route(
+    hours: int = 14,
+    save_snapshot: bool = True,
+):
+    """Retourne le briefing matinal complet (infra .156 + vie MMO .246 + crons de nuit)."""
+    mb = _import_morning_briefing()
+    return await mb.build_morning_briefing(
+        hours=max(1, min(int(hours), 72)),
+        save_snapshot=bool(save_snapshot),
+    )
+
+
+@router.post("/briefing/morning/speak")
+@router.post("/briefing/morning/speak/")
+async def morning_briefing_speak_route(
+    hours: int = 14,
+    save_snapshot: bool = True,
+    voice: str | None = None,
+):
+    """Construit et synthétise le briefing matinal parlé de Lia (Edge / Mimvox / fallback Piper)."""
+    from fastapi import Response
+
+    mb = _import_morning_briefing()
+    try:
+        audio, meta, briefing = await mb.synthesize_morning_briefing(
+            hours=max(1, min(int(hours), 72)),
+            save_snapshot=bool(save_snapshot),
+            voice=voice,
+        )
+    except RuntimeError as exc:
+        msg = str(exc)
+        code = 503 if "disabled" in msg else 502
+        raise HTTPException(status_code=code, detail=msg[:240]) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"briefing_tts:{exc}") from exc
+
+    headers = {
+        "Cache-Control": "no-store",
+        "X-LBG-Briefing-Severity": str(briefing.get("severity") or "ok"),
+        "X-LBG-Briefing-Chars": str(len(str(briefing.get("spoken_text") or ""))),
+        "X-LBG-TTS-Provider": str(meta.get("provider") or ""),
+        "X-LBG-TTS-Voice": str(meta.get("voice") or ""),
+    }
+    return Response(
+        content=audio,
+        media_type=meta.get("content_type") or "audio/mpeg",
+        headers=headers,
+    )
+
+
 
 
 

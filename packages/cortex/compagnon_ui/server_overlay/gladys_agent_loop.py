@@ -50,6 +50,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"antigravity_(?:list_sessions|read_transcript|run_task|write_relay_handoff))\b|"
     r"\b(?:claude\s+code|local_coder_run|d[eé]l[eè]gue\s+(?:le\s+code|[àa]\s+(?:claude|cline))|codeur\s+local)\b|"
     r"\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|"
+    r"\b(?:skill[_ -]?distill|distill(?:er|e|ation)\s+(?:(?:un|une|ce|cette|le|la|des)\s+)?(?:t[aâ]che|session|skill))\b|"
+    r"\b(?:briefing\s+matinal|point\s+du\s+matin|r[eé]sum[eé]\s+matinal|morning\s+briefing)\b|"
     r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+|"
     r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b|"
     r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
@@ -243,12 +245,26 @@ def _supports_llama_cache_prompt(url: str) -> bool:
 _TURBO_COOLDOWN_UNTIL: float = 0.0
 
 
-def _gladys_turbo_url() -> str:
-    """URL OpenAI-compatible GPU Turbo opportuniste (ex. .10:11434/v1 ou .10:8085/v1)."""
+def _gladys_turbo_urls() -> list[str]:
+    """Liste prioritaire d'URLs OpenAI-compatible GPU Turbo (ex. `.10:8085/v1,.10:8080/v1`)."""
     enabled = os.getenv("LBG_GLADYS_TURBO_ENABLED", "1").strip().lower()
     if enabled in ("0", "false", "no", "off"):
-        return ""
-    return os.getenv("LBG_GLADYS_TURBO_URL", "").strip().rstrip("/")
+        return []
+    raw = os.getenv("LBG_GLADYS_TURBO_URL", "").strip()
+    if not raw:
+        return []
+    urls: list[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip().rstrip("/")
+        if cleaned and cleaned not in urls:
+            urls.append(cleaned)
+    return urls
+
+
+def _gladys_turbo_url() -> str:
+    """Première URL OpenAI-compatible GPU Turbo configurée (rétrocompatibilité)."""
+    urls = _gladys_turbo_urls()
+    return urls[0] if urls else ""
 
 
 def _gladys_turbo_model() -> str:
@@ -293,53 +309,61 @@ def _trip_gladys_turbo_cooldown(reason: str) -> None:
 
 
 async def _resolve_gladys_turbo() -> tuple[str, str] | None:
-    """Sonde rapidement le backend Turbo (.10). Retourne (base_url, model) ou None."""
-    turbo_url = _gladys_turbo_url()
-    if not turbo_url or time.time() < _TURBO_COOLDOWN_UNTIL:
+    """Sonde rapidement les backends Turbo (.10) par ordre de priorité. Retourne (base_url, model) ou None."""
+    turbo_urls = _gladys_turbo_urls()
+    if not turbo_urls or time.time() < _TURBO_COOLDOWN_UNTIL:
         return None
 
     preferred = _gladys_turbo_model()
     probe_s = _gladys_turbo_probe_timeout_s()
-    try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(probe_s, connect=min(probe_s, 1.5))
-        ) as client:
-            resp = await client.get(
-                f"{turbo_url}/models",
-                headers=_gladys_turbo_headers() or None,
-            )
-            if resp.status_code != 200:
-                _trip_gladys_turbo_cooldown(f"HTTP {resp.status_code} sur /models")
-                return None
-            payload = resp.json()
-    except Exception as exc:
-        _trip_gladys_turbo_cooldown(f"probe échouée: {type(exc).__name__}")
-        return None
+    headers = _gladys_turbo_headers() or None
+    last_reason = "aucune URL joignable"
 
-    raw_items = payload.get("data") or payload.get("models") or []
-    available: list[str] = []
-    for item in raw_items:
-        if isinstance(item, dict):
-            mid = item.get("id") or item.get("name") or item.get("model")
-            if isinstance(mid, str) and mid.strip():
-                available.append(mid.strip())
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(probe_s, connect=min(probe_s, 1.5))
+    ) as client:
+        for turbo_url in turbo_urls:
+            try:
+                resp = await client.get(
+                    f"{turbo_url}/models",
+                    headers=headers,
+                )
+                if resp.status_code != 200:
+                    last_reason = f"HTTP {resp.status_code} sur {turbo_url}/models"
+                    continue
+                payload = resp.json()
+            except Exception as exc:
+                last_reason = f"probe échouée sur {turbo_url}: {type(exc).__name__}"
+                continue
 
-    if not available:
-        return None
+            raw_items = payload.get("data") or payload.get("models") or []
+            available: list[str] = []
+            for item in raw_items:
+                if isinstance(item, dict):
+                    mid = item.get("id") or item.get("name") or item.get("model")
+                    if isinstance(mid, str) and mid.strip():
+                        available.append(mid.strip())
 
-    if preferred:
-        if preferred in available:
-            return turbo_url, preferred
-        # Autoriser un match par suffixe/préfixe exact sans casser le choix utilisateur
-        for m in available:
-            if m.lower() == preferred.lower():
-                return turbo_url, m
-        return None
+            if not available:
+                last_reason = f"aucun modèle exposé sur {turbo_url}"
+                continue
 
-    # Sans modèle explicite : ne sélectionner automatiquement qu'un modèle explicitement "coder"
-    for m in available:
-        if "coder" in m.lower():
-            return turbo_url, m
+            if preferred:
+                if preferred in available:
+                    return turbo_url, preferred
+                for m in available:
+                    if m.lower() == preferred.lower():
+                        return turbo_url, m
+                last_reason = f"modèle {preferred!r} absent sur {turbo_url}"
+                continue
+
+            # Sans modèle explicite : ne sélectionner automatiquement qu'un modèle explicitement "coder"
+            for m in available:
+                if "coder" in m.lower():
+                    return turbo_url, m
+            last_reason = f"aucun modèle coder sur {turbo_url}"
+
+    _trip_gladys_turbo_cooldown(last_reason)
     return None
 
 # Groupes d'outils ciblés (évite d'envoyer les 27 schémas JSON sur chaque appel → 3x moins de prefill)
@@ -411,6 +435,17 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "read_file",
         "grep_search",
         "web_search",
+        "search_tools",
+    ),
+    "skill_distill": (
+        "skill_distill",
+        "local_coder_run",
+        "read_file",
+        "search_tools",
+    ),
+    "morning_briefing": (
+        "morning_briefing",
+        "scrapaltai_world_status",
         "search_tools",
     ),
     "antigravity": (
@@ -531,6 +566,12 @@ _GEMINI_COLLAB_RE = re.compile(
     r"\banalyse\b.*\b(?:youtube\.com|youtu\.be|vid[ée]o\s+youtube|short\s+youtube)\b|"
     r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+)"
 )
+_SKILL_DISTILL_RE = re.compile(
+    r"(?i)\b(?:skill[_ -]?distill|distill(?:er|e|ation)\s+(?:(?:un|une|ce|cette|le|la|des)\s+)?(?:t[aâ]che|session|skill))\b"
+)
+_MORNING_BRIEFING_RE = re.compile(
+    r"(?i)\b(?:briefing\s+matinal|point\s+du\s+matin|r[eé]sum[eé]\s+matinal|morning\s+briefing)\b"
+)
 
 
 # Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
@@ -580,7 +621,15 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
         return not bool(args.get("dry_run", True))
     if name == "proxmox_snapshot":
         return act in ("create", "rollback") and not bool(args.get("dry_run", False))
-    if name in ("o4_humanoid_control", "gemini_assist"):
+    if name in ("o4_humanoid_control", "gemini_assist", "morning_briefing"):
+        return False
+    if name == "skill_distill":
+        if act in ("", "status", "list", "show", "draft"):
+            return False
+        if act == "trial":
+            return not bool(args.get("dry_run", True))
+        if act == "promote":
+            return True
         return False
     if name == "win10_run_lbg_script":
         return True
@@ -628,6 +677,10 @@ def select_tools_for_prompt(
             matched_groups.append("antigravity")
         if _GEMINI_COLLAB_RE.search(probe_text) and "gemini_collab" not in matched_groups:
             matched_groups.append("gemini_collab")
+        if _SKILL_DISTILL_RE.search(probe_text) and "skill_distill" not in matched_groups:
+            matched_groups.append("skill_distill")
+        if _MORNING_BRIEFING_RE.search(probe_text) and "morning_briefing" not in matched_groups:
+            matched_groups.append("morning_briefing")
         if _LOCAL_CODER_TOOLS_RE.search(probe_text) and "local_coder" not in matched_groups:
             matched_groups.append("local_coder")
         if _VIDEO_PIPELINE_TOOLS_RE.search(probe_text) and "video_pipeline" not in matched_groups:
@@ -695,7 +748,8 @@ Règles :
 6. Si un lecteur ou dossier Windows (ex. O:\\..., E:\\...) est refusé par la liste blanche (LBG_DESKTOP_FILE_ALLOWLIST_DIRS), ne prétends JAMAIS pouvoir lire ou copier ces fichiers toi-même : indique la ligne exacte à ajouter dans C:\\Agent_IA\\desktop.env sur .10 ou demande à Stève de copier le fichier lui-même dans un dossier autorisé (ex. C:\\Users\\sdesh\\Documents).
 7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale.
 8. Boucle visuelle obligatoire (3D/UI) : après un rendu Blender (`blender_visual_check.py`), Godot (`--vue` / `capture_snapshot`) ou ComfyUI, appelle `inspect_image` (avec `ref_path` si une maquette existe) pour identifier et corriger les 3 défauts visuels majeurs avant validation.
-9. Synergie Gemini + Claude Code : utilise `gemini_assist` (lecture seule : analyse URL YouTube, recherche Google avec grounding, second avis critique) puis confie l'implémentation code à `local_coder_run` (`claude -p` local 0 € sur .110)."""
+9. Synergie Gemini + Claude Code : utilise `gemini_assist` (lecture seule : analyse URL YouTube, recherche Google avec grounding, second avis critique) puis confie l'implémentation code à `local_coder_run` (`claude -p` local 0 € sur .110).
+10. Distillation de skills : utilise `skill_distill` (list/show/draft/trial/promote) pour capitaliser une tâche validée en `SKILL.md` exécutable à 0 € par `qwen3_110` ou `qwen4_10` (toujours `trial` en `dry_run=true` d'abord, puis validation humaine avant `promote`)."""
 
 
 def _timeline_step(
