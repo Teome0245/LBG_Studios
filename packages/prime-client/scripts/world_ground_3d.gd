@@ -2327,13 +2327,58 @@ func configure_planet_3d(planet_id: String) -> void:
 	if _celestial_sky != null:
 		_celestial_sky.configure_for_planet(pdef, _PlanetCatalogScript.PLANETS, false, false)
 
-	_apply_planet_atmosphere(maxf(0.0, _player_node.position.y if _player_node != null else 0.0))
+	_apply_planet_atmosphere(0.0)
 
-	if not is_scrapaltai and _player_node != null:
+	is_flight_mode = false
+	if _player_node != null:
 		_player_node.position = Vector3(0.0, 0.5, 0.0)
 		_player_node.velocity = Vector3.ZERO
+	if _camera_rig != null and _player_node != null:
+		_camera_rig.position = _player_node.position
 
 	_rebuild_planet_sites_list()
+	_update_planet_panel_ui()
+
+
+func teleport_to_site_3d(site: Dictionary) -> void:
+	if _sphere_origin == null or _sphere_terrain == null or _sphere_pivot == null:
+		return
+	var dir: Vector3 = site.get("unit_dir", Vector3.UP)
+	var pad_h: float = float(site.get("pad_height_m", 20.0))
+	var sid: String = str(site.get("id", ""))
+	var is_lh_home: bool = (_current_planet_id == "scrapaltai" and sid == "city:lost_heaven")
+
+	_sphere_anchor_h = pad_h
+	_sphere_anchor_basis = _PlanetMathScript.basis_from_up(dir)
+	_sphere_origin.set_origin_from_dir(dir, _sphere_planet_radius + pad_h)
+	_sphere_pivot.basis = _sphere_anchor_basis.inverse()
+	_sphere_pivot.position = Vector3(0.0, -0.04, 0.0)
+	_sphere_terrain.reposition_patches()
+	_sphere_terrain.update_lod(Vector3.ZERO, true)
+
+	if _city_root != null:
+		_city_root.visible = is_lh_home
+	if _emergent_3d_root != null:
+		_emergent_3d_root.visible = is_lh_home
+	if _entities_root != null:
+		_entities_root.visible = is_lh_home
+	if _dust_particles != null:
+		_dust_particles.visible = is_lh_home
+	for n in _lh_plaza_nodes:
+		if n != null:
+			n.visible = is_lh_home
+	if _arrival_pad != null:
+		_arrival_pad.visible = not is_lh_home
+
+	_rebuild_sphere_beacons(is_lh_home)
+
+	is_flight_mode = false
+	if _player_node != null:
+		_player_node.position = Vector3(0.0, 0.5, 0.0)
+		_player_node.velocity = Vector3.ZERO
+		if _camera_rig != null:
+			_camera_rig.position = _player_node.position
+	_apply_planet_atmosphere(0.0)
 	_update_planet_panel_ui()
 
 
@@ -2359,9 +2404,10 @@ func _apply_planet_atmosphere(alt_m: float) -> void:
 			sm.ground_horizon_color = fog_col
 			sm.ground_bottom_color = fog_col.darkened(0.55)
 
+	var fog_t: float = clampf((alt_m - 400.0) / 2100.0, 0.0, 1.0)
 	env.fog_light_color = fog_col
-	env.fog_enabled = (t < 0.96)
-	env.fog_density = lerpf(base_fog, 0.0, t)
+	env.fog_enabled = (fog_t < 0.98)
+	env.fog_density = lerpf(base_fog, 0.0, fog_t)
 	env.ambient_light_energy = lerpf(base_amb, 0.25, t)
 
 	if _sun_light != null:
@@ -2558,22 +2604,13 @@ func _rebuild_planet_sites_list() -> void:
 	for c in _planet_sites_vbox.get_children():
 		c.queue_free()
 	for s in _sphere_sampler.get_settlements():
-		var label_txt: String = str(s.get("label", s.get("id", "Site")))
-		var dir: Vector3 = s.get("unit_dir", Vector3.UP)
-		var pad_h: float = float(s.get("pad_height_m", 20.0))
+		var site_copy: Dictionary = s.duplicate()
+		var label_txt: String = str(site_copy.get("label", site_copy.get("id", "Site")))
 		var btn := Button.new()
 		btn.text = label_txt
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.add_theme_font_size_override("font_size", 11)
-		btn.pressed.connect(func() -> void:
-			if _player_node == null:
-				return
-			var local_in_sphere: Vector3 = _sphere_origin.dir_radius_to_local(dir, _sphere_planet_radius + pad_h)
-			var target_world: Vector3 = _sphere_pivot.position + (_sphere_pivot.basis * local_in_sphere)
-			_player_node.position = target_world + Vector3(0.0, 2.0, 0.0)
-			_player_node.velocity = Vector3.ZERO
-			toggle_flight_mode(target_world.length() > 260.0)
-		)
+		btn.pressed.connect(func() -> void: teleport_to_site_3d(site_copy))
 		_planet_sites_vbox.add_child(btn)
 
 

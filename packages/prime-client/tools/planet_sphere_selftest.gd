@@ -124,6 +124,33 @@ func _init() -> void:
 	if not wg._city_root.visible or wg._arrival_pad.visible:
 		_fail("Retour Scrapaltaï doit réafficher LostHeavenCity3D")
 		return
+
+	# Téléportation vers une colonie hors Lost Heaven (re-ancrage tangent + retour au sol)
+	var other_site: Dictionary = {}
+	var lh_site: Dictionary = {}
+	for s in wg._sphere_sampler.get_settlements():
+		var sid: String = str(s.get("id", ""))
+		if sid == "city:lost_heaven":
+			lh_site = s
+		elif sid == "city:ksar_nomade" or other_site.is_empty():
+			other_site = s
+	if other_site.is_empty() or lh_site.is_empty():
+		_fail("Colonies Lost Heaven / autre site introuvables pour test téléportation")
+		return
+	wg.teleport_to_site_3d(other_site)
+	if wg._player_node.position.length() >= 2.0 or wg.is_flight_mode:
+		_fail("Téléportation site doit re-ancrer au sol : pos=%s flight=%s" % [str(wg._player_node.position), str(wg.is_flight_mode)])
+		return
+	if wg._city_root.visible or not wg._arrival_pad.visible:
+		_fail("Téléportation hors Lost Heaven doit masquer LostHeavenCity3D et afficher _arrival_pad")
+		return
+	if absf(wg.sample_ground_y_local(0.0, 0.0) + 0.04) >= 0.05:
+		_fail("Sol re-ancré hors Lost Heaven invalide : %f" % wg.sample_ground_y_local(0.0, 0.0))
+		return
+	wg.teleport_to_site_3d(lh_site)
+	if not wg._city_root.visible or wg._arrival_pad.visible:
+		_fail("Retour téléportation Lost Heaven doit réafficher LostHeavenCity3D")
+		return
 	wg.queue_free()
 
 	print(
