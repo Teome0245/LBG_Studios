@@ -1,16 +1,19 @@
 ﻿<#
 .SYNOPSIS
     Kit 1-clic de benchmark Qwen4-35B-A3B (llama.cpp b13043+ CUDA + offload hybride GPU/RAM) sur Windows .10.
-    Preservé : ne touche ni a C:\llama_cpp\start_llama_server.ps1 (:8085 gemma4-e4b-96k) ni a Ollama.
+    Preserve : ne touche ni a C:\llama_cpp\start_llama_server.ps1 (:8085 gemma4-e4b-96k) ni a Ollama.
 #>
 param(
     [ValidateSet("UD-IQ3_XXS", "UD-Q3_K_XL", "UD-IQ2_XXS")]
     [string]$Quant = "UD-IQ3_XXS",
     [switch]$WithVision,
     [int]$MoeCacheMiB = 0,
-    [int]$CtxSize = 32768,
+    [int]$CtxSize = 49152,
+    [int]$BatchSize = 512,
+    [int]$UBatchSize = 512,
     [int]$ImageMinTokens = 1024,
     [switch]$EnableThinking,
+    [switch]$NoMtp,
     [switch]$UseMmap,
     [string]$CustomModelPath = "",
     [string]$ModelsDir = "E:\llama_models\qwen4",
@@ -168,29 +171,36 @@ if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContin
 }
 
 # 4. Generer C:\llama_cpp\start_qwen4_bench.ps1 (:$Port) et start_qwen4_win10.ps1 (:8085 switchable)
-# Reglage RTX 3060 12 Go : --cpu-moe --moe-cache-mib (3072 avec mmproj, 4608 sans mmproj), KV q4_0, ctx 32k
-$effectiveCacheMiB = if ($MoeCacheMiB -gt 0) { $MoeCacheMiB } elseif ($WithVision) { 3072 } else { 4608 }
+# Reglage retenu RTX 3060 12 Go (bench 2026-12-26 moe7000_mtp_on : 39.25 tok/s moy., 41.13 code, 46.38 JSON) :
+# --cpu-moe --moe-cache-mib 7000 (5800 avec mmproj), --moe-cache-cpu-share 0.9, KV q8_0, ctx 49152, b/ub 512, FA on, draft-mtp n-max 2
+$effectiveCacheMiB = if ($MoeCacheMiB -gt 0) { $MoeCacheMiB } elseif ($WithVision) { 5800 } else { 7000 }
+$threads = [Math]::Max(4, [Environment]::ProcessorCount - 2)
 $loadModeArg = if ($UseMmap) { "" } else { " --load-mode none" }
 $reasoningArgs = if ($EnableThinking) { "" } else { " --reasoning-budget 0 --no-reasoning-preserve" }
+$mtpArgsBench = if ($NoMtp) { "" } else { " --spec-type draft-mtp --spec-draft-n-max 2" }
 $startScript = Join-Path $InstallDir "start_qwen4_bench.ps1"
 $scriptBody = @"
-# Lanceur benchmark Qwen4-35B-A3B ($Quant) sur :$Port (--cpu-moe --moe-cache-mib $effectiveCacheMiB)
+# Lanceur benchmark Qwen4-35B-A3B ($Quant) sur :$Port (moe7000_mtp_on: --cpu-moe --moe-cache-mib $effectiveCacheMiB)
 `$ErrorActionPreference = "Stop"
 Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 & "$serverExe" ``
   -m "$firstShard"$mmprojArg$visionMinTokensArg ``
-  -a "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF" ``
+  -a "qwen4-35b-a3b,qwen4-35b-a3b-ud-iq3_xxs,unsloth/Qwen4-35B-A3B-GGUF" ``
   --host 0.0.0.0 ``
   --port $Port ``
   -ngl 99 ``
   --cpu-moe ``
-  --moe-cache-mib $effectiveCacheMiB$loadModeArg ``
+  --moe-cache-mib $effectiveCacheMiB ``
+  --moe-cache-cpu-share 0.9$loadModeArg ``
   -c $CtxSize ``
-  -ctk q4_0 -ctv q4_0 ``
+  -b $BatchSize -ub $UBatchSize ``
+  -fit off ``
+  -ctk q8_0 -ctv q8_0 ``
+  -t $threads ``
   --flash-attn on ``
   --jinja ``
-  -np 1$reasoningArgs ``
+  -np 1$mtpArgsBench$reasoningArgs ``
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 ``
   --sleep-idle-seconds 300
 "@
@@ -210,24 +220,31 @@ if ($WithVision) {
 if (-not $UseMmap) {
     $extraProdLines += "  `"--load-mode`", `"none`",`n"
 }
+if (-not $NoMtp) {
+    $extraProdLines += "  `"--spec-type`", `"draft-mtp`", `"--spec-draft-n-max`", `"2`",`n"
+}
 if (-not $EnableThinking) {
     $extraProdLines += "  `"--reasoning-budget`", `"0`", `"--no-reasoning-preserve`",`n"
 }
 $prodBody = @"
-# Lanceur switchable /llama/switch (profil qwen4) sur :8085 (fenetre cachee)
+# Lanceur switchable /llama/switch (profil qwen4 moe7000_mtp_on) sur :8085 (fenetre cachee)
 `$ErrorActionPreference = "Stop"
 Get-Process -Name "llama-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
 `$argsList = @(
   "-m", "$firstShard",
-$extraProdLines  "-a", "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF",
+$extraProdLines  "-a", "qwen4-35b-a3b,qwen4-35b-a3b-ud-iq3_xxs,unsloth/Qwen4-35B-A3B-GGUF",
   "--host", "0.0.0.0",
   "--port", "8085",
   "-ngl", "99",
   "--cpu-moe",
   "--moe-cache-mib", "$effectiveCacheMiB",
+  "--moe-cache-cpu-share", "0.9",
   "-c", "$CtxSize",
-  "-ctk", "q4_0", "-ctv", "q4_0",
+  "-b", "$BatchSize", "-ub", "$UBatchSize",
+  "-fit", "off",
+  "-ctk", "q8_0", "-ctv", "q8_0",
+  "-t", "$threads",
   "--flash-attn", "on",
   "--jinja",
   "-np", "1",
@@ -236,7 +253,7 @@ $extraProdLines  "-a", "qwen4-35b-a3b,unsloth/Qwen4-35B-A3B-GGUF",
 )
 Start-Process -FilePath "$serverExe" -ArgumentList `$argsList -WindowStyle Hidden -RedirectStandardOutput "$logFile" -RedirectStandardError "$errLogFile"
 Start-Sleep -Seconds 4
-Write-Host "[OK] llama-server qwen4 demarre en arriere-plan sur :8085 (logs: $logFile / $errLogFile)." -ForegroundColor Green
+Write-Host "[OK] llama-server qwen4 moe7000_mtp_on demarre en arriere-plan sur :8085 (logs: $logFile / $errLogFile)." -ForegroundColor Green
 "@
 Set-Content -Path $prodLauncher -Value $prodBody -Encoding ASCII
 

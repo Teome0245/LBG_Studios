@@ -49,7 +49,7 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "launcher": r"C:\llama_cpp\start_qwen4_win10.ps1",
         "fallback_launcher": r"C:\llama_cpp\start_qwen4_bench.ps1",
         "match_tokens": ("qwen4", "qwen-4"),
-        "label": "Qwen4-35B-A3B MoE (RTX 3060 --cpu-moe + vision)",
+        "label": "Qwen4-35B-A3B MoE (moe7000_mtp_on : 39.25 tok/s moy., 41.13 code, ctx 49k)",
     },
 }
 
