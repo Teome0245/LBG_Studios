@@ -6,7 +6,7 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 
-const LAUNCHPAD_VERSION = '2.1.5';
+const LAUNCHPAD_VERSION = '2.1.6';
 const STATUS_API_TIMEOUT_MS = 12000;
 const STATUS_API_FAIL_THRESHOLD = 2;
 const PRECU_HOST_LAN = '192.168.0.245';
@@ -14,6 +14,8 @@ const PRIME_HOST_LAN = '192.168.0.246';
 
 /** Chemins Windows candidats pour Godot 4.6 + prime-client (J: syncé = runtime dev ; C: = runtime 2nd PC ; WSL = source). */
 const CANDIDATE_GODOT_EXES = [
+  'J:\\mmmorpg\\Godot_v4.6.3-stable_win64\\Godot_v4.6.3-stable_win64.exe',
+  'C:\\LBG_MMO\\mmmorpg\\Godot_v4.6.3-stable_win64\\Godot_v4.6.3-stable_win64.exe',
   'J:\\mmmorpg\\Godot_v4.6.1-stable_win64\\Godot_v4.6.1-stable_win64.exe',
   'C:\\LBG_MMO\\mmmorpg\\Godot_v4.6.1-stable_win64\\Godot_v4.6.1-stable_win64.exe',
 ];
@@ -532,10 +534,22 @@ function resolveGameExe(profile) {
   if (!raw) {
     return path.join(profile.gameDir, 'SWGEmu.exe');
   }
-  if (path.isAbsolute(raw)) {
-    return raw;
+  const resolved = path.isAbsolute(raw) ? raw : path.join(profile.gameDir, raw);
+  if (isGodotProfile(profile) && process.platform === 'win32') {
+    if (/Godot_v4\.6\.1-stable_win64/i.test(resolved)) {
+      const upgraded = resolved.replace(/4\.6\.1/g, '4.6.3');
+      if (fs.existsSync(upgraded)) return upgraded;
+      for (const candidate of CANDIDATE_GODOT_EXES) {
+        if (/4\.6\.3/.test(candidate) && fs.existsSync(candidate)) {
+          return candidate;
+        }
+      }
+    }
+    if (!fs.existsSync(resolved)) {
+      return resolveDefaultGodotExe();
+    }
   }
-  return path.join(profile.gameDir, raw);
+  return resolved;
 }
 
 function resolveLaunchArgs(profile) {
@@ -1409,8 +1423,8 @@ function downloadFile(url, dest, onProgress) {
 function resolveGodotConsoleExe(profile) {
   const exe = resolveGameExe(profile);
   const consoleExe = String(exe).replace(
-    /Godot_v4\.6\.1-stable_win64\.exe$/i,
-    'Godot_v4.6.1-stable_win64_console.exe'
+    /Godot_v([\d.]+-stable_win64)\.exe$/i,
+    'Godot_v$1_console.exe'
   );
   if (consoleExe !== exe && fs.existsSync(consoleExe)) return consoleExe;
   return exe;

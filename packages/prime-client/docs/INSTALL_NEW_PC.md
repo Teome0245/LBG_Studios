@@ -21,7 +21,7 @@ Ou double-clic sur `install.cmd` (après copie depuis `http://192.168.0.246:8080
 ## Ce que fait l’installateur
 
 1. Télécharge **tous les fichiers** du canal `patches/prime` (manifeste MD5)
-2. Installe **Godot 4.6.1** depuis `releases/godot/` (si zip présent) ou `-GodotExe`
+2. Installe **Godot 4.6.3** depuis `releases/godot/` (si zip présent) ou `-GodotExe`
 3. Génère **`.godot`** (`godot --headless --import`) — obligatoire pour entrer en zone
 4. Installe **Launchpad** depuis `releases/launchpad/LBG-Launchpad-win.zip`
 5. Écrit **`launchpad.config.json`** avec les chemins **de ce PC**
@@ -41,7 +41,7 @@ Attendu : bandeau **CONNECTED** (pas seulement WS OK).
 
 ```powershell
 # Godot déjà installé
-.\install_lbg_prime_client.ps1 -TargetRoot D:\LBG -GodotExe "C:\Godot\Godot_v4.6.1-stable_win64.exe" -SkipGodot
+.\install_lbg_prime_client.ps1 -TargetRoot D:\LBG -GodotExe "C:\Godot\Godot_v4.6.3-stable_win64.exe" -SkipGodot
 
 # MAJ client seulement (Launchpad déjà là)
 .\install_lbg_prime_client.ps1 -TargetRoot D:\LBG -SkipLaunchpad -SkipGodot
@@ -66,7 +66,7 @@ INCLUDE_LAUNCHPAD_ZIP=1 bash packages/prime-client/tools/publish_client_bootstra
 Copier une fois sur la VM :
 
 ```
-/home/lbg/lbg-client-patches/releases/godot/Godot_v4.6.1-stable_win64.zip
+/home/lbg/lbg-client-patches/releases/godot/Godot_v4.6.3-stable_win64.zip
 ```
 
 Puis republier le bootstrap (rsync `releases/`).

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Installe LBG Prime (Godot prime-client + Launchpad) depuis le serveur LAN 246.
@@ -249,7 +249,7 @@ function Install-GodotRuntime {
     if ($ExistingExe -and (Test-Path -LiteralPath $ExistingExe)) {
         return $ExistingExe
     }
-    $defaultExe = Join-Path $ToolsDir 'Godot_v4.6.1-stable_win64\Godot_v4.6.1-stable_win64.exe'
+    $defaultExe = Join-Path $ToolsDir 'Godot_v4.6.3-stable_win64\Godot_v4.6.3-stable_win64.exe'
     if (Test-Path -LiteralPath $defaultExe) {
         return $defaultExe
     }
@@ -257,22 +257,22 @@ function Install-GodotRuntime {
         throw "Godot requis (-GodotExe ou zip releases/godot)"
     }
     if (-not $ZipUrl) {
-        $ZipUrl = "$BaseUrl/releases/godot/Godot_v4.6.1-stable_win64.zip"
+        $ZipUrl = "$BaseUrl/releases/godot/Godot_v4.6.3-stable_win64.zip"
     }
-    $zipLocal = Join-Path $env:TEMP 'Godot_v4.6.1-stable_win64.zip'
+    $zipLocal = Join-Path $env:TEMP 'Godot_v4.6.3-stable_win64.zip'
     try {
-        Invoke-Download -Url $ZipUrl -Destination $zipLocal -Label 'Godot 4.6.1'
+        Invoke-Download -Url $ZipUrl -Destination $zipLocal -Label 'Godot 4.6.3'
         New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
         Expand-ZipArchive -ZipPath $zipLocal -Destination $ToolsDir
     } catch {
         throw @"
-Godot 4.6.1 introuvable sur le serveur ($ZipUrl).
+Godot 4.6.3 introuvable sur le serveur ($ZipUrl).
 Installe Godot manuellement puis relance avec :
-  -GodotExe 'C:\chemin\Godot_v4.6.1-stable_win64.exe'
+  -GodotExe 'C:\chemin\Godot_v4.6.3-stable_win64.exe'
 "@
     }
     if (Test-Path -LiteralPath $defaultExe) { return $defaultExe }
-    $found = Get-ChildItem -LiteralPath $ToolsDir -Recurse -Filter 'Godot_v4.6.1-stable_win64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $found = Get-ChildItem -LiteralPath $ToolsDir -Recurse -Filter 'Godot_v4.6.3-stable_win64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($found) { return $found.FullName }
     throw "Godot extrait mais exe introuvable sous $ToolsDir"
 }

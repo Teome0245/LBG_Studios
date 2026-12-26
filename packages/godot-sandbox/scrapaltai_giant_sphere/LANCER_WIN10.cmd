@@ -1,6 +1,9 @@
 @echo off
 setlocal
-set "GODOT_EXE=J:\mmmorpg\Godot_v4.6.1-stable_win64\Godot_v4.6.1-stable_win64.exe"
+set "GODOT_EXE=J:\mmmorpg\Godot_v4.6.3-stable_win64\Godot_v4.6.3-stable_win64.exe"
+if not exist "%GODOT_EXE%" (
+    set "GODOT_EXE=J:\mmmorpg\Godot_v4.6.1-stable_win64\Godot_v4.6.1-stable_win64.exe"
+)
 if not exist "%GODOT_EXE%" (
     echo [ERREUR] Godot introuvable : "%GODOT_EXE%"
     pause

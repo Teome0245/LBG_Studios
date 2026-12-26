@@ -1,5 +1,5 @@
 {
-  "launchpadVersion": "2.1.5",
+  "launchpadVersion": "2.1.6",
   "statusApiUrl": "http://192.168.0.246:8792/api/servers",
   "statusApiUrls": [
     "http://192.168.0.246:8792/api/servers"
@@ -15,7 +15,7 @@
       "label": "LBG Prime (Godot)",
       "clientKind": "godot",
       "gameDir": "J:\\swgemu\\clients\\prime-client",
-      "gameExe": "J:\\mmmorpg\\Godot_v4.6.1-stable_win64\\Godot_v4.6.1-stable_win64.exe",
+      "gameExe": "J:\\mmmorpg\\Godot_v4.6.3-stable_win64\\Godot_v4.6.3-stable_win64.exe",
       "configFile": "",
       "patchChannel": "prime",
       "skipPatch": true,
@@ -39,7 +39,7 @@
       "label": "SWG Pre-CU 3D (Godot)",
       "clientKind": "godot",
       "gameDir": "J:\\swgemu\\clients\\swg-client",
-      "gameExe": "J:\\mmmorpg\\Godot_v4.6.1-stable_win64\\Godot_v4.6.1-stable_win64.exe",
+      "gameExe": "J:\\mmmorpg\\Godot_v4.6.3-stable_win64\\Godot_v4.6.3-stable_win64.exe",
       "configFile": "",
       "patchChannel": "swg-3d",
       "skipPatch": true,

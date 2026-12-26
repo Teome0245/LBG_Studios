@@ -8,7 +8,7 @@ set -euo pipefail
 
 SRC="${PRIME_SRC:-/home/sdesh/projects/LBG_Studios/packages/prime-client}"
 DST="${PRIME_DST:-/mnt/j/swgemu/clients/prime-client}"
-GODOT_WIN_EXE="${GODOT_WIN_EXE:-J:\\mmmorpg\\Godot_v4.6.1-stable_win64\\Godot_v4.6.1-stable_win64_console.exe}"
+GODOT_WIN_EXE="${GODOT_WIN_EXE:-J:\\mmmorpg\\Godot_v4.6.3-stable_win64\\Godot_v4.6.3-stable_win64_console.exe}"
 
 if [[ ! -d "$SRC" ]]; then
   echo "SRC absent: $SRC" >&2
@@ -70,7 +70,7 @@ import json
 from pathlib import Path
 
 target = r"J:\swgemu\clients\prime-client"
-godot = r"J:\mmmorpg\Godot_v4.6.1-stable_win64\Godot_v4.6.1-stable_win64.exe"
+godot = r"J:\mmmorpg\Godot_v4.6.3-stable_win64\Godot_v4.6.3-stable_win64.exe"
 paths = [
     Path("/mnt/j/swgemu/dist/launchpad.config.json"),
     Path("/mnt/j/swgemu/dist/win-unpacked/launchpad.config.json"),

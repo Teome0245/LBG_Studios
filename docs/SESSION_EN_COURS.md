@@ -9,6 +9,11 @@
 ---
 
 ## Dernières actions réalisées (2026-12-22 / 2026-12-26)
+- **Alignement Client Godot 4.6.3 + Jolt Physics + Miroir LAN `.246:8080`** :
+  * **Moteur physique client** : `packages/prime-client/project.godot` passe sur **`3d/physics_engine="Jolt Physics"`** (aligné avec le serveur `prime-hub` `.246` déjà en `Godot 4.6.3-stable`).
+  * **Chaîne Windows `4.6.1 → 4.6.3`** : `install_lbg_prime_client.ps1`, `publish_client_bootstrap_246.sh`, `sync_prime_client_to_j.sh`, `INSTALL_NEW_PC.md`, `LANCER_WIN10.cmd` (fallback `4.6.1`), **Launchpad `2.1.6`** (`main.js`, `launchpad.config.json`, `package.json`, préférence auto `4.6.3` avec fallback `4.6.1`).
+  * **Miroir LAN & PROD `.246:8080`** : archive officielle `Godot_v4.6.3-stable_win64.zip` (`80 072 141` octets) hébergée sur `http://192.168.0.246:8080/releases/godot/Godot_v4.6.3-stable_win64.zip` (HTTP `200`). Patch client `version=2026-12-26T15:22:43Z` (`360` fichiers) + bootstrap + `app.asar` `2.1.6` déployés.
+  * **Validation** : `node --check packages/launchpad/main.js` OK · `tools/ci_godot_headless.sh --quick` **100 % PASS en 25 s** (`PLANET_SPHERE_SELFTEST_PASS`, `ConcavePolygonShape3D` sans erreur Jolt).
 - **Studio Vidéo « Qualité d'abord » 0 € (`.10` RTX 3060 : `Wan 2.2 I2V A14B GGUF` + `4x-UltraSharp` + Blender hors T-pose + `quality-sequence`)** :
   * **Guide canonique** : [`STUDIO_VIDEO_QUALITE_WAN22_14B.md`](STUDIO_VIDEO_QUALITE_WAN22_14B.md) (profil, installation, commandes, benchmarks complets) + lien dans [`AVATAR_STUDIO_BOUTIQUE_3D.md`](AVATAR_STUDIO_BOUTIQUE_3D.md).
   * **Installateur 1-clic Win `.10`** : `tools/comfyui_win10/INSTALL_WAN22_14B_GGUF.cmd` (`+x` Samba) + `install_wan22_14b_gguf.ps1` (`~20,3 Go` validés dans `E:\ComfyUI_models`, 5 poids visibles en live sur `.10:8188`).

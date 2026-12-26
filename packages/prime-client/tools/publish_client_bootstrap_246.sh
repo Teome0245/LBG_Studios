@@ -62,7 +62,7 @@ data = {
     "schema": 1,
     "generated_at": synced_at,
     "launchpad_version": lp_ver,
-    "godot_version": "4.6.1",
+    "godot_version": "4.6.3",
     "patch_server": f"http://{vm_host}:{port}",
     "prime_client_channel": "prime",
     "urls": {
@@ -70,7 +70,7 @@ data = {
         "bootstrap_cmd": "/bootstrap/install.cmd",
         "launchpad_zip": "/releases/launchpad/LBG-Launchpad-win.zip",
         "launchpad_asar": "/releases/launchpad/app.asar",
-        "godot_zip": "/releases/godot/Godot_v4.6.1-stable_win64.zip",
+        "godot_zip": "/releases/godot/Godot_v4.6.3-stable_win64.zip",
         "prime_manifest": "/patches/prime/manifest.json",
         "prime_build_info": "/patches/prime/build_info.json",
     },
@@ -128,12 +128,12 @@ Build Launchpad puis republier :
 EOF
 fi
 
-if [[ -f "${STAGE}/releases/godot/Godot_v4.6.1-stable_win64.zip" ]]; then
+if [[ -f "${STAGE}/releases/godot/Godot_v4.6.3-stable_win64.zip" ]]; then
   echo "OK godot zip déjà présent dans staging"
 else
   cat >"${STAGE}/releases/godot/README.txt" <<'EOF'
-Placez Godot_v4.6.1-stable_win64.zip ici (miroir LAN) puis republiez :
-  releases/godot/Godot_v4.6.1-stable_win64.zip
+Placez Godot_v4.6.3-stable_win64.zip ici (miroir LAN) puis republiez :
+  releases/godot/Godot_v4.6.3-stable_win64.zip
 
 Sinon l'installateur accepte -GodotExe sur un Godot déjà installé.
 EOF
