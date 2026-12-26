@@ -19,6 +19,10 @@ enum CameraMode {
 }
 
 const _PlanetCatalogScript = preload("res://scripts/planet_sphere/planet_catalog.gd")
+const _PlanetMathScript = preload("res://scripts/planet_sphere/planet_math.gd")
+const _SphereOrigin64Script = preload("res://scripts/planet_sphere/sphere_origin64.gd")
+const _TerrainSamplerScript = preload("res://scripts/planet_sphere/planet_terrain_sampler.gd")
+const _CubeSphereTerrainScript = preload("res://scripts/planet_sphere/cube_sphere_terrain.gd")
 const _CelestialSkyScript = preload("res://scripts/planet_sphere/celestial_sky_system.gd")
 
 const BUILDINGS_PATH := "res://assets/maps/lost_heaven_buildings.json"
@@ -47,11 +51,35 @@ var _camera_rig: Node3D = null
 var _spring_arm: SpringArm3D = null
 var _camera: Camera3D = null
 var _sun_light: DirectionalLight3D = null
+var _sun_secondary: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
 var _celestial_sky: Node3D = null
 var _terrain_root: Node3D = null
 var _city_root: Node3D = null
 var _dust_particles: CPUParticles3D = null
+var _lh_plaza_nodes: Array[Node3D] = []
+var _arrival_pad: Node3D = null
+
+# --- Sphère géante multi-planètes unifiée ---
+var _current_planet_id: String = "scrapaltai"
+var _current_planet_def: Dictionary = {}
+var _sphere_origin: RefCounted = null
+var _sphere_sampler: RefCounted = null
+var _sphere_pivot: Node3D = null
+var _sphere_terrain: Node3D = null
+var _sphere_beacons_root: Node3D = null
+var _sphere_anchor_basis: Basis = Basis.IDENTITY
+var _sphere_planet_radius: float = _PlanetMathScript.PLANET_RADIUS_M
+var _sphere_anchor_h: float = 0.0
+var is_flight_mode: bool = false
+var _vrm_version_cache: Dictionary = {}
+
+# --- Panneau compact [F11] intégré ---
+var _planet_panel: PanelContainer = null
+var _planet_info_label: Label = null
+var _planet_panel_btns: Dictionary = {}
+var _planet_sites_vbox: VBoxContainer = null
+var _flight_btn: Button = null
 
 # --- Gestion du Joueur 3D et du Modèle Compagnon ---
 var _player_node: CharacterBody3D = null
@@ -185,7 +213,7 @@ func _setup_viewport_and_world_3d() -> void:
 	_camera.name = "MainCamera3D"
 	_camera.fov = 65.0
 	_camera.near = 0.25
-	_camera.far = 1200.0
+	_camera.far = 65000.0
 	_spring_arm.add_child(_camera)
 
 	_update_camera_settings()
@@ -210,21 +238,21 @@ func _setup_pbr_atmosphere_and_sky() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.45
 
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 0.78
 	env.ssao_enabled = false
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.08
+	env.glow_intensity = 0.18
+	env.glow_bloom = 0.0
 
 	# Brouillard de profondeur standard (très haute fluidité, 0 raymarching GPU)
 	env.volumetric_fog_enabled = false
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.95, 0.80, 0.60)
-	env.fog_density = 0.00035
-	env.fog_aerial_perspective = 0.50
+	env.fog_light_color = Color(0.86, 0.65, 0.42)
+	env.fog_density = 0.00018
+	env.fog_aerial_perspective = 0.45
 
 	_world_env.environment = env
 	_world_root.add_child(_world_env)
@@ -235,31 +263,25 @@ func _setup_pbr_atmosphere_and_sky() -> void:
 	_sun_light.name = "ScrapaltaiSunPrimary"
 	_sun_light.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
 	_sun_light.light_color = Color(1.0, 0.93, 0.82)
-	_sun_light.light_energy = 1.15
+	_sun_light.light_energy = 0.92
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun_light.directional_shadow_max_distance = 180.0
 	_world_root.add_child(_sun_light)
 
 	# Soleil secondaire compagnon (Tatoo II — astre blanc/ambre doux)
-	var sun_secondary := DirectionalLight3D.new()
-	sun_secondary.name = "ScrapaltaiSunSecondary"
-	sun_secondary.rotation_degrees = Vector3(-34.0, 56.0, 0.0)
-	sun_secondary.light_color = Color(0.98, 0.88, 0.75)
-	sun_secondary.light_energy = 0.40
-	sun_secondary.shadow_enabled = false # Pas de surcoût de shadow maps
-	_world_root.add_child(sun_secondary)
+	_sun_secondary = DirectionalLight3D.new()
+	_sun_secondary.name = "ScrapaltaiSunSecondary"
+	_sun_secondary.rotation_degrees = Vector3(-34.0, 56.0, 0.0)
+	_sun_secondary.light_color = Color(0.98, 0.84, 0.66)
+	_sun_secondary.light_energy = 0.24
+	_sun_secondary.shadow_enabled = false # Pas de surcoût de shadow maps
+	_world_root.add_child(_sun_secondary)
 
-	# Astres visibles dans le ciel (2 soleils binaires + 2 lunes, sans doubler les lumières)
+	# Astres visibles (soleils, lunes, géante gazeuse, anneau orbital, planètes sœurs & étoiles)
 	_celestial_sky = _CelestialSkyScript.new()
 	_celestial_sky.name = "ScrapaltaiCelestialSky"
 	_world_root.add_child(_celestial_sky)
-	_celestial_sky.configure_for_planet(
-		_PlanetCatalogScript.get_planet("scrapaltai"),
-		_PlanetCatalogScript.PLANETS,
-		true,
-		false
-	)
 
 
 ## 3. Relief Désertique & Grande Étendue Sablonneuse (Shader PBR & Rides Éoliennes)
@@ -268,43 +290,53 @@ func _setup_desert_environment() -> void:
 	_terrain_root.name = "TerrainEnvironment"
 	_world_root.add_child(_terrain_root)
 
-	# Sol planétaire étendu à 3200m x 3200m pour englober toute la vallée de Lost Heaven
-	var main_ground := MeshInstance3D.new()
-	main_ground.name = "MainSandPlane"
-	var plane_mesh := PlaneMesh.new()
-	plane_mesh.size = Vector2(3200.0, 3200.0)
-	plane_mesh.subdivide_width = 1
-	plane_mesh.subdivide_depth = 1
-	main_ground.mesh = plane_mesh
-
-	# Génération procédurale de rides de sable (Normal Map PBR éolienne)
-	var sand_mat := StandardMaterial3D.new()
-	sand_mat.albedo_color = Color(0.80, 0.66, 0.48)
-	sand_mat.roughness = 0.94
-	sand_mat.metallic = 0.01
-
-	var sand_noise := FastNoiseLite.new()
-	sand_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	sand_noise.frequency = 0.035
-	var sand_normal := NoiseTexture2D.new()
-	sand_normal.as_normal_map = true
-	sand_normal.bump_strength = 2.4
-	sand_normal.noise = sand_noise
-	sand_mat.normal_enabled = true
-	sand_mat.normal_texture = sand_normal
-	sand_mat.uv1_scale = Vector3(180.0, 180.0, 1.0) # Répétition fine du grain de sable
-	main_ground.material_override = sand_mat
-
+	# Collision plate locale invisible (640x640 m) pour le sol instantané de Lost Heaven
 	var body := StaticBody3D.new()
 	body.name = "GroundStaticBody"
 	var col_shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(3200.0, 1.0, 3200.0)
+	box.size = Vector3(640.0, 1.0, 640.0)
 	col_shape.shape = box
 	col_shape.position = Vector3(0.0, -0.5, 0.0)
 	body.add_child(col_shape)
-	main_ground.add_child(body)
-	_terrain_root.add_child(main_ground)
+	_terrain_root.add_child(body)
+
+	# Sphère géante CDLOD unifiée (remplace l'ancien MainSandPlane blanc plat)
+	_sphere_origin = _SphereOrigin64Script.new()
+	_sphere_sampler = _TerrainSamplerScript.new()
+	_sphere_pivot = Node3D.new()
+	_sphere_pivot.name = "PlanetSpherePivot"
+	_sphere_pivot.position = Vector3(0.0, -0.04, 0.0)
+	_terrain_root.add_child(_sphere_pivot)
+
+	_sphere_terrain = _CubeSphereTerrainScript.new()
+	_sphere_terrain.name = "CubeSphereTerrain"
+	_sphere_pivot.add_child(_sphere_terrain)
+
+	_sphere_beacons_root = Node3D.new()
+	_sphere_beacons_root.name = "PlanetBeacons"
+	_sphere_pivot.add_child(_sphere_beacons_root)
+
+	# Plateforme d'arrivée générique pour les autres planètes (Arvandor, Khar'Zuun, Mor-Valoth, Terre-One)
+	_arrival_pad = Node3D.new()
+	_arrival_pad.name = "PlanetArrivalPad"
+	_arrival_pad.visible = false
+	var ap_mesh := MeshInstance3D.new()
+	var ap_cyl := CylinderMesh.new()
+	ap_cyl.top_radius = 28.0
+	ap_cyl.bottom_radius = 32.0
+	ap_cyl.height = 0.25
+	ap_mesh.mesh = ap_cyl
+	ap_mesh.position = Vector3(0.0, 0.08, 0.0)
+	var ap_mat := StandardMaterial3D.new()
+	ap_mat.albedo_color = Color(0.28, 0.32, 0.38)
+	ap_mat.metallic = 0.72
+	ap_mat.roughness = 0.45
+	ap_mesh.material_override = ap_mat
+	_arrival_pad.add_child(ap_mesh)
+	_terrain_root.add_child(_arrival_pad)
+
+	_lh_plaza_nodes.clear()
 
 	# Placette centrale sci-fi d'accueil (Lost Heaven Nexus)
 	var plaza := MeshInstance3D.new()
@@ -321,6 +353,7 @@ func _setup_desert_environment() -> void:
 	plaza_mat.roughness = 0.4
 	plaza.material_override = plaza_mat
 	_terrain_root.add_child(plaza)
+	_lh_plaza_nodes.append(plaza)
 
 	# Anneaux d'énergie néon cyan au centre
 	var plaza_ring := MeshInstance3D.new()
@@ -336,6 +369,7 @@ func _setup_desert_environment() -> void:
 	ring_mat.emission_energy_multiplier = 1.3
 	plaza_ring.material_override = ring_mat
 	_terrain_root.add_child(plaza_ring)
+	_lh_plaza_nodes.append(plaza_ring)
 
 	# Tour Relais Holographique centrale
 	var tower := Node3D.new()
@@ -361,8 +395,9 @@ func _setup_desert_environment() -> void:
 	beacon.position = Vector3(0.0, 24.2, 0.0)
 	tower.add_child(beacon)
 	_terrain_root.add_child(tower)
+	_lh_plaza_nodes.append(tower)
 
-	# Canyons et falaises lointaines
+	# Canyons et falaises lointaines (Lost Heaven)
 	var mesa_positions := [
 		Vector3(-750, 25, -950), Vector3(850, 32, -800),
 		Vector3(-1100, 38, 650), Vector3(980, 28, 920),
@@ -383,6 +418,10 @@ func _setup_desert_environment() -> void:
 		mesa.position = mesa_positions[i]
 		mesa.material_override = rock_mat
 		_terrain_root.add_child(mesa)
+		_lh_plaza_nodes.append(mesa)
+
+	configure_planet_3d("scrapaltai")
+	_build_planet_panel()
 
 
 ## 4. Génération de la Ville Complète de Lost Heaven (Style SWG Mos Eisley / Tatooine)
@@ -1119,9 +1158,9 @@ func _setup_player_avatar() -> void:
 			if scn != null:
 				_vrm_avatar = scn
 				_vrm_avatar.name = "CompagnonModel"
-				# Orientation et mise à l'échelle naturelle
+				# VRM 1.0 (-Z avant) => 180°, VRM 0.x (+Z avant) => 0°
 				_vrm_avatar.scale = Vector3(1.0, 1.0, 1.0)
-				_vrm_avatar.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+				_vrm_avatar.rotation_degrees = Vector3(0.0, 180.0 if _vrm_is_vrm1(VRM_AVATAR_PATH) else 0.0, 0.0)
 				_player_mesh.add_child(_vrm_avatar)
 				loaded_vrm = true
 
@@ -1263,10 +1302,11 @@ func _physics_process(delta: float) -> void:
 	if _player_node == null:
 		return
 
-	if not _player_node.is_on_floor():
-		_player_node.velocity.y -= gravity * delta
-	else:
-		_player_node.velocity.y = 0.0
+	if not is_flight_mode:
+		if not _player_node.is_on_floor():
+			_player_node.velocity.y -= gravity * delta
+		else:
+			_player_node.velocity.y = 0.0
 
 	var move_vec := Vector3.ZERO
 	var is_sprinting := Input.is_key_pressed(KEY_SHIFT)
@@ -1282,7 +1322,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
 		input_dir.x += 1.0
 
-	if Input.is_physical_key_pressed(KEY_SPACE) and _player_node.is_on_floor():
+	if not is_flight_mode and Input.is_physical_key_pressed(KEY_SPACE) and _player_node.is_on_floor():
 		_player_node.velocity.y = jump_velocity
 
 	if input_dir != Vector2.ZERO:
@@ -1314,6 +1354,36 @@ func _physics_process(delta: float) -> void:
 	var eff_speed: float = cur_speed * float(surf_phys["speed_mult"])
 	var accel: float = float(surf_phys["accel"])
 	var decel: float = float(surf_phys["decel"])
+
+	if is_flight_mode:
+		var alt_f: float = maxf(_player_node.position.y, 12.0)
+		var f_speed: float = clampf(alt_f * 0.85, 32.0, 12000.0)
+		if is_sprinting:
+			f_speed *= 2.5
+		if Input.is_key_pressed(KEY_CTRL):
+			f_speed *= 5.0
+		var climb: float = 0.0
+		if Input.is_physical_key_pressed(KEY_SPACE):
+			climb += 1.0
+		if Input.is_key_pressed(KEY_C):
+			climb -= 1.0
+		_player_node.velocity = move_vec * f_speed + Vector3(0.0, climb * f_speed * 0.75, 0.0)
+		_player_node.position += _player_node.velocity * delta
+		if _player_node.position.y < 1.2:
+			_player_node.position.y = 1.2
+		if move_vec != Vector3.ZERO:
+			var t_ang := atan2(-move_vec.x, -move_vec.z)
+			_player_mesh.rotation.y = lerp_angle(_player_mesh.rotation.y, t_ang, delta * 14.0)
+		if _camera != null:
+			_camera.near = clampf(maxf(0.0, _player_node.position.y) * 0.015, 0.25, 250.0)
+			_camera.far = maxf(65000.0, maxf(0.0, _player_node.position.y) + 65000.0)
+		_camera_rig.position = _camera_rig.position.lerp(_player_node.position, minf(1.0, delta * 14.0))
+		_update_unified_sphere_and_sky(delta)
+		return
+
+	if _camera != null:
+		_camera.near = 0.25
+		_camera.far = 65000.0
 
 	if move_vec != Vector3.ZERO:
 		_is_moving = true
@@ -1356,8 +1426,7 @@ func _physics_process(delta: float) -> void:
 	player_moved_3d.emit(_player_node.position)
 	_camera_rig.position = _camera_rig.position.lerp(_player_node.position, delta * 12.0)
 
-	if _celestial_sky != null:
-		_celestial_sky.update_frame(delta, _camera_rig.position, Vector3.ZERO, 0.0)
+	_update_unified_sphere_and_sky(delta)
 
 	if _dust_particles != null:
 		_dust_particles.position = _player_node.position
@@ -1674,7 +1743,8 @@ func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dict
 		return false
 	clone.name = "VrmModel"
 	clone.scale = Vector3(1.0, 1.0, 1.0)
-	clone.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	# Fix PNJ qui marchent à reculons : VRM 1.0 => 180°, VRM 0.x => 0°
+	clone.rotation_degrees = Vector3(0.0, 180.0 if _vrm_is_vrm1(vrm_path) else 0.0, 0.0)
 	var rig: Node3D = meta.get("rig") as Node3D
 	if rig == null:
 		return false
@@ -2126,3 +2196,355 @@ func _create_entity_3d_node(oid: int, kind: String, label: String, pos_3d: Vecto
 
 func get_entity_3d_count() -> int:
 	return _active_entities_3d.size()
+
+
+## --- Fix orientation VRM 0.x (+Z) vs VRM 1.0 (-Z) ---
+func _vrm_is_vrm1(vrm_path: String) -> bool:
+	if _vrm_version_cache.has(vrm_path):
+		return bool(_vrm_version_cache[vrm_path])
+	var abs_path := ProjectSettings.globalize_path(vrm_path)
+	if not FileAccess.file_exists(abs_path):
+		_vrm_version_cache[vrm_path] = true
+		return true
+	var f := FileAccess.open(abs_path, FileAccess.READ)
+	if f == null:
+		_vrm_version_cache[vrm_path] = true
+		return true
+	var file_len: int = f.get_length()
+	if file_len < 24:
+		f.close()
+		_vrm_version_cache[vrm_path] = true
+		return true
+	f.seek(12)
+	var chunk_len: int = int(f.get_32())
+	var chunk_type: int = int(f.get_32())
+	if chunk_type != 0x4E4F534A or chunk_len <= 0 or chunk_len > file_len - 20:
+		f.close()
+		_vrm_version_cache[vrm_path] = true
+		return true
+	var json_str := f.get_buffer(chunk_len).get_string_from_utf8()
+	f.close()
+	var parsed: Variant = JSON.parse_string(json_str)
+	var is_v1 := true
+	if parsed is Dictionary:
+		var exts: Variant = (parsed as Dictionary).get("extensions", {})
+		if exts is Dictionary:
+			is_v1 = (exts as Dictionary).has("VRMC_vrm")
+	_vrm_version_cache[vrm_path] = is_v1
+	return is_v1
+
+
+## --- Sphère géante multi-planètes unifiée dans WorldGround3D ---
+func get_current_planet_id() -> String:
+	return _current_planet_id
+
+
+func get_celestial_summary() -> Dictionary:
+	return _celestial_sky.get_celestial_summary() if _celestial_sky != null else {}
+
+
+func configure_planet_3d(planet_id: String) -> void:
+	var pdef: Dictionary = _PlanetCatalogScript.get_planet(planet_id)
+	_current_planet_def = pdef
+	_current_planet_id = str(pdef.get("id", "scrapaltai"))
+	_sphere_planet_radius = float(pdef.get("radius_m", _PlanetMathScript.PLANET_RADIUS_M))
+
+	var is_scrapaltai := (_current_planet_id == "scrapaltai")
+	if _city_root != null:
+		_city_root.visible = is_scrapaltai
+	if _emergent_3d_root != null:
+		_emergent_3d_root.visible = is_scrapaltai
+	if _entities_root != null:
+		_entities_root.visible = is_scrapaltai
+	if _dust_particles != null:
+		_dust_particles.visible = is_scrapaltai
+	for n in _lh_plaza_nodes:
+		if n != null:
+			n.visible = is_scrapaltai
+	if _arrival_pad != null:
+		_arrival_pad.visible = not is_scrapaltai
+
+	if _sphere_sampler != null and _sphere_origin != null and _sphere_terrain != null and _sphere_pivot != null:
+		_sphere_sampler.configure_planet(pdef)
+		var def_xz: Vector2 = pdef.get("default_xz", Vector2(4749.0, -737.0))
+		var anchor_dir: Vector3 = _PlanetMathScript.world_xz_to_sphere_dir(def_xz.x, def_xz.y)
+		_sphere_anchor_h = _sphere_sampler.sample_height(anchor_dir)
+		_sphere_anchor_basis = _PlanetMathScript.basis_from_up(anchor_dir)
+		_sphere_origin.set_default_radius(_sphere_planet_radius)
+		_sphere_origin.set_origin_from_dir(anchor_dir, _sphere_planet_radius + _sphere_anchor_h)
+		_sphere_pivot.basis = _sphere_anchor_basis.inverse()
+		_sphere_pivot.position = Vector3(0.0, -0.04, 0.0)
+		_sphere_terrain.setup(_sphere_sampler, _sphere_origin)
+		_sphere_terrain.update_lod(Vector3.ZERO, true)
+		_rebuild_sphere_beacons(is_scrapaltai)
+
+	# Astres & ambiance ciel
+	if _celestial_sky != null:
+		_celestial_sky.configure_for_planet(pdef, _PlanetCatalogScript.PLANETS, false, false)
+
+	_apply_planet_atmosphere(maxf(0.0, _player_node.position.y if _player_node != null else 0.0))
+
+	if not is_scrapaltai and _player_node != null:
+		_player_node.position = Vector3(0.0, 0.5, 0.0)
+		_player_node.velocity = Vector3.ZERO
+
+	_rebuild_planet_sites_list()
+	_update_planet_panel_ui()
+
+
+func _apply_planet_atmosphere(alt_m: float) -> void:
+	if _world_env == null or _world_env.environment == null or _current_planet_def.is_empty():
+		return
+	var env := _world_env.environment
+	var t: float = clampf((alt_m - 1500.0) / 10500.0, 0.0, 1.0)
+	var sky_ground: Color = _current_planet_def.get("sky_ground", Color(0.84, 0.62, 0.39))
+	var fog_col: Color = _current_planet_def.get("fog_color", sky_ground)
+	var base_fog: float = float(_current_planet_def.get("fog_density", 0.00018))
+	var base_amb: float = float(_current_planet_def.get("ambient_energy", 0.45))
+
+	if t > 0.05:
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = sky_ground.lerp(Color(0.01, 0.015, 0.03), t)
+	else:
+		env.background_mode = Environment.BG_SKY
+		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+			var sm := env.sky.sky_material as ProceduralSkyMaterial
+			sm.sky_top_color = sky_ground.darkened(0.28)
+			sm.sky_horizon_color = sky_ground.lightened(0.08)
+			sm.ground_horizon_color = fog_col
+			sm.ground_bottom_color = fog_col.darkened(0.55)
+
+	env.fog_light_color = fog_col
+	env.fog_enabled = (t < 0.96)
+	env.fog_density = lerpf(base_fog, 0.0, t)
+	env.ambient_light_energy = lerpf(base_amb, 0.25, t)
+
+	if _sun_light != null:
+		var suns: Array = _current_planet_def.get("suns", [])
+		if not suns.is_empty():
+			var s0: Dictionary = suns[0]
+			_sun_light.light_color = s0.get("color", Color(1.0, 0.93, 0.82))
+			_sun_light.light_energy = minf(1.05, float(s0.get("energy", 0.92)) * 0.65)
+	if _sun_secondary != null:
+		var suns2: Array = _current_planet_def.get("suns", [])
+		_sun_secondary.visible = (suns2.size() > 1)
+		if suns2.size() > 1:
+			_sun_secondary.light_color = (suns2[1] as Dictionary).get("color", Color(0.98, 0.84, 0.66))
+
+
+func _rebuild_sphere_beacons(skip_lost_heaven: bool) -> void:
+	if _sphere_beacons_root == null or _sphere_sampler == null:
+		return
+	for c in _sphere_beacons_root.get_children():
+		c.queue_free()
+
+	for s in _sphere_sampler.get_settlements():
+		var sid: String = str(s.get("id", ""))
+		if skip_lost_heaven and sid == "city:lost_heaven":
+			continue
+		var label_txt: String = str(s.get("label", sid))
+		var role: String = str(s.get("role", "landmark"))
+		var dir: Vector3 = s.get("unit_dir", Vector3.UP)
+		var pad_h: float = float(s.get("pad_height_m", 20.0))
+		var col := Color(0.18, 0.92, 1.0) if role == "hub_joueur" else (Color(0.82, 0.48, 1.0) if role == "capital" else Color(1.0, 0.78, 0.30))
+
+		var anchor := Node3D.new()
+		anchor.position = _sphere_origin.dir_radius_to_local(dir, _sphere_planet_radius + pad_h)
+		anchor.basis = _PlanetMathScript.basis_from_up(dir)
+		_sphere_beacons_root.add_child(anchor)
+
+		var spire := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 2.0
+		cyl.bottom_radius = 6.0
+		cyl.height = 140.0
+		spire.mesh = cyl
+		var sp_mat := StandardMaterial3D.new()
+		sp_mat.albedo_color = col
+		sp_mat.emission_enabled = true
+		sp_mat.emission = col
+		sp_mat.emission_energy_multiplier = 1.2
+		spire.material_override = sp_mat
+		spire.position = Vector3(0.0, 70.0, 0.0)
+		anchor.add_child(spire)
+
+		var lbl := Label3D.new()
+		lbl.text = label_txt
+		lbl.position = Vector3(0.0, 165.0, 0.0)
+		lbl.font_size = 34
+		lbl.pixel_size = 0.8
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.modulate = col.lightened(0.25)
+		anchor.add_child(lbl)
+
+
+func _update_unified_sphere_and_sky(delta: float) -> void:
+	if _player_node == null:
+		return
+	var alt_m: float = maxf(0.0, _player_node.position.y)
+	if _sphere_terrain != null and _sphere_pivot != null:
+		var focus_in_sphere: Vector3 = _sphere_anchor_basis * (_player_node.position - _sphere_pivot.position)
+		_sphere_terrain.update_lod(focus_in_sphere, false)
+	if _celestial_sky != null and _sphere_pivot != null and _sphere_origin != null:
+		var center_world: Vector3 = _sphere_pivot.position + (_sphere_pivot.basis * _sphere_origin.planet_center_local())
+		_celestial_sky.update_frame(delta, _camera_rig.position if _camera_rig != null else _player_node.position, center_world, alt_m)
+	_apply_planet_atmosphere(alt_m)
+
+
+func toggle_flight_mode(enable: Variant = null) -> void:
+	if enable == null:
+		is_flight_mode = not is_flight_mode
+	else:
+		is_flight_mode = bool(enable)
+	if _player_node != null:
+		_player_node.velocity = Vector3.ZERO
+	_update_planet_panel_ui()
+
+
+func teleport_altitude_3d(alt_m: float) -> void:
+	if _player_node == null:
+		return
+	_player_node.position.y = maxf(0.2, alt_m)
+	_player_node.velocity = Vector3.ZERO
+	toggle_flight_mode(alt_m > 10.0)
+	if _camera_rig != null:
+		_camera_rig.position = _player_node.position
+	_apply_planet_atmosphere(alt_m)
+	_update_planet_panel_ui()
+
+
+func toggle_planet_panel(enable: Variant = null) -> void:
+	if _planet_panel == null:
+		_build_planet_panel()
+	if _planet_panel == null:
+		return
+	if enable == null:
+		_planet_panel.visible = not _planet_panel.visible
+	else:
+		_planet_panel.visible = bool(enable)
+	_update_planet_panel_ui()
+
+
+func _build_planet_panel() -> void:
+	if _planet_panel != null or DisplayServer.get_name() == "headless":
+		return
+	_planet_panel = PanelContainer.new()
+	_planet_panel.name = "PlanetSwitcherPanel"
+	_planet_panel.position = Vector2(14, 150)
+	_planet_panel.custom_minimum_size = Vector2(360, 0)
+	_planet_panel.visible = false
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.04, 0.06, 0.11, 0.88)
+	st.border_color = Color(0.95, 0.66, 0.28, 0.78)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(10)
+	_planet_panel.add_theme_stylebox_override("panel", st)
+	add_child(_planet_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 5)
+	_planet_panel.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	vbox.add_child(hdr)
+	var title := Label.new()
+	title.text = "MONDES 3D & VOL ORBITAL [F11]"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", Color(1.0, 0.80, 0.36))
+	hdr.add_child(title)
+	var btn_x := Button.new()
+	btn_x.text = "×"
+	btn_x.pressed.connect(func() -> void: toggle_planet_panel(false))
+	hdr.add_child(btn_x)
+
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 3)
+	vbox.add_child(prow)
+	_planet_panel_btns.clear()
+	for pid in _PlanetCatalogScript.get_planet_ids():
+		var pdef: Dictionary = _PlanetCatalogScript.get_planet(pid)
+		var pb := Button.new()
+		pb.text = str(pdef.get("name", pid))
+		pb.add_theme_font_size_override("font_size", 10)
+		pb.toggle_mode = true
+		pb.pressed.connect(func() -> void: configure_planet_3d(pid))
+		prow.add_child(pb)
+		_planet_panel_btns[pid] = pb
+
+	_planet_info_label = Label.new()
+	_planet_info_label.add_theme_font_size_override("font_size", 11)
+	_planet_info_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
+	_planet_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_planet_info_label)
+
+	var arow := HBoxContainer.new()
+	arow.add_theme_constant_override("separation", 4)
+	vbox.add_child(arow)
+	for preset in [["Sol", 1.0], ["400m", 400.0], ["5km", 5000.0], ["Orbite 35km", 35000.0]]:
+		var ab := Button.new()
+		ab.text = str(preset[0])
+		ab.add_theme_font_size_override("font_size", 11)
+		var target_alt: float = float(preset[1])
+		ab.pressed.connect(func() -> void: teleport_altitude_3d(target_alt))
+		arow.add_child(ab)
+
+	_flight_btn = Button.new()
+	_flight_btn.text = "Activer Vol Orbital"
+	_flight_btn.add_theme_font_size_override("font_size", 11)
+	_flight_btn.pressed.connect(func() -> void: toggle_flight_mode())
+	vbox.add_child(_flight_btn)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(340, 130)
+	vbox.add_child(scroll)
+	_planet_sites_vbox = VBoxContainer.new()
+	_planet_sites_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_planet_sites_vbox)
+
+	_rebuild_planet_sites_list()
+	_update_planet_panel_ui()
+
+
+func _rebuild_planet_sites_list() -> void:
+	if _planet_sites_vbox == null or _sphere_sampler == null or _sphere_origin == null or _sphere_pivot == null:
+		return
+	for c in _planet_sites_vbox.get_children():
+		c.queue_free()
+	for s in _sphere_sampler.get_settlements():
+		var label_txt: String = str(s.get("label", s.get("id", "Site")))
+		var dir: Vector3 = s.get("unit_dir", Vector3.UP)
+		var pad_h: float = float(s.get("pad_height_m", 20.0))
+		var btn := Button.new()
+		btn.text = label_txt
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.pressed.connect(func() -> void:
+			if _player_node == null:
+				return
+			var local_in_sphere: Vector3 = _sphere_origin.dir_radius_to_local(dir, _sphere_planet_radius + pad_h)
+			var target_world: Vector3 = _sphere_pivot.position + (_sphere_pivot.basis * local_in_sphere)
+			_player_node.position = target_world + Vector3(0.0, 2.0, 0.0)
+			_player_node.velocity = Vector3.ZERO
+			toggle_flight_mode(target_world.length() > 260.0)
+		)
+		_planet_sites_vbox.add_child(btn)
+
+
+func _update_planet_panel_ui() -> void:
+	if _planet_info_label == null:
+		return
+	var r_km: float = _sphere_planet_radius / 1000.0
+	var c_km: float = float(_current_planet_def.get("circumference_m", 128000.0)) / 1000.0
+	var pname: String = str(_current_planet_def.get("name", "Scrapaltaï"))
+	_planet_info_label.text = "%s · R=%.2f km · C=%.0f km\n%s" % [
+		pname,
+		r_km,
+		c_km,
+		_PlanetCatalogScript.format_celestial_badge(_current_planet_def),
+	]
+	for pid in _planet_panel_btns.keys():
+		(_planet_panel_btns[pid] as Button).set_pressed_no_signal(str(pid) == _current_planet_id)
+	if _flight_btn != null:
+		_flight_btn.text = "Vol orbital : %s (Espace/C)" % ("ACTIF" if is_flight_mode else "OFF")

@@ -35,16 +35,12 @@ L'exploration planétaire sépare strictement **l'autorité serveur** (`prime-hu
 
 ---
 
-## 3. Intégration `prime-client` & contrôles
+## 3. Intégration `prime-client` (Vue 3D Unifiée) & contrôles
 
-- **`[F11]`** ou bouton **`🪐 Planètes 3D [F11]`** (barre rapide `main.gd`) : ouvre/ferme `PlanetSphereExplorer3D` (synchronise la position Scrapaltaï à l'ouverture et à la fermeture).
-- **`[F10]`** (`world_ground_3d.gd`) : les **2 soleils binaires et 2 lunes** de Scrapaltaï sont visibles dans le ciel de Lost Heaven (sans doubler les `DirectionalLight3D`).
-- **Contrôles explorateur** :
-  - `ZQSD` / `WASD` / flèches : déplacement
-  - `Shift` : sprint (`28 m/s`) · `Ctrl` : speeder (`180 m/s`)
-  - `Espace` : saut (marche) / monter (vol) · `C` : descendre (vol)
-  - `F` : bascule **Marche ↔ Vol orbital**
-  - Souris (clic gauche/droit + glisser) : orbite caméra · Molette : zoom
+Tout est recentré dans **une seule vue 3D unifiée** (`WorldGround3D`, **`[F10]`**) afin de conserver l'avatar VRM `Compagnon.vrm`, Lost Heaven 3D, les PNJ VRM et le HUD MMO sans mélange de vues :
+- **`[F10]`** (`world_ground_3d.gd`) : vue 3D unifiée avec vraie **sphère géante CDLOD** ancrée tangentiellement sous Lost Heaven (remplace l'ancien plan plat blanc surexposé, `tonemap_exposure = 0.78`), pixels d'icônes UI filtrés sur `scrapaltai_planet.jpg` (vrai désert ocre/terracotta, zéro tache verte), **2 soleils binaires et 2 lunes** visibles dans le ciel.
+- **`[F11]`** ou bouton **`🪐 Planètes 3D [F11]`** : active `[F10]` si besoin et ouvre le **panneau compact** intégré pour changer parmi les **5 planètes**, activer le **vol orbital** (`Espace` monter, `C` descendre), sauter aux paliers (`Sol / 400m / 5km / Orbite 35km`) ou aux colonies/sites.
+- **Orientation PNJ (VRM 0.x vs VRM 1.0)** : `_vrm_is_vrm1()` inspecte l'entête JSON binaire du `.vrm` (`VRMC_vrm` = VRM 1.0 → `180°`, VRM 0.x → `0°`) pour que **tous** les avatars marchent dans le bon sens.
 
 ---
 
@@ -61,7 +57,7 @@ bash tools/ci_godot_headless.sh --quick
 bash packages/prime-client/tools/deploy_prime_client_patch_246.sh
 ```
 
-**Dernier résultat CI** : `PLANET_SPHERE_SELFTEST_PASS (planets=5, sc=339/39, orb=21/0, 2surf+skirts=OK)` + suite `--quick` 100 % PASS (`18 s`).
+**Dernier résultat CI** : `PLANET_SPHERE_SELFTEST_PASS (unified WorldGround3D, planets=5, sc=339/39, desert_ok, vrm_0x_1x_ok)` + suite `--quick` 100 % PASS (`19 s`).
 
 ---
 

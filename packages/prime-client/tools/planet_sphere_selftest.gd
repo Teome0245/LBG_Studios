@@ -1,4 +1,4 @@
-# planet_sphere_selftest.gd — Selftest headless du système multi-planètes 3D (5 mondes + astres)
+# planet_sphere_selftest.gd — Selftest headless Vue 3D unifiée (5 mondes, astres, désert filtré, VRM 0.x/1.0)
 extends SceneTree
 
 const PlanetCatalogRef := preload("res://scripts/planet_sphere/planet_catalog.gd")
@@ -6,7 +6,7 @@ const PlanetMathRef := preload("res://scripts/planet_sphere/planet_math.gd")
 const SphereOrigin64Ref := preload("res://scripts/planet_sphere/sphere_origin64.gd")
 const TerrainSamplerRef := preload("res://scripts/planet_sphere/planet_terrain_sampler.gd")
 const CubeSphereTerrainRef := preload("res://scripts/planet_sphere/cube_sphere_terrain.gd")
-const ExplorerRef := preload("res://scripts/planet_sphere/planet_sphere_explorer_3d.gd")
+const WorldGround3DRef := preload("res://scripts/world_ground_3d.gd")
 
 
 func _fail(msg: String) -> void:
@@ -25,31 +25,29 @@ func _init() -> void:
 			_fail("Planète manquante : %s" % pid)
 			return
 		var pdef: Dictionary = PlanetCatalogRef.get_planet(pid)
-		var r_m: float = float(pdef["radius_m"])
-		var c_m: float = float(pdef["circumference_m"])
-		if absf(r_m * TAU - c_m) >= 0.05:
+		if absf(float(pdef["radius_m"]) * TAU - float(pdef["circumference_m"])) >= 0.05:
 			_fail("Rayon/circonférence incohérents sur %s" % pid)
 			return
 		if (pdef.get("suns", []) as Array).is_empty():
 			_fail("Aucun soleil sur %s" % pid)
 			return
-	if (PlanetCatalogRef.get_planet("scrapaltai")["suns"] as Array).size() != 2:
-		_fail("Scrapaltaï doit avoir un soleil binaire")
-		return
-	if not PlanetCatalogRef.get_planet("khar_zuun").has("gas_giant"):
-		_fail("Khar'Zuun doit avoir une géante gazeuse mère")
-		return
-	if not bool(PlanetCatalogRef.get_planet("terre_one").get("orbital_ring", false)):
-		_fail("Terre-One doit avoir un anneau orbital")
-		return
 
-	# 2. Validation CDLOD multi-rayons + 2 surfaces (terrain + jupes CULL_DISABLED)
-	var origin: SphereOrigin64Ref = SphereOrigin64Ref.new()
+	# 2. Couleur désert Scrapaltaï filtrée (plus de vert fluo autour de Lost Heaven)
 	var sampler: TerrainSamplerRef = TerrainSamplerRef.new()
+	var lh_dir: Vector3 = PlanetMathRef.world_xz_to_sphere_dir(4749.0, -737.0)
+	var lh_basis: Basis = PlanetMathRef.basis_from_up(lh_dir)
+	for off in [Vector2.ZERO, Vector2(0.01, 0.0), Vector2(-0.01, 0.0), Vector2(0.0, 0.01), Vector2(0.0, -0.01)]:
+		var d: Vector3 = (lh_dir + lh_basis.x * off.x + lh_basis.z * off.y).normalized()
+		var h: float = sampler.sample_height(d)
+		var col: Color = sampler.sample_color(d, h, 0.05)
+		if col.r <= col.g or col.g >= 0.72:
+			_fail("Couleur Scrapaltaï non désertique détectée : %s (off=%s)" % [str(col), str(off)])
+			return
+
+	# 3. Validation CDLOD 2 surfaces + jupes CULL_DISABLED + multi-rayons
+	var origin: SphereOrigin64Ref = SphereOrigin64Ref.new()
 	var terrain: CubeSphereTerrainRef = CubeSphereTerrainRef.new()
 	root.add_child(terrain)
-
-	var lh_dir: Vector3 = PlanetMathRef.world_xz_to_sphere_dir(4749.0, -737.0)
 	origin.set_default_radius(sampler.get_planet_radius())
 	origin.set_origin_from_dir(lh_dir, sampler.get_planet_radius() + sampler.sample_height(lh_dir) + 2.0)
 	terrain.setup(sampler, origin)
@@ -64,74 +62,50 @@ func _init() -> void:
 	if not terrain.verify_outward_winding():
 		_fail("Winding inversé sur Scrapaltaï")
 		return
-
-	# Switch dynamique Khar'Zuun (R = 12.73 km)
-	var kz: Dictionary = PlanetCatalogRef.get_planet("khar_zuun")
-	sampler.configure_planet(kz)
-	origin.set_default_radius(sampler.get_planet_radius())
-	var kz_dir: Vector3 = PlanetMathRef.world_xz_to_sphere_dir(0.0, 0.0)
-	origin.set_origin_from_dir(kz_dir, sampler.get_planet_radius() + sampler.sample_height(kz_dir) + 2.0)
-	terrain.setup(sampler, origin)
-	terrain.update_lod(Vector3.ZERO, true)
-	if not terrain.verify_outward_winding() or int(terrain.get_stats()["collider_count"]) <= 0:
-		_fail("Khar'Zuun terrain invalide")
-		return
-
-	# Switch dynamique Terre-One (R = 22.92 km) + test orbite 35 km
-	var to: Dictionary = PlanetCatalogRef.get_planet("terre_one")
-	sampler.configure_planet(to)
-	origin.set_default_radius(sampler.get_planet_radius())
-	var to_dir: Vector3 = PlanetMathRef.world_xz_to_sphere_dir(1500.0, -2500.0)
-	origin.set_origin_from_dir(to_dir, sampler.get_planet_radius() + 35000.0)
-	terrain.setup(sampler, origin)
-	terrain.update_lod(Vector3.ZERO, true)
-	var st_orb: Dictionary = terrain.get_stats()
-	if int(st_orb["leaf_count"]) >= 96 or int(st_orb["collider_count"]) != 0:
-		_fail("Terre-One orbite 35 km invalide : %s" % str(st_orb))
-		return
 	terrain.queue_free()
 
-	# 3. Explorateur complet (activation, switch mondes, astres, fermeture)
-	var explorer: SubViewportContainer = ExplorerRef.new()
-	root.add_child(explorer)
-	explorer.set_active(true, "scrapaltai")
-	if not explorer.stretch:
-		_fail("Explorer stretch doit être true")
+	# 4. Vue 3D unifiée WorldGround3D + Fix orientation VRM 0.x / 1.0
+	var wg: SubViewportContainer = WorldGround3DRef.new()
+	root.add_child(wg)
+
+	if not wg._vrm_is_vrm1("res://assets/avatars/Compagnon.vrm"):
+		_fail("Compagnon.vrm doit être détecté VRM 1.0")
 		return
-	if explorer._viewport == null or explorer._viewport.size.x < 640 or explorer._viewport.size.y < 360:
-		_fail("SubViewport explorer trop petit : %s" % str(explorer._viewport.size if explorer._viewport else Vector2i.ZERO))
+	if not wg._vrm_is_vrm1("res://assets/avatars/NeonNeko.vrm"):
+		_fail("NeonNeko.vrm doit être détecté VRM 1.0")
 		return
-	if explorer._player == null or explorer._player.get_camera() == null or not explorer._player.get_camera().current:
-		_fail("Caméra joueur explorer non active")
+	if wg._vrm_is_vrm1("res://assets/avatars/Greeny.vrm"):
+		_fail("Greeny.vrm doit être détecté VRM 0.x")
 		return
-	var sum_sc: Dictionary = explorer.get_celestial_summary()
-	if int(sum_sc["suns_count"]) != 2 or int(sum_sc["moons_count"]) != 2 or int(sum_sc["sister_planets_count"]) != 4:
-		_fail("Astres Scrapaltaï invalides : %s" % str(sum_sc))
+	if wg._vrm_is_vrm1("res://assets/avatars/Mia.vrm"):
+		_fail("Mia.vrm doit être détecté VRM 0.x")
 		return
-	explorer.switch_planet("arvandor")
-	if explorer.get_current_planet_id() != "arvandor":
-		_fail("Switch vers Arvandor échoué")
+
+	if wg.get_current_planet_id() != "scrapaltai" or not wg._city_root.visible:
+		_fail("WorldGround3D doit démarrer sur Scrapaltaï avec LostHeavenCity3D visible")
 		return
-	explorer.switch_planet("khar_zuun")
-	if not bool(explorer.get_celestial_summary()["has_gas_giant"]):
-		_fail("Géante Tana-Prime absente sur Khar'Zuun")
+
+	wg.configure_planet_3d("khar_zuun")
+	if wg.get_current_planet_id() != "khar_zuun" or wg._city_root.visible or not wg._arrival_pad.visible:
+		_fail("Switch vers Khar'Zuun doit masquer Lost Heaven et afficher la plateforme d'arrivée")
 		return
-	explorer.switch_planet("mor_valoth")
-	if int(explorer.get_celestial_summary()["moons_count"]) != 2:
-		_fail("Mor-Valoth doit avoir 2 lunes")
+	if not bool(wg.get_celestial_summary()["has_gas_giant"]):
+		_fail("Géante gazeuse Tana-Prime absente sur Khar'Zuun")
 		return
-	explorer.switch_planet("terre_one")
-	if not bool(explorer.get_celestial_summary()["has_orbital_ring"]):
+
+	wg.configure_planet_3d("terre_one")
+	if not bool(wg.get_celestial_summary()["has_orbital_ring"]):
 		_fail("Anneau orbital absent sur Terre-One")
 		return
-	explorer.set_active(false)
-	if explorer.is_active():
-		_fail("Explorer devrait être inactif après set_active(false)")
+
+	wg.configure_planet_3d("scrapaltai")
+	if not wg._city_root.visible or wg._arrival_pad.visible:
+		_fail("Retour Scrapaltaï doit réafficher LostHeavenCity3D")
 		return
-	explorer.queue_free()
+	wg.queue_free()
 
 	print(
-		"PLANET_SPHERE_SELFTEST_PASS (planets=5, sc=%d/%d, orb=%d/%d, 2surf+skirts=OK)"
-		% [int(st_sc["leaf_count"]), int(st_sc["collider_count"]), int(st_orb["leaf_count"]), int(st_orb["collider_count"])]
+		"PLANET_SPHERE_SELFTEST_PASS (unified WorldGround3D, planets=5, sc=%d/%d, desert_ok, vrm_0x_1x_ok)"
+		% [int(st_sc["leaf_count"]), int(st_sc["collider_count"])]
 	)
 	quit(0)

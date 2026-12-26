@@ -170,6 +170,17 @@ func _sample_image_color(unit_dir: Vector3) -> Color:
 	return c00.lerp(c10, tx).lerp(c01.lerp(c11, tx), ty)
 
 
+func _is_ui_marker_pixel(c: Color) -> bool:
+	var lum: float = c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	if lum < 0.16:
+		return true
+	if c.g > c.r * 0.88 or c.b > c.r * 0.78:
+		return true
+	if c.r - c.g > 0.45:
+		return true
+	return false
+
+
 func _sample_raw_height(unit_dir: Vector3) -> float:
 	var d: Vector3 = unit_dir.normalized()
 	match biome:
@@ -196,9 +207,9 @@ func _sample_raw_height(unit_dir: Vector3) -> float:
 			var h_t: float = (cont_t + 0.08) * 230.0 + ridge_t * 170.0 + detail_t
 			return clampf(maxf(0.0, h_t), 0.0, 380.0)
 		_:
-			# desert_scrap (Scrapaltaï canon)
+			# desert_scrap (Scrapaltaï canon — ignore les pixels d'icônes/texte UI)
 			var img_col: Color = _sample_image_color(d)
-			var lum: float = img_col.r * 0.299 + img_col.g * 0.587 + img_col.b * 0.114
+			var lum: float = 0.45 if _is_ui_marker_pixel(img_col) else (img_col.r * 0.299 + img_col.g * 0.587 + img_col.b * 0.114)
 			var macro_img: float = (lum - 0.42) * 180.0
 			var macro_n: float = _noise_macro.get_noise_3d(d.x * 6.5, d.y * 6.5, d.z * 6.5) * 120.0
 			var ridge_n: float = _noise_ridge.get_noise_3d(d.x * 16.0, d.y * 16.0, d.z * 16.0)
@@ -273,18 +284,26 @@ func sample_color(unit_dir: Vector3, height_m: float, slope: float) -> Color:
 				col_t = col_t.lerp(Color(0.90, 0.93, 0.96), clampf((height_m - 220.0) / 140.0, 0.0, 0.82))
 			return Color(clampf(col_t.r * tint, 0.0, 1.0), clampf(col_t.g * tint, 0.0, 1.0), clampf(col_t.b * tint, 0.0, 1.0))
 		_:
-			var base: Color = _sample_image_color(unit_dir)
-			var col := Color(
-				clampf(base.r * tint, 0.0, 1.0),
-				clampf(base.g * tint, 0.0, 1.0),
-				clampf(base.b * tint, 0.0, 1.0),
+			# Palette désertique canon Scrapaltaï (filtre les icônes vertes/bleues/rouges/texte de la carte)
+			var raw: Color = _sample_image_color(unit_dir)
+			var desert_base := Color(0.70, 0.50, 0.32)
+			var base: Color = desert_base if _is_ui_marker_pixel(raw) else raw.lerp(desert_base, 0.55)
+			var dune_light := Color(0.74, 0.54, 0.34)
+			var plateau_low := Color(0.56, 0.38, 0.24)
+			var h_t: float = clampf((height_m + 30.0) / 220.0, 0.0, 1.0)
+			var height_col: Color = plateau_low.lerp(dune_light, h_t)
+			var col: Color = base.lerp(height_col, 0.55)
+			col = Color(
+				clampf(col.r * tint, 0.0, 1.0),
+				clampf(col.g * tint, 0.0, 1.0),
+				clampf(col.b * tint, 0.0, 1.0),
 				1.0
 			)
 			var rock_mix: float = clampf((slope - 0.18) * 2.2, 0.0, 0.72)
 			if rock_mix > 0.0:
-				col = col.lerp(Color(0.36, 0.28, 0.22), rock_mix)
+				col = col.lerp(Color(0.38, 0.28, 0.22), rock_mix)
 			if height_m > 160.0:
-				col = col.lerp(Color(0.84, 0.72, 0.56), clampf((height_m - 160.0) / 220.0, 0.0, 0.45))
+				col = col.lerp(Color(0.80, 0.64, 0.46), clampf((height_m - 160.0) / 220.0, 0.0, 0.40))
 			elif height_m < -8.0:
-				col = col.lerp(Color(0.32, 0.24, 0.19), clampf((-8.0 - height_m) / 36.0, 0.0, 0.35))
+				col = col.lerp(Color(0.46, 0.31, 0.21), clampf((-8.0 - height_m) / 36.0, 0.0, 0.35))
 			return col
