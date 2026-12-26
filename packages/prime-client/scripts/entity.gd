@@ -17,6 +17,8 @@ var label_text:    String  = ""
 var _label_raw:     String  = ""
 var height_offset: float   = 0.0
 var kind:          String  = "object"
+var lifecycle_stage: String = "maturity"
+var life_phase:    String  = ""
 
 var _use_sprite: bool = false
 var _pending_texture: Texture2D = null

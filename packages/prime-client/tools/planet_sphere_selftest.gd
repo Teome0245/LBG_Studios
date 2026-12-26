@@ -85,6 +85,34 @@ func _init() -> void:
 		_fail("Mia.vrm doit être détecté VRM 0.x")
 		return
 
+	# Vérification VRM enfants & aînés (VRM 1.0 + sélection par lifecycle_stage + mapping os MPFB2)
+	for vpath in [
+		"res://assets/avatars/Child_Girl_Scrapaltai.vrm",
+		"res://assets/avatars/Child_Boy_Scrapaltai.vrm",
+		"res://assets/avatars/Elder_Woman_Scrapaltai.vrm",
+		"res://assets/avatars/Elder_Man_Scrapaltai.vrm",
+	]:
+		if not wg._vrm_is_vrm1(vpath):
+			_fail("%s doit être détecté VRM 1.0" % vpath)
+			return
+	var child_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "child")
+	if not child_pick.contains("Child_"):
+		_fail("Sélection child invalide : %s" % child_pick)
+		return
+	var elder_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "elder")
+	if not elder_pick.contains("Elder_"):
+		_fail("Sélection elder invalide : %s" % elder_pick)
+		return
+	var child_tmpl: Node3D = wg._get_or_load_vrm_template(child_pick)
+	if child_tmpl == null:
+		_fail("Impossible de charger le VRM enfant %s" % child_pick)
+		return
+	var child_skel: Skeleton3D = child_tmpl.find_child("*Skeleton3D*", true, false) as Skeleton3D
+	var child_bones: Dictionary = wg._extract_vrm_bones(child_skel)
+	if int(child_bones.get("l_arm", -1)) < 0 or int(child_bones.get("r_arm", -1)) < 0 or int(child_bones.get("l_leg", -1)) < 0 or int(child_bones.get("r_leg", -1)) < 0:
+		_fail("Mapping os MPFB2 incomplet sur %s : %s" % [child_pick, str(child_bones)])
+		return
+
 	if wg.get_current_planet_id() != "scrapaltai" or not wg._city_root.visible:
 		_fail("WorldGround3D doit démarrer sur Scrapaltaï avec LostHeavenCity3D visible")
 		return

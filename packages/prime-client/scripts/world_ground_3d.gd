@@ -36,6 +36,14 @@ const NPC_VRM_POOL: Array[String] = [
 	"res://assets/avatars/NeonNeko.vrm",
 	"res://assets/avatars/Saiyan4.vrm",
 ]
+const NPC_CHILD_VRM_POOL: Array[String] = [
+	"res://assets/avatars/Child_Girl_Scrapaltai.vrm",
+	"res://assets/avatars/Child_Boy_Scrapaltai.vrm",
+]
+const NPC_ELDER_VRM_POOL: Array[String] = [
+	"res://assets/avatars/Elder_Woman_Scrapaltai.vrm",
+	"res://assets/avatars/Elder_Man_Scrapaltai.vrm",
+]
 const MAX_VRM_NPCS_3D: int = 18
 const VRM_LOD_DIST_M: float = 95.0
 const ENTITY_3D_SYNC_RADIUS_M: float = 320.0
@@ -1729,14 +1737,24 @@ func _handle_right_click(screen_pos: Vector2) -> void:
 
 
 ## 10. Synchronisation Dynamique des Entités Monde (PNJ, Joueurs, Drones, Bêtes) en 3D avec modèles VRM du stock
-func _pick_vrm_path_for_entity(oid: int, kind: String) -> String:
+func _pick_vrm_path_for_entity(oid: int, kind: String, lifecycle_stage: String = "maturity") -> String:
 	if kind == "player":
 		if FileAccess.file_exists(VRM_AVATAR_PATH):
 			return VRM_AVATAR_PATH
+	var pool: Array[String] = NPC_VRM_POOL
+	if kind == "npc":
+		if lifecycle_stage == "child":
+			pool = NPC_CHILD_VRM_POOL
+		elif lifecycle_stage == "elder":
+			pool = NPC_ELDER_VRM_POOL
 	var available: Array[String] = []
-	for p in NPC_VRM_POOL:
+	for p in pool:
 		if FileAccess.file_exists(p) and not _vrm_load_failed.has(p):
 			available.append(p)
+	if available.is_empty() and pool != NPC_VRM_POOL:
+		for p in NPC_VRM_POOL:
+			if FileAccess.file_exists(p) and not _vrm_load_failed.has(p):
+				available.append(p)
 	if available.is_empty():
 		return VRM_AVATAR_PATH if FileAccess.file_exists(VRM_AVATAR_PATH) else ""
 	return available[absi(oid) % available.size()]
@@ -1788,10 +1806,10 @@ static func _compute_down_arm_sign(skel: Skeleton3D, arm_idx: int, fore_idx: int
 
 
 static func _extract_vrm_bones(skel: Skeleton3D) -> Dictionary:
-	var l_arm := _find_bone_any(skel, ["J_Bip_L_UpperArm", "LeftUpperArm", "leftUpperArm", "upper_arm.L"])
-	var r_arm := _find_bone_any(skel, ["J_Bip_R_UpperArm", "RightUpperArm", "rightUpperArm", "upper_arm.R"])
-	var l_fore := _find_bone_any(skel, ["J_Bip_L_LowerArm", "LeftLowerArm", "leftLowerArm", "forearm.L"])
-	var r_fore := _find_bone_any(skel, ["J_Bip_R_LowerArm", "RightLowerArm", "rightLowerArm", "forearm.R"])
+	var l_arm := _find_bone_any(skel, ["J_Bip_L_UpperArm", "upperarm_l", "UpperArm_L", "LeftUpperArm", "leftUpperArm", "upper_arm.L"])
+	var r_arm := _find_bone_any(skel, ["J_Bip_R_UpperArm", "upperarm_r", "UpperArm_R", "RightUpperArm", "rightUpperArm", "upper_arm.R"])
+	var l_fore := _find_bone_any(skel, ["J_Bip_L_LowerArm", "lowerarm_l", "LowerArm_L", "LeftLowerArm", "leftLowerArm", "forearm.L"])
+	var r_fore := _find_bone_any(skel, ["J_Bip_R_LowerArm", "lowerarm_r", "LowerArm_R", "RightLowerArm", "rightLowerArm", "forearm.R"])
 	return {
 		"l_arm": l_arm,
 		"r_arm": r_arm,
@@ -1799,11 +1817,11 @@ static func _extract_vrm_bones(skel: Skeleton3D) -> Dictionary:
 		"r_fore": r_fore,
 		"l_arm_sign": _compute_down_arm_sign(skel, l_arm, l_fore, -1.0),
 		"r_arm_sign": _compute_down_arm_sign(skel, r_arm, r_fore, 1.0),
-		"l_leg": _find_bone_any(skel, ["J_Bip_L_UpperLeg", "LeftUpperLeg", "leftUpperLeg", "thigh.L"]),
-		"r_leg": _find_bone_any(skel, ["J_Bip_R_UpperLeg", "RightUpperLeg", "rightUpperLeg", "thigh.R"]),
-		"l_knee": _find_bone_any(skel, ["J_Bip_L_LowerLeg", "LeftLowerLeg", "leftLowerLeg", "shin.L"]),
-		"r_knee": _find_bone_any(skel, ["J_Bip_R_LowerLeg", "RightLowerLeg", "rightLowerLeg", "shin.R"]),
-		"spine": _find_bone_any(skel, ["J_Bip_C_Spine", "Spine", "spine"]),
+		"l_leg": _find_bone_any(skel, ["J_Bip_L_UpperLeg", "thigh_l", "Thigh_L", "LeftUpperLeg", "leftUpperLeg", "thigh.L"]),
+		"r_leg": _find_bone_any(skel, ["J_Bip_R_UpperLeg", "thigh_r", "Thigh_R", "RightUpperLeg", "rightUpperLeg", "thigh.R"]),
+		"l_knee": _find_bone_any(skel, ["J_Bip_L_LowerLeg", "calf_l", "Calf_L", "LeftLowerLeg", "leftLowerLeg", "shin.L"]),
+		"r_knee": _find_bone_any(skel, ["J_Bip_R_LowerLeg", "calf_r", "Calf_R", "RightLowerLeg", "rightLowerLeg", "shin.R"]),
+		"spine": _find_bone_any(skel, ["J_Bip_C_Spine", "spine_01", "Spine_01", "Spine", "spine"]),
 	}
 
 
@@ -1930,8 +1948,34 @@ static func _apply_npc_vrm_pose(skel: Skeleton3D, bones: Dictionary, cycle: floa
 			skel.set_bone_pose_rotation(r_knee, Quaternion.IDENTITY)
 
 
-func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dictionary) -> bool:
-	var vrm_path := _pick_vrm_path_for_entity(oid, kind)
+func _vrm_scale_for_stage(vrm_path: String, lifecycle_stage: String) -> float:
+	if lifecycle_stage == "child":
+		if vrm_path.ends_with("Child_Girl_Scrapaltai.vrm"):
+			return 1.20 # h_glb≈0.98m → ~1.18m en jeu
+		if vrm_path.ends_with("Child_Boy_Scrapaltai.vrm"):
+			return 0.97 # h_glb≈1.22m → ~1.19m en jeu
+		return 0.68 # fallback si modèle adulte
+	if lifecycle_stage == "apprentice":
+		return 0.92
+	return 1.0
+
+
+func _apply_stage_visual_adjustments(ent_node: Node3D, kind: String, lifecycle_stage: String) -> void:
+	if ent_node == null or kind != "npc":
+		return
+	var rig: Node3D = ent_node.get_node_or_null("VisualRig") as Node3D
+	if rig != null:
+		var fb := rig.get_node_or_null("FallbackMesh") as Node3D
+		if fb != null:
+			var fs := 0.70 if lifecycle_stage == "child" else (0.92 if lifecycle_stage == "apprentice" else 1.0)
+			fb.scale = Vector3(fs, fs, fs)
+	for ch in ent_node.get_children():
+		if ch is Label3D:
+			(ch as Label3D).position.y = 1.50 if lifecycle_stage == "child" else 2.15
+
+
+func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dictionary, lifecycle_stage: String = "maturity") -> bool:
+	var vrm_path := _pick_vrm_path_for_entity(oid, kind, lifecycle_stage)
 	if vrm_path.is_empty():
 		return false
 	var tmpl := _get_or_load_vrm_template(vrm_path)
@@ -1940,17 +1984,23 @@ func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dict
 	var clone := tmpl.duplicate() as Node3D
 	if clone == null:
 		return false
-	clone.name = "VrmModel"
-	clone.scale = Vector3(1.0, 1.0, 1.0)
-	# Fix PNJ qui marchent à reculons : VRM 1.0 => 180°, VRM 0.x => 0°
-	clone.rotation_degrees = Vector3(0.0, 180.0 if _vrm_is_vrm1(vrm_path) else 0.0, 0.0)
 	var rig: Node3D = meta.get("rig") as Node3D
 	if rig == null:
 		return false
+	var old_vrm: Node = rig.get_node_or_null("VrmModel")
+	if old_vrm != null:
+		rig.remove_child(old_vrm)
+		old_vrm.queue_free()
+	clone.name = "VrmModel"
+	var sc := _vrm_scale_for_stage(vrm_path, lifecycle_stage)
+	clone.scale = Vector3(sc, sc, sc)
+	# Fix PNJ qui marchent à reculons : VRM 1.0 => 180°, VRM 0.x => 0°
+	clone.rotation_degrees = Vector3(0.0, 180.0 if _vrm_is_vrm1(vrm_path) else 0.0, 0.0)
 	var fallback: Node = rig.get_node_or_null("FallbackMesh")
 	if fallback != null:
 		fallback.visible = false
 	rig.add_child(clone)
+	_apply_stage_visual_adjustments(root, kind, lifecycle_stage)
 	var skel := clone.find_child("*Skeleton3D*", true, false) as Skeleton3D
 	var bones := _extract_vrm_bones(skel)
 	_apply_npc_vrm_pose(skel, bones, float(oid % 17), false)
@@ -1959,6 +2009,7 @@ func _attach_vrm_to_entity_node(root: Node3D, oid: int, kind: String, meta: Dict
 	meta["skel"] = skel
 	meta["bones"] = bones
 	meta["vrm_path"] = vrm_path
+	meta["lifecycle_stage"] = lifecycle_stage
 	return true
 
 
@@ -1992,8 +2043,12 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		if dist > ENTITY_3D_SYNC_RADIUS_M:
 			continue
 		var kind: String = str(e_node.get("kind"))
+		var stage_raw: Variant = e_node.get("lifecycle_stage")
+		var stage: String = str(stage_raw).strip_edges() if stage_raw != null else "maturity"
+		if stage == "":
+			stage = "maturity"
 		var d_name: String = str(e_node.get_display_name()) if e_node.has_method("get_display_name") else str(e_node.get("label_text"))
-		candidates.append({"oid": oid, "kind": kind, "name": d_name, "pos_3d": pos_3d, "dist": dist})
+		candidates.append({"oid": oid, "kind": kind, "name": d_name, "pos_3d": pos_3d, "dist": dist, "stage": stage})
 
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"]))
 
@@ -2008,10 +2063,12 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 		var d_name: String = str(item["name"])
 		var pos_3d: Vector3 = item["pos_3d"]
 		var dist: float = float(item["dist"])
+		var stage: String = str(item.get("stage", "maturity"))
 		current_ids[oid] = true
 
 		if not _active_entities_3d.has(oid):
 			var ent_3d := _create_entity_3d_node(oid, kind, d_name, pos_3d)
+			_apply_stage_visual_adjustments(ent_3d, kind, stage)
 			_entities_root.add_child(ent_3d)
 			_active_entities_3d[oid] = ent_3d
 			_entity_3d_meta[oid] = {
@@ -2024,22 +2081,29 @@ func sync_entities_from_manager(entity_mgr: Node, local_possessed_id: int) -> vo
 				"vrm_node": null,
 				"last_pos": pos_3d,
 				"target_pos": pos_3d,
+				"lifecycle_stage": stage,
 			}
 
 		var ent_node: Node3D = _active_entities_3d[oid]
 		var meta: Dictionary = _entity_3d_meta.get(oid, {})
 		if ent_node != null and is_instance_valid(ent_node):
 			meta["target_pos"] = pos_3d
+			var prev_stage: String = str(meta.get("lifecycle_stage", "maturity"))
+			var stage_changed: bool = (kind == "npc" and prev_stage != stage)
+			if stage_changed:
+				_apply_stage_visual_adjustments(ent_node, kind, stage)
+				meta["lifecycle_stage"] = stage
 
 			# Upgrade progressif vers vrai VRM du stock (1 nouveau chargement max/frame pour 0 freeze)
 			var wants_vrm := (kind == "npc" or kind == "player") and dist <= VRM_LOD_DIST_M and active_vrm_count < MAX_VRM_NPCS_3D
 			if wants_vrm:
-				if bool(meta.get("has_vrm", false)):
+				var need_swap := stage_changed and _pick_vrm_path_for_entity(oid, kind, stage) != str(meta.get("vrm_path", ""))
+				if bool(meta.get("has_vrm", false)) and not need_swap:
 					active_vrm_count += 1
 				elif vrm_loaded_this_frame < 1:
-					var vp := _pick_vrm_path_for_entity(oid, kind)
+					var vp := _pick_vrm_path_for_entity(oid, kind, stage)
 					var already_cached := _npc_vrm_templates.has(vp)
-					if _attach_vrm_to_entity_node(ent_node, oid, kind, meta):
+					if _attach_vrm_to_entity_node(ent_node, oid, kind, meta, stage):
 						active_vrm_count += 1
 						if not already_cached:
 							vrm_loaded_this_frame += 1

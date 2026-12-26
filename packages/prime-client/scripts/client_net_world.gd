@@ -595,6 +595,13 @@ func apply_ws_entity(ent: Dictionary, your_id: int = 0) -> void:
 		main.entity_manager.move(oid, pos)
 	if hub_runtime_enabled():
 		var e2: Node = main.entity_manager.get_entity(oid)
+		if e2 != null:
+			var stg := str(ent.get("lifecycle_stage", "")).strip_edges()
+			if stg != "":
+				e2.set("lifecycle_stage", stg)
+			var lph := str(ent.get("life_phase", "")).strip_edges()
+			if lph != "":
+				e2.set("life_phase", lph)
 		if e2 and e2.has_method("set_force_nameplate"):
 			if kind in ["player", "npc", "beast", "terminal", "droid", "ship", "dungeon"]:
 				if not bool(e2.get("force_nameplate")):

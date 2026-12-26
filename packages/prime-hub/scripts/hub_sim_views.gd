@@ -44,6 +44,11 @@ static func _entity_to_slim_row(e: Dictionary, economy = null) -> Dictionary:
 		var lp := str(e.get("life_phase", "")).strip_edges()
 		if lp != "":
 			slim_row["life_phase"] = lp
+		var stg := str(e.get("lifecycle_stage", "")).strip_edges()
+		if stg != "":
+			slim_row["lifecycle_stage"] = stg
+		if stg == "elder" and str(e.get("understudy_npc_id", "")) != "":
+			slim_row["has_understudy"] = true
 	elif kind == "beast":
 		var bg := str(e.get("goal", "")).strip_edges()
 		if not bg.is_empty() and bg != "wander":
@@ -147,6 +152,12 @@ static func entity_list(entities: Dictionary, slim: bool = false, economy = null
 				var act2: Dictionary = HubActivityScript.describe_with_economy(e, economy)
 				row["status"] = str(act2.get("status", "idle"))
 				row["activity"] = str(act2.get("activity", ""))
+			elif str(e.get("kind", "")) == "npc":
+				var stg2 := str(e.get("lifecycle_stage", "")).strip_edges()
+				if stg2 != "":
+					row["lifecycle_stage"] = stg2
+				if stg2 == "elder" and str(e.get("understudy_npc_id", "")) != "":
+					row["has_understudy"] = true
 			var amb := str(e.get("ambient", "")).strip_edges()
 			if not amb.is_empty():
 				row["ambient"] = amb
