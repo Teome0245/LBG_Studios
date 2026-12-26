@@ -21,8 +21,11 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 REMOTION_DIR = Path(__file__).resolve().parent / "remotion_studio"
 EXAMPLE_PROPS_PATH = REMOTION_DIR / "props.example.json"
+CINETIC_EXAMPLE_PROPS_PATH = REMOTION_DIR / "cinetic_props.example.json"
 DEFAULT_HUB_URL = "http://192.168.0.246:8787"
 CLAUDE_SETTINGS = str(Path.home() / ".claude" / "settings.json")
+VALID_TEMPLATES = ("pulse", "cinetic")
+VALID_INKS = ("cyan", "amber", "coral", "emerald")
 
 
 def _http_get_json(url: str, timeout_s: float = 3.0) -> dict[str, Any] | None:
@@ -54,6 +57,31 @@ def load_fallback_props() -> dict[str, Any]:
             "Traces persistantes dans le sable & audio procédural",
             "Avatars 3D VRM animés + bâtiments émergents PNJ",
         ],
+    }
+
+
+def load_fallback_cinetic_props(ink: str = "cyan") -> dict[str, Any]:
+    safe_ink = ink if ink in VALID_INKS else "cyan"
+    if CINETIC_EXAMPLE_PROPS_PATH.is_file():
+        data = json.loads(CINETIC_EXAMPLE_PROPS_PATH.read_text(encoding="utf-8"))
+        data["ink"] = safe_ink
+        return data
+    base = load_fallback_props()
+    return {
+        "brand": "LBG STUDIOS · CINETIC V3",
+        "hook": "Un monde vivant piloté en local",
+        "highlightWords": ["vivant", "local", "Scrapaltaï"],
+        "subtitle": base["subtitle"],
+        "cta": "Scrapaltaï tourne en local avec Lia",
+        "ink": safe_ink,
+        "bpm": 124,
+        "day": base["day"],
+        "active_npcs": base["active_npcs"],
+        "colonies_count": base["colonies_count"],
+        "buildings_count": base["buildings_count"],
+        "trails_count": base["trails_count"],
+        "featureTitle": "Architecture Cinetic v3 prête",
+        "featureLines": list(base["highlights"]),
     }
 
 
@@ -123,27 +151,43 @@ def run_director(
     hub_url: str = DEFAULT_HUB_URL,
     customize: str = "",
     fmt: str = "portrait",
+    template: str = "pulse",
+    ink: str = "cyan",
     dry_run: bool = True,
     render: bool = False,
 ) -> dict[str, Any]:
+    safe_template = template if template in VALID_TEMPLATES else "pulse"
+    safe_ink = ink if ink in VALID_INKS else "cyan"
     target_props = props_out or (REMOTION_DIR / "props.json")
     live_used = False
     if fetch_live:
-        props, live_used = fetch_live_prime_props(hub_url=hub_url)
+        live_props, live_used = fetch_live_prime_props(hub_url=hub_url)
     else:
-        props = load_fallback_props()
+        live_props = load_fallback_props()
+
+    if safe_template == "cinetic":
+        props = load_fallback_cinetic_props(ink=safe_ink)
+        for k in ("day", "active_npcs", "colonies_count", "buildings_count", "trails_count"):
+            if k in live_props:
+                props[k] = live_props[k]
+        comp_id = "CineticShowcasePortrait" if fmt == "portrait" else "CineticShowcaseLandscape"
+        out_mp4 = REMOTION_DIR / "out" / f"cinetic_showcase_{fmt}.mp4"
+    else:
+        props = live_props
+        comp_id = "PrimeWorldPulsePortrait" if fmt == "portrait" else "PrimeWorldPulseLandscape"
+        out_mp4 = REMOTION_DIR / "out" / f"prime_pulse_{fmt}.mp4"
 
     target_props.parent.mkdir(parents=True, exist_ok=True)
     target_props.write_text(json.dumps(props, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    comp_id = "PrimeWorldPulsePortrait" if fmt == "portrait" else "PrimeWorldPulseLandscape"
-    out_mp4 = REMOTION_DIR / "out" / f"prime_pulse_{fmt}.mp4"
     remotion_bin = REMOTION_DIR / "node_modules" / ".bin" / "remotion"
     claude_cmd = build_claude_customize_cmd(customize or "Ajuster les highlights et le rythme", target_props)
 
     res: dict[str, Any] = {
         "ok": True,
         "dry_run": dry_run,
+        "template": safe_template,
+        "ink": safe_ink,
         "live_metrics_used": live_used,
         "props_path": str(target_props),
         "composition": comp_id,
@@ -194,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--customize", default="", help="Instruction d'adaptation pour `claude -p` local")
     p.add_argument("--print-claude-cmd", action="store_true")
     p.add_argument("--format", choices=["portrait", "landscape"], default="portrait")
+    p.add_argument("--template", choices=list(VALID_TEMPLATES), default="pulse")
+    p.add_argument("--ink", choices=list(VALID_INKS), default="cyan")
     p.add_argument("--render", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
@@ -205,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
         hub_url=args.hub_url,
         customize=args.customize,
         fmt=args.format,
+        template=args.template,
+        ink=args.ink,
         dry_run=is_dry,
         render=args.render,
     )

@@ -1,0 +1,20 @@
+{
+  "brand": "LBG STUDIOS · CINETIC V3",
+  "hook": "Un monde vivant piloté en local",
+  "highlightWords": ["vivant", "local", "Scrapaltaï"],
+  "subtitle": "Code paramétrique Remotion · IA locale 0 €",
+  "cta": "Scrapaltaï tourne en local avec Lia",
+  "ink": "cyan",
+  "bpm": 124,
+  "day": 430,
+  "active_npcs": 360,
+  "colonies_count": 8,
+  "buildings_count": 96,
+  "trails_count": 3351,
+  "featureTitle": "Architecture Cinetic v3 prête",
+  "featureLines": [
+    "Primitives : ResolutionCut, AdvancingMatte, KineticType",
+    "Palette ink paramétrique (cyan, amber, coral, emerald)",
+    "Stats live prime-hub .246:8787 injectables en 1 commande"
+  ]
+}
