@@ -42,10 +42,29 @@ SHOWCASE_OUT_DIR = REPO_ROOT / "tools" / "studio_content_engine" / "output" / "s
 V2V_OUT_DIR = REPO_ROOT / "tools" / "studio_content_engine" / "output" / "v2v"
 PROMO_QUEUE_PATH = VRM_FACTORY_DIR / "_promo_publish_queue.json"
 WIN10_INSTALLER_CMD = r"A:\LBG_Studios\tools\comfyui_win10\INSTALL_WAN_MODELS.cmd"
+WIN10_WAN14B_INSTALLER_CMD = r"A:\LBG_Studios\tools\comfyui_win10\INSTALL_WAN22_14B_GGUF.cmd"
+
+# Profil studio par défaut « Qualité d'abord » (moins fréquent, qualité max 0 € RTX 3060)
+QUALITY_FIRST_PROFILE: dict[str, Any] = {
+    "backend": "wan22_14b_gguf",
+    "width": 544,
+    "height": 960,
+    "frames": 65,
+    "fps": 16.0,
+    "steps": 6,
+    "cfg": 1.0,
+    "shift": 5.0,
+    "upscale_model": "4x-UltraSharp.pth",
+    "upscale_width": 1080,
+    "upscale_height": 1920,
+    "target_fps": 24,
+    "timeout_s": 3600.0,
+}
 
 # Signatures de nœuds ComfyUI permettant d'identifier les moteurs vidéo disponibles sur .10
 BACKEND_NODE_SIGNATURES: dict[str, list[str]] = {
     "wan22_ti2v": ["Wan22ImageToVideoLatent"],
+    "wan22_14b_gguf": ["UnetLoaderGGUF", "WanImageToVideo", "KSamplerAdvanced"],
     "wan_vace": ["WanVaceToVideo", "WanVideoVACEEncode", "WanVideoModelLoader"],
     "wan_phantom": ["WanPhantomSubjectToVideo"],
     "ltx2": ["LTXVConditioning", "LTXVImgToVideo", "LTXVBaseModelLoader", "LTXVModelLoader"],
@@ -58,6 +77,15 @@ BACKEND_REQUIRED_WEIGHTS: dict[str, dict[str, list[str]]] = {
         "diffusion_models": ["wan2.2_ti2v_5B"],
         "text_encoders": ["umt5_xxl"],
         "vaes": ["wan2.2_vae"],
+    },
+    "wan22_14b_gguf": {
+        "gguf_unets": ["wan2.2_i2v_high_noise_14b", "wan2.2_i2v_low_noise_14b"],
+        "loras": [
+            "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise",
+            "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise",
+        ],
+        "text_encoders": ["umt5_xxl"],
+        "vaes": ["wan_2.1_vae"],
     },
     "wan_vace": {
         "diffusion_models": ["wan2.1_vace"],
@@ -87,6 +115,20 @@ RTX3060_12GB_SETUP_GUIDE: dict[str, dict[str, Any]] = {
             "models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors (9.99 Go)",
             "models/vae/wan2.2_vae.safetensors (1.41 Go)",
             "models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors (6.74 Go)",
+        ],
+    },
+    "wan22_14b_gguf": {
+        "description": "Wan 2.2 I2V A14B GGUF Q4_K_M + LightX2V 4-step LoRAs + 4x-UltraSharp (qualité max locale 0 €)",
+        "vram_profile": "RTX 3060 12 Go + 32 Go RAM (--lowvram) : UnetLoaderGGUF High/Low Noise + LightX2V 6 steps (3+3, CFG 1.0, 544x960 @ 16fps)",
+        "installer_win10": WIN10_WAN14B_INSTALLER_CMD,
+        "checkpoints": [
+            "models/unet/wan2.2_i2v_high_noise_14B_Q4_K_M.gguf (8.99 Go)",
+            "models/unet/wan2.2_i2v_low_noise_14B_Q4_K_M.gguf (8.99 Go)",
+            "models/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors (1.14 Go)",
+            "models/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors (1.14 Go)",
+            "models/upscale_models/4x-UltraSharp.pth (64 Mo)",
+            "models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors (déjà présent)",
+            "models/vae/wan_2.1_vae.safetensors (déjà présent)",
         ],
     },
     "wan_vace": {
@@ -268,6 +310,9 @@ def detect_comfyui_capabilities(base_url: str = COMFYUI_URL) -> dict[str, Any]:
 
     models_installed = {
         "diffusion_models": _extract_combo_options(obj_info, "UNETLoader", "unet_name"),
+        "gguf_unets": _extract_combo_options(obj_info, "UnetLoaderGGUF", "unet_name"),
+        "loras": _extract_combo_options(obj_info, "LoraLoaderModelOnly", "lora_name"),
+        "upscale_models": _extract_combo_options(obj_info, "UpscaleModelLoader", "model_name"),
         "text_encoders": _extract_combo_options(obj_info, "CLIPLoader", "clip_name"),
         "vaes": _extract_combo_options(obj_info, "VAELoader", "vae_name"),
         "checkpoints": _extract_combo_options(obj_info, "CheckpointLoaderSimple", "ckpt_name"),
@@ -279,7 +324,7 @@ def detect_comfyui_capabilities(base_url: str = COMFYUI_URL) -> dict[str, Any]:
 
     for backend, sig_nodes in BACKEND_NODE_SIGNATURES.items():
         present = [n for n in sig_nodes if n in installed_nodes]
-        nodes_ready = bool(present)
+        nodes_ready = len(present) == len(sig_nodes) if backend == "wan22_14b_gguf" else bool(present)
         req_weights = BACKEND_REQUIRED_WEIGHTS.get(backend, {})
         matched_weights: dict[str, str] = {}
         missing_weights: list[str] = []
@@ -288,7 +333,10 @@ def detect_comfyui_capabilities(base_url: str = COMFYUI_URL) -> dict[str, Any]:
             for pat in patterns:
                 hit = _find_installed_match(installed_bucket, pat)
                 if hit:
-                    matched_weights[bucket] = hit
+                    if len(patterns) > 1:
+                        matched_weights[f"{bucket}:{pat}"] = hit
+                    else:
+                        matched_weights[bucket] = hit
                 else:
                     missing_weights.append(f"{bucket}:{pat}")
 
@@ -310,7 +358,7 @@ def detect_comfyui_capabilities(base_url: str = COMFYUI_URL) -> dict[str, Any]:
     has_vhs = "VHS_VideoCombine" in installed_nodes
     has_gguf = "UnetLoaderGGUF" in installed_nodes
 
-    preferred_order = ["wan22_ti2v", "wan_vace", "ltx2", "svd_xt"]
+    preferred_order = ["wan22_14b_gguf", "wan22_ti2v", "wan_vace", "ltx2", "svd_xt"]
     recommended = next((b for b in preferred_order if b in ready_with_weights), None)
     if recommended is None:
         recommended = next((b for b in preferred_order if b in available), "wan22_ti2v")
@@ -507,6 +555,224 @@ def build_wan22_ti2v_workflow(
         }
         graph["9"]["inputs"]["start_image"] = ["8", 0]
 
+    return graph
+
+
+def build_wan22_i2v_14b_gguf_workflow(
+    prompt: str,
+    negative_prompt: str = (
+        "blurry, deformed hands, extra fingers, distorted face, flickering, watermark, text, jitter, "
+        "low quality, static frozen image, morphing artifacts, muddy lighting"
+    ),
+    start_image_name: str | None = None,
+    high_noise_unet: str = "wan2.2_i2v_high_noise_14B_Q4_K_M.gguf",
+    low_noise_unet: str = "wan2.2_i2v_low_noise_14B_Q4_K_M.gguf",
+    high_noise_lora: str = "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+    low_noise_lora: str = "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+    use_lightx2v: bool = True,
+    clip_name: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    vae_name: str = "wan_2.1_vae.safetensors",
+    width: int = 544,
+    height: int = 960,
+    frames: int = 65,
+    fps: float = 16.0,
+    steps: int = 6,
+    split_step: int | None = None,
+    cfg: float | None = None,
+    shift: float = 5.0,
+    seed: int = 42,
+    upscale_model: str | None = None,
+    upscale_width: int = 1080,
+    upscale_height: int = 1920,
+    filename_prefix: str = "video/gladys_wan22_14b",
+) -> dict[str, Any]:
+    """Workflow API ComfyUI Wan 2.2 I2V A14B GGUF (High/Low Noise + LightX2V 4-step LoRAs + upscale optionnel)."""
+    w16 = _align_multiple(width, 16, 256)
+    h16 = _align_multiple(height, 16, 256)
+    length = _align_wan_frames(frames)
+    total_steps = max(2, int(steps))
+    split = max(1, min(total_steps - 1, int(split_step) if split_step is not None else total_steps // 2))
+    eff_cfg = float(cfg) if cfg is not None else (1.0 if use_lightx2v else 3.5)
+
+    graph: dict[str, Any] = {
+        "1a": {
+            "class_type": "UnetLoaderGGUF",
+            "inputs": {"unet_name": high_noise_unet},
+            "_meta": {"title": "Wan 2.2 I2V A14B High-Noise (GGUF)"},
+        },
+        "1b": {
+            "class_type": "UnetLoaderGGUF",
+            "inputs": {"unet_name": low_noise_unet},
+            "_meta": {"title": "Wan 2.2 I2V A14B Low-Noise (GGUF)"},
+        },
+    }
+
+    high_model_ref = ["1a", 0]
+    low_model_ref = ["1b", 0]
+    if use_lightx2v and high_noise_lora and low_noise_lora:
+        graph["2a"] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {"model": ["1a", 0], "lora_name": high_noise_lora, "strength_model": 1.0},
+            "_meta": {"title": "LightX2V 4-step LoRA High-Noise"},
+        }
+        graph["2b"] = {
+            "class_type": "LoraLoaderModelOnly",
+            "inputs": {"model": ["1b", 0], "lora_name": low_noise_lora, "strength_model": 1.0},
+            "_meta": {"title": "LightX2V 4-step LoRA Low-Noise"},
+        }
+        high_model_ref = ["2a", 0]
+        low_model_ref = ["2b", 0]
+
+    graph.update(
+        {
+            "3a": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {"model": high_model_ref, "shift": shift},
+                "_meta": {"title": "Wan 2.2 Flow Shift (High)"},
+            },
+            "3b": {
+                "class_type": "ModelSamplingSD3",
+                "inputs": {"model": low_model_ref, "shift": shift},
+                "_meta": {"title": "Wan 2.2 Flow Shift (Low)"},
+            },
+            "4": {
+                "class_type": "CLIPLoader",
+                "inputs": {"clip_name": clip_name, "type": "wan", "device": "cpu"},
+                "_meta": {"title": "UMT5-XXL FP8 (CPU offload VRAM)"},
+            },
+            "5": {
+                "class_type": "VAELoader",
+                "inputs": {"vae_name": vae_name},
+                "_meta": {"title": "Wan 2.1 VAE (A14B)"},
+            },
+            "6": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {"text": prompt, "clip": ["4", 0]},
+                "_meta": {"title": "Prompt Positif"},
+            },
+            "7": {
+                "class_type": "CLIPTextEncode",
+                "inputs": {"text": negative_prompt, "clip": ["4", 0]},
+                "_meta": {"title": "Prompt Négatif"},
+            },
+            "10": {
+                "class_type": "WanImageToVideo",
+                "inputs": {
+                    "positive": ["6", 0],
+                    "negative": ["7", 0],
+                    "vae": ["5", 0],
+                    "width": w16,
+                    "height": h16,
+                    "length": length,
+                    "batch_size": 1,
+                },
+                "_meta": {"title": "Wan 2.2 I2V Conditioning"},
+            },
+            "11": {
+                "class_type": "KSamplerAdvanced",
+                "inputs": {
+                    "model": ["3a", 0],
+                    "add_noise": "enable",
+                    "noise_seed": seed,
+                    "steps": total_steps,
+                    "cfg": eff_cfg,
+                    "sampler_name": "euler",
+                    "scheduler": "simple",
+                    "positive": ["10", 0],
+                    "negative": ["10", 1],
+                    "latent_image": ["10", 2],
+                    "start_at_step": 0,
+                    "end_at_step": split,
+                    "return_with_leftover_noise": "enable",
+                },
+                "_meta": {"title": f"KSampler High-Noise (0->{split})"},
+            },
+            "12": {
+                "class_type": "KSamplerAdvanced",
+                "inputs": {
+                    "model": ["3b", 0],
+                    "add_noise": "disable",
+                    "noise_seed": 0,
+                    "steps": total_steps,
+                    "cfg": eff_cfg,
+                    "sampler_name": "euler",
+                    "scheduler": "simple",
+                    "positive": ["10", 0],
+                    "negative": ["10", 1],
+                    "latent_image": ["11", 0],
+                    "start_at_step": split,
+                    "end_at_step": 10000,
+                    "return_with_leftover_noise": "disable",
+                },
+                "_meta": {"title": f"KSampler Low-Noise ({split}->{total_steps})"},
+            },
+            "13": {
+                "class_type": "VAEDecode",
+                "inputs": {"samples": ["12", 0], "vae": ["5", 0]},
+                "_meta": {"title": "VAE Decode"},
+            },
+        }
+    )
+
+    if start_image_name:
+        graph["8"] = {
+            "class_type": "LoadImage",
+            "inputs": {"image": start_image_name},
+            "_meta": {"title": "Image de Départ (Keyframe)"},
+        }
+        graph["9"] = {
+            "class_type": "ImageScale",
+            "inputs": {
+                "image": ["8", 0],
+                "upscale_method": "lanczos",
+                "width": w16,
+                "height": h16,
+                "crop": "center",
+            },
+            "_meta": {"title": "Recadrage 9:16 Exact"},
+        }
+        graph["10"]["inputs"]["start_image"] = ["9", 0]
+
+    video_images_ref = ["13", 0]
+    if upscale_model:
+        graph["14"] = {
+            "class_type": "UpscaleModelLoader",
+            "inputs": {"model_name": upscale_model},
+            "_meta": {"title": "Upscale Model (4x-UltraSharp)"},
+        }
+        graph["15"] = {
+            "class_type": "ImageUpscaleWithModel",
+            "inputs": {"upscale_model": ["14", 0], "image": ["13", 0]},
+            "_meta": {"title": "AI Upscale 4x"},
+        }
+        graph["16"] = {
+            "class_type": "ImageScale",
+            "inputs": {
+                "image": ["15", 0],
+                "upscale_method": "lanczos",
+                "width": int(upscale_width),
+                "height": int(upscale_height),
+                "crop": "center",
+            },
+            "_meta": {"title": f"Resize {upscale_width}x{upscale_height}"},
+        }
+        video_images_ref = ["16", 0]
+
+    graph["17"] = {
+        "class_type": "CreateVideo",
+        "inputs": {"images": video_images_ref, "fps": fps},
+        "_meta": {"title": f"Create Video {int(fps)} FPS"},
+    }
+    graph["18"] = {
+        "class_type": "SaveVideo",
+        "inputs": {
+            "video": ["17", 0],
+            "filename_prefix": filename_prefix,
+            "format": "mp4",
+            "codec": "h264",
+        },
+        "_meta": {"title": "Export MP4 H.264 Natif"},
+    }
     return graph
 
 
@@ -1549,6 +1815,7 @@ def generate_cinematic_clip(
     frames: int = 81,
     steps: int = 20,
     seed: int = 42,
+    upscale_model: str | None = None,
     dry_run: bool = False,
     base_url: str = COMFYUI_URL,
 ) -> dict[str, Any]:
@@ -1558,8 +1825,8 @@ def generate_cinematic_clip(
         if not dry_run
         else {
             "online": False,
-            "available_backends": ["wan22_ti2v", "wan_vace", "ltx2", "svd_xt"],
-            "ready_backends": ["wan22_ti2v", "wan_vace", "ltx2", "svd_xt"],
+            "available_backends": ["wan22_ti2v", "wan22_14b_gguf", "wan_vace", "ltx2", "svd_xt"],
+            "ready_backends": ["wan22_ti2v", "wan22_14b_gguf", "wan_vace", "ltx2", "svd_xt"],
             "recommended_backend": "wan22_ti2v",
             "backends": {},
         }
@@ -1597,16 +1864,17 @@ def generate_cinematic_clip(
                 "setup_guide": RTX3060_12GB_SETUP_GUIDE.get(chosen),
             }
         if not b_info.get("weights_ready", False):
+            inst_cmd = WIN10_WAN14B_INSTALLER_CMD if chosen == "wan22_14b_gguf" else WIN10_INSTALLER_CMD
             return {
                 "ok": False,
                 "backend": chosen,
                 "error": (
                     f"Les poids du moteur '{chosen}' manquent sur ComfyUI .10:8188 : "
                     f"{', '.join(b_info.get('missing_weights', []))}. "
-                    f"Lance {WIN10_INSTALLER_CMD} sur le PC Windows (.10)."
+                    f"Lance {inst_cmd} sur le PC Windows (.10)."
                 ),
                 "missing_weights": b_info.get("missing_weights", []),
-                "installer_win10": WIN10_INSTALLER_CMD,
+                "installer_win10": inst_cmd,
                 "setup_guide": RTX3060_12GB_SETUP_GUIDE.get(chosen),
             }
         if ref_image and ref_image.is_file():
@@ -1633,6 +1901,35 @@ def generate_cinematic_clip(
             frames=frames,
             steps=steps,
             seed=seed,
+        )
+    elif chosen == "wan22_14b_gguf":
+        wf = build_wan22_i2v_14b_gguf_workflow(
+            prompt=prompt,
+            start_image_name=uploaded_img if ref_image else None,
+            high_noise_unet=matched_w.get(
+                "gguf_unets:wan2.2_i2v_high_noise_14b",
+                "wan2.2_i2v_high_noise_14B_Q4_K_M.gguf",
+            ),
+            low_noise_unet=matched_w.get(
+                "gguf_unets:wan2.2_i2v_low_noise_14b",
+                "wan2.2_i2v_low_noise_14B_Q4_K_M.gguf",
+            ),
+            high_noise_lora=matched_w.get(
+                "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise",
+                "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+            ),
+            low_noise_lora=matched_w.get(
+                "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise",
+                "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+            ),
+            clip_name=matched_w.get("text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+            vae_name=matched_w.get("vaes", "wan_2.1_vae.safetensors"),
+            width=width,
+            height=height,
+            frames=frames,
+            steps=steps,
+            seed=seed,
+            upscale_model=(upscale_model or None),
         )
     elif chosen == "wan_vace":
         wf = build_wan_vace_multiref_workflow(
@@ -2069,6 +2366,662 @@ def export_default_workflows() -> list[str]:
     return saved
 
 
+def postprocess_cinema_1080p(
+    src_mp4: Path,
+    dst_mp4: Path,
+    target_fps: int = 24,
+    upscale_lanczos: bool = False,
+    interpolate_fps: bool = True,
+) -> dict[str, Any]:
+    """Post-traitement cinéma 1080×1920 : upscale Lanczos optionnel, interpolation 16→24 fps et grade H.264 CRF 17."""
+    dst_mp4.parent.mkdir(parents=True, exist_ok=True)
+    filters: list[str] = []
+    if upscale_lanczos:
+        filters.append("scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1080:1920")
+    if interpolate_fps and int(target_fps) > 16:
+        filters.append(f"minterpolate=fps={int(target_fps)}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1")
+    filters.extend(["noise=alls=3:allf=t+u", "eq=contrast=1.03:saturation=1.04", "setsar=1", "format=yuv420p"])
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(src_mp4),
+        "-vf",
+        ",".join(filters),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "slow",
+        "-crf",
+        "17",
+        "-movflags",
+        "+faststart",
+        str(dst_mp4),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0 or not dst_mp4.is_file():
+        return {"ok": False, "error": proc.stderr[-300:]}
+    return {
+        "ok": True,
+        "output_mp4": str(dst_mp4),
+        "size_bytes": dst_mp4.stat().st_size,
+        "target_fps": int(target_fps) if interpolate_fps else 16,
+    }
+
+
+def _is_oom_error_msg(err_str: str) -> bool:
+    low = (err_str or "").lower()
+    return any(
+        k in low
+        for k in ("out of memory", "cuda oom", "allocation on device", "memoryerror", "not enough memory", "oom")
+    )
+
+
+def run_quality_clip(
+    image_path: Path,
+    prompt: str,
+    negative_prompt: str = (
+        "blurry, deformed hands, extra fingers, distorted face, flickering, watermark, text, jitter, "
+        "low quality, static frozen image, morphing artifacts, muddy lighting"
+    ),
+    output_mp4: Path | None = None,
+    width: int | None = None,
+    height: int | None = None,
+    frames: int | None = None,
+    steps: int | None = None,
+    upscale_model: str | None = None,
+    use_upscale: bool = True,
+    target_fps: int | None = None,
+    interpolate_fps: bool = True,
+    timeout_s: float | None = None,
+    seed: int = 42,
+    dry_run: bool = False,
+    base_url: str = COMFYUI_URL,
+) -> dict[str, Any]:
+    """Pipeline studio « Qualité d'abord » : Wan 2.2 I2V A14B GGUF + LightX2V + 4x-UltraSharp + 16→24 fps."""
+    prof = QUALITY_FIRST_PROFILE
+    eff_w = int(width or prof["width"])
+    eff_h = int(height or prof["height"])
+    eff_f = int(frames or prof["frames"])
+    eff_steps = int(steps or prof["steps"])
+    eff_fps = float(prof["fps"])
+    eff_target_fps = int(target_fps or prof["target_fps"])
+    eff_timeout = float(timeout_s or prof["timeout_s"])
+    eff_upscale = (upscale_model or str(prof["upscale_model"])) if use_upscale else None
+
+    if not image_path.is_file():
+        return {"ok": False, "error": f"Image de départ introuvable : {image_path}"}
+
+    slug = _slugify(image_path.stem)
+    run_dir = SHOWCASE_OUT_DIR / f"quality_{slug}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    final_mp4 = output_mp4 or (REPO_ROOT / "transfert_temp" / f"quality14b_{slug}_1080p.mp4")
+
+    if dry_run:
+        wf = build_wan22_i2v_14b_gguf_workflow(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            start_image_name=f"gladys_refs/{image_path.name}",
+            width=eff_w,
+            height=eff_h,
+            frames=eff_f,
+            fps=eff_fps,
+            steps=eff_steps,
+            cfg=float(prof["cfg"]),
+            shift=float(prof["shift"]),
+            seed=seed,
+            upscale_model=eff_upscale,
+            upscale_width=int(prof["upscale_width"]),
+            upscale_height=int(prof["upscale_height"]),
+            filename_prefix=f"video/quality14b_{slug}",
+        )
+        run_dir.mkdir(parents=True, exist_ok=True)
+        wf_path = run_dir / "quality_workflow_dryrun.json"
+        wf_path.write_text(json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8")
+        return {
+            "ok": True,
+            "dry_run": True,
+            "profile": prof,
+            "workflow_path": str(wf_path),
+            "node_count": len(wf),
+            "upscale_model": eff_upscale,
+            "target_fps": eff_target_fps,
+            "interpolate_fps": interpolate_fps,
+            "timeout_s": eff_timeout,
+            "output_mp4": str(final_mp4),
+        }
+
+    caps = detect_comfyui_capabilities(base_url=base_url)
+    if not caps.get("online"):
+        return {"ok": False, "error": "ComfyUI (.10:8188) est hors ligne."}
+    b_info = caps.get("backends", {}).get("wan22_14b_gguf", {})
+    if not b_info.get("weights_ready"):
+        return {
+            "ok": False,
+            "error": "Poids Wan 2.2 I2V A14B GGUF manquants sur .10:8188.",
+            "missing_weights": b_info.get("missing_weights", []),
+            "installer_win10": WIN10_WAN14B_INSTALLER_CMD,
+        }
+
+    installed_upscalers = caps.get("models_installed", {}).get("upscale_models", [])
+    if eff_upscale and eff_upscale not in installed_upscalers:
+        eff_upscale = None
+
+    up = upload_media_to_comfyui(image_path, base_url=base_url)
+    if not up.get("ok"):
+        return {"ok": False, "error": up.get("error")}
+    uploaded_name = f"{up['subfolder']}/{up['name']}" if up.get("subfolder") else up["name"]
+    matched_w = b_info.get("matched_weights", {})
+
+    attempts = [eff_upscale]
+    if eff_upscale:
+        attempts.append(None)
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    raw_mp4 = run_dir / f"{slug}_raw.mp4"
+    last_err = None
+    for idx, cur_upscale in enumerate(attempts):
+        wf = build_wan22_i2v_14b_gguf_workflow(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            start_image_name=uploaded_name,
+            high_noise_unet=matched_w.get(
+                "gguf_unets:wan2.2_i2v_high_noise_14b",
+                "wan2.2_i2v_high_noise_14B_Q4_K_M.gguf",
+            ),
+            low_noise_unet=matched_w.get(
+                "gguf_unets:wan2.2_i2v_low_noise_14b",
+                "wan2.2_i2v_low_noise_14B_Q4_K_M.gguf",
+            ),
+            high_noise_lora=matched_w.get(
+                "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise",
+                "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+            ),
+            low_noise_lora=matched_w.get(
+                "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise",
+                "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+            ),
+            clip_name=matched_w.get("text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+            vae_name=matched_w.get("vaes", "wan_2.1_vae.safetensors"),
+            width=eff_w,
+            height=eff_h,
+            frames=eff_f,
+            fps=eff_fps,
+            steps=eff_steps,
+            cfg=float(prof["cfg"]),
+            shift=float(prof["shift"]),
+            seed=seed,
+            upscale_model=cur_upscale,
+            upscale_width=int(prof["upscale_width"]),
+            upscale_height=int(prof["upscale_height"]),
+            filename_prefix=f"video/quality14b_{slug}",
+        )
+        (run_dir / "quality_workflow.json").write_text(
+            json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        t0 = time.monotonic()
+        trig = trigger_workflow(workflow_graph=wf, base_url=base_url)
+        if not trig.get("ok"):
+            last_err = str(trig.get("error"))
+            break
+        prompt_id = trig["prompt_id"]
+        res = wait_for_comfyui_video(
+            prompt_id=prompt_id,
+            dest_path=raw_mp4,
+            base_url=base_url,
+            timeout_s=eff_timeout,
+            poll_interval_s=5.0,
+        )
+        elapsed = round(time.monotonic() - t0, 2)
+        if res.get("ok"):
+            pp = postprocess_cinema_1080p(
+                src_mp4=raw_mp4,
+                dst_mp4=final_mp4,
+                target_fps=eff_target_fps,
+                upscale_lanczos=(cur_upscale is None),
+                interpolate_fps=interpolate_fps,
+            )
+            return {
+                "ok": bool(pp.get("ok")),
+                "prompt_id": prompt_id,
+                "elapsed_s": elapsed,
+                "upscale_model": cur_upscale,
+                "fallback_no_ai_upscale": idx > 0,
+                "raw_mp4": str(raw_mp4),
+                "output_mp4": pp.get("output_mp4"),
+                "size_bytes": pp.get("size_bytes"),
+                "target_fps": pp.get("target_fps"),
+                "error": pp.get("error"),
+            }
+        last_err = str(res.get("error"))
+        if cur_upscale and _is_oom_error_msg(last_err):
+            continue
+        break
+
+    return {"ok": False, "error": last_err or "quality_clip_failed"}
+
+
+def _stitch_quality_sequence(
+    segment_entries: list[dict[str, Any]],
+    dst_mp4: Path,
+    target_fps: int = 24,
+    interpolate_fps: bool = True,
+    audio_path: Path | None = None,
+) -> dict[str, Any]:
+    """Assemble des segments bruts 16 fps (chaînés last-frame ou multi-angles) en un MP4 cinéma 1080×1920 unique.
+
+    - Les segments avec `chained=True` retirent leur frame 0 (`trim=start_frame=1`) pour éviter tout micro-gel.
+    - Un seul passage `minterpolate` 16→24 fps + grade cinéma + CRF 17 est appliqué à la fin.
+    """
+    if not segment_entries:
+        return {"ok": False, "error": "no_segments_to_stitch"}
+    dst_mp4.parent.mkdir(parents=True, exist_ok=True)
+
+    inputs: list[str] = []
+    chains: list[str] = []
+    concat_labels: list[str] = []
+    est_dur_s = 0.0
+    for idx, entry in enumerate(segment_entries):
+        seg_path = Path(entry["path"])
+        if not seg_path.is_file():
+            return {"ok": False, "error": f"segment_missing:{seg_path}"}
+        chained = bool(entry.get("chained", False))
+        inputs.extend(["-i", str(seg_path)])
+        info = _probe_video_info(seg_path)
+        seg_dur = float(info.get("duration") or 0.0)
+        est_dur_s += max(0.0, seg_dur - (1.0 / 16.0 if chained else 0.0))
+        trim_expr = "trim=start_frame=1,setpts=PTS-STARTPTS" if chained else "setpts=PTS-STARTPTS"
+        chains.append(
+            f"[{idx}:v]scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,setsar=1,fps=16,{trim_expr}[v{idx}]"
+        )
+        concat_labels.append(f"[v{idx}]")
+
+    n_seg = len(segment_entries)
+    post_filters: list[str] = []
+    if interpolate_fps and int(target_fps) > 16:
+        post_filters.append(f"minterpolate=fps={int(target_fps)}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1")
+    post_filters.extend(["noise=alls=3:allf=t+u", "eq=contrast=1.03:saturation=1.04", "format=yuv420p"])
+    chains.append(f"{''.join(concat_labels)}concat=n={n_seg}:v=1:a=0,{','.join(post_filters)}[vout]")
+
+    use_audio = bool(audio_path and Path(audio_path).is_file())
+    if use_audio:
+        a_idx = n_seg
+        inputs.extend(["-i", str(audio_path)])
+        fade_parts = ["afade=t=in:st=0:d=0.6"]
+        if est_dur_s > 2.2:
+            fade_out_st = max(0.6, round(est_dur_s - 1.2, 2))
+            fade_parts.append(f"afade=t=out:st={fade_out_st}:d=1.1")
+        chains.append(f"[{a_idx}:a]{','.join(fade_parts)}[aout]")
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        *inputs,
+        "-filter_complex",
+        ";".join(chains),
+        "-map",
+        "[vout]",
+    ]
+    if use_audio:
+        cmd.extend(["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-shortest"])
+    cmd.extend(["-c:v", "libx264", "-preset", "slow", "-crf", "17", "-movflags", "+faststart", str(dst_mp4)])
+
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0 or not dst_mp4.is_file():
+        return {"ok": False, "error": proc.stderr[-500:]}
+    return {
+        "ok": True,
+        "output_mp4": str(dst_mp4),
+        "size_bytes": dst_mp4.stat().st_size,
+        "segment_count": n_seg,
+        "target_fps": int(target_fps) if interpolate_fps else 16,
+        "has_audio": use_audio,
+    }
+
+
+def _save_seq_state(state_path: Path, state: dict[str, Any]) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state["updated_at"] = datetime.now().isoformat(timespec="seconds")
+    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def run_quality_sequence(
+    plan_cfg: dict[str, Any],
+    dry_run: bool = False,
+    base_url: str = COMFYUI_URL,
+) -> dict[str, Any]:
+    """Pipeline résumable multi-segments (chaînage last-frame + multi-angles Blender) sur Wan 2.2 A14B GGUF."""
+    prof = QUALITY_FIRST_PROFILE
+    name = _slugify(str(plan_cfg.get("name") or "quality_seq"))
+    work_dir = Path(str(plan_cfg.get("work_dir") or (REPO_ROOT / "tools" / "studio_content_engine" / "output" / "sequences" / name)))
+    output_mp4 = Path(str(plan_cfg.get("output_mp4") or (REPO_ROOT / "transfert_temp" / f"seq14b_{name}_1080p_24fps.mp4")))
+    audio_raw = plan_cfg.get("audio_path")
+    audio_path = Path(str(audio_raw)) if audio_raw else None
+
+    width = int(plan_cfg.get("width") or prof["width"])
+    height = int(plan_cfg.get("height") or prof["height"])
+    frames_per_seg = int(plan_cfg.get("frames_per_segment") or prof["frames"])
+    steps = int(plan_cfg.get("steps") or prof["steps"])
+    cfg_val = float(plan_cfg.get("cfg") if plan_cfg.get("cfg") is not None else prof["cfg"])
+    shift_val = float(plan_cfg.get("shift") if plan_cfg.get("shift") is not None else prof["shift"])
+    fps = float(plan_cfg.get("fps") or prof["fps"])
+    target_fps = int(plan_cfg.get("target_fps") or prof["target_fps"])
+    interpolate_fps = bool(plan_cfg.get("interpolate_fps", True))
+    timeout_s = float(plan_cfg.get("timeout_s") or prof["timeout_s"])
+    neg_prompt = str(
+        plan_cfg.get("negative_prompt")
+        or (
+            "blurry, deformed hands, extra fingers, distorted face, flickering, watermark, text, jitter, "
+            "low quality, static frozen image, morphing artifacts, muddy lighting"
+        )
+    )
+    upscale_model_raw = plan_cfg.get("upscale_model", prof["upscale_model"])
+    upscale_model: str | None = str(upscale_model_raw) if upscale_model_raw else None
+
+    shots = plan_cfg.get("shots") or []
+    if not shots:
+        return {"ok": False, "error": "empty_shots_plan"}
+
+    work_dir.mkdir(parents=True, exist_ok=True)
+    state_path = work_dir / "state.json"
+
+    planned_entries: list[dict[str, Any]] = []
+    for s_idx, shot in enumerate(shots):
+        shot_id = _slugify(str(shot.get("id") or f"shot{s_idx + 1:02d}"))
+        start_img = Path(str(shot.get("start_image") or ""))
+        seg_count = max(1, int(shot.get("segments") or 1))
+        base_seed = int(shot.get("seed", 42))
+        prompts = shot.get("prompts") or [str(shot.get("prompt") or "")]
+        if not prompts or not any(str(p).strip() for p in prompts):
+            return {"ok": False, "error": f"missing_prompt_for_{shot_id}"}
+        for k in range(1, seg_count + 1):
+            prompt_k = str(prompts[min(k - 1, len(prompts) - 1)])
+            raw_mp4 = work_dir / f"{shot_id}_seg{k:02d}_raw.mp4"
+            last_png = work_dir / f"{shot_id}_seg{k - 1:02d}_last.png" if k >= 2 else None
+            planned_entries.append(
+                {
+                    "shot_id": shot_id,
+                    "seg_index": k,
+                    "chained": k >= 2,
+                    "start_image": str(start_img) if k == 1 else str(last_png),
+                    "prev_raw": str(work_dir / f"{shot_id}_seg{k - 1:02d}_raw.mp4") if k >= 2 else None,
+                    "raw_mp4": str(raw_mp4),
+                    "prompt": prompt_k,
+                    "seed": base_seed + (k - 1),
+                }
+            )
+
+    state: dict[str, Any] = {
+        "name": name,
+        "output_mp4": str(output_mp4),
+        "audio_path": str(audio_path) if audio_path else None,
+        "width": width,
+        "height": height,
+        "frames_per_segment": frames_per_seg,
+        "steps": steps,
+        "upscale_model": upscale_model,
+        "target_fps": target_fps,
+        "interpolate_fps": interpolate_fps,
+        "total_segments": len(planned_entries),
+        "segments": {},
+        "status": "dry_run" if dry_run else "running",
+    }
+
+    if dry_run:
+        wf_files: list[str] = []
+        for entry in planned_entries:
+            key = f"{entry['shot_id']}_seg{entry['seg_index']:02d}"
+            wf = build_wan22_i2v_14b_gguf_workflow(
+                prompt=entry["prompt"],
+                negative_prompt=neg_prompt,
+                start_image_name=f"gladys_refs/{Path(entry['start_image']).name}",
+                width=width,
+                height=height,
+                frames=frames_per_seg,
+                fps=fps,
+                steps=steps,
+                cfg=cfg_val,
+                shift=shift_val,
+                seed=entry["seed"],
+                upscale_model=upscale_model,
+                upscale_width=int(prof["upscale_width"]),
+                upscale_height=int(prof["upscale_height"]),
+                filename_prefix=f"video/seq14b_{name}_{key}",
+            )
+            wf_path = work_dir / f"{key}_dryrun_workflow.json"
+            wf_path.write_text(json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8")
+            wf_files.append(str(wf_path))
+            state["segments"][key] = {
+                "status": "planned",
+                "chained": entry["chained"],
+                "raw_mp4": entry["raw_mp4"],
+                "workflow_path": str(wf_path),
+            }
+        _save_seq_state(state_path, state)
+        return {
+            "ok": True,
+            "dry_run": True,
+            "name": name,
+            "work_dir": str(work_dir),
+            "state_path": str(state_path),
+            "total_segments": len(planned_entries),
+            "workflows": wf_files,
+            "stitch_preview": [
+                {"path": e["raw_mp4"], "chained": e["chained"]} for e in planned_entries
+            ],
+            "output_mp4": str(output_mp4),
+        }
+
+    caps = detect_comfyui_capabilities(base_url=base_url)
+    if not caps.get("online"):
+        state["status"] = "offline"
+        _save_seq_state(state_path, state)
+        return {"ok": False, "partial": False, "error": "ComfyUI (.10:8188) est hors ligne.", "state_path": str(state_path)}
+    b_info = caps.get("backends", {}).get("wan22_14b_gguf", {})
+    if not b_info.get("weights_ready"):
+        state["status"] = "missing_weights"
+        _save_seq_state(state_path, state)
+        return {
+            "ok": False,
+            "partial": False,
+            "error": "Poids Wan 2.2 I2V A14B GGUF manquants sur .10:8188.",
+            "missing_weights": b_info.get("missing_weights", []),
+            "installer_win10": WIN10_WAN14B_INSTALLER_CMD,
+        }
+
+    installed_upscalers = caps.get("models_installed", {}).get("upscale_models", [])
+    if upscale_model and upscale_model not in installed_upscalers:
+        upscale_model = None
+    matched_w = b_info.get("matched_weights", {})
+
+    stitch_entries: list[dict[str, Any]] = []
+    for entry in planned_entries:
+        key = f"{entry['shot_id']}_seg{entry['seg_index']:02d}"
+        raw_mp4 = Path(entry["raw_mp4"])
+
+        # Reprise automatique si le segment brut est déjà rendu et valide
+        if raw_mp4.is_file() and raw_mp4.stat().st_size > 50_000:
+            info = _probe_video_info(raw_mp4)
+            if float(info.get("duration") or 0.0) > 0.5:
+                print(f"[SKIP] {key} déjà rendu ({raw_mp4.stat().st_size} bytes, {info['duration']:.2f}s)", flush=True)
+                state["segments"][key] = {
+                    "status": "done",
+                    "reused": True,
+                    "chained": entry["chained"],
+                    "raw_mp4": str(raw_mp4),
+                    "size_bytes": raw_mp4.stat().st_size,
+                    "duration_s": round(float(info["duration"]), 2),
+                }
+                _save_seq_state(state_path, state)
+                stitch_entries.append({"path": raw_mp4, "chained": entry["chained"]})
+                continue
+
+        # Vérifier la disponibilité de ComfyUI avant chaque nouveau segment (ex: arrêt nocturne .10)
+        gpu_live = get_gpu_status(base_url=base_url)
+        if not gpu_live.get("online"):
+            state["status"] = "interrupted_offline"
+            _save_seq_state(state_path, state)
+            return {
+                "ok": False,
+                "partial": True,
+                "error": f"ComfyUI (.10:8188) injoignable avant {key}.",
+                "completed_segments": len(stitch_entries),
+                "total_segments": len(planned_entries),
+                "state_path": str(state_path),
+            }
+
+        input_img = Path(entry["start_image"])
+        if entry["chained"]:
+            prev_raw = Path(str(entry["prev_raw"]))
+            if not prev_raw.is_file() or not _extract_last_frame(prev_raw, input_img):
+                state["status"] = "error"
+                _save_seq_state(state_path, state)
+                return {
+                    "ok": False,
+                    "partial": bool(stitch_entries),
+                    "error": f"Impossible d'extraire la dernière frame de {prev_raw} vers {input_img}.",
+                    "state_path": str(state_path),
+                }
+        if not input_img.is_file():
+            state["status"] = "error"
+            _save_seq_state(state_path, state)
+            return {"ok": False, "partial": bool(stitch_entries), "error": f"Image d'entrée introuvable : {input_img}"}
+
+        up = upload_media_to_comfyui(input_img, base_url=base_url)
+        if not up.get("ok"):
+            state["status"] = "interrupted_upload"
+            _save_seq_state(state_path, state)
+            return {"ok": False, "partial": bool(stitch_entries), "error": up.get("error"), "state_path": str(state_path)}
+        uploaded_name = f"{up['subfolder']}/{up['name']}" if up.get("subfolder") else up["name"]
+
+        attempts = [upscale_model]
+        if upscale_model:
+            attempts.append(None)
+
+        seg_ok = False
+        last_err = None
+        for idx, cur_upscale in enumerate(attempts):
+            wf = build_wan22_i2v_14b_gguf_workflow(
+                prompt=entry["prompt"],
+                negative_prompt=neg_prompt,
+                start_image_name=uploaded_name,
+                high_noise_unet=matched_w.get(
+                    "gguf_unets:wan2.2_i2v_high_noise_14b",
+                    "wan2.2_i2v_high_noise_14B_Q4_K_M.gguf",
+                ),
+                low_noise_unet=matched_w.get(
+                    "gguf_unets:wan2.2_i2v_low_noise_14b",
+                    "wan2.2_i2v_low_noise_14B_Q4_K_M.gguf",
+                ),
+                high_noise_lora=matched_w.get(
+                    "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise",
+                    "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+                ),
+                low_noise_lora=matched_w.get(
+                    "loras:wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise",
+                    "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+                ),
+                clip_name=matched_w.get("text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"),
+                vae_name=matched_w.get("vaes", "wan_2.1_vae.safetensors"),
+                width=width,
+                height=height,
+                frames=frames_per_seg,
+                fps=fps,
+                steps=steps,
+                cfg=cfg_val,
+                shift=shift_val,
+                seed=entry["seed"],
+                upscale_model=cur_upscale,
+                upscale_width=int(prof["upscale_width"]),
+                upscale_height=int(prof["upscale_height"]),
+                filename_prefix=f"video/seq14b_{name}_{key}",
+            )
+            (work_dir / f"{key}_workflow.json").write_text(
+                json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            print(
+                f"[{datetime.now().strftime('%H:%M:%S')}] >>> START {key} "
+                f"(chained={entry['chained']}, img={input_img.name}, steps={steps}, "
+                f"upscale={cur_upscale or 'lanczos'}, seed={entry['seed']})",
+                flush=True,
+            )
+            t0 = time.monotonic()
+            trig = trigger_workflow(workflow_graph=wf, base_url=base_url)
+            if not trig.get("ok"):
+                last_err = str(trig.get("error"))
+                break
+            prompt_id = trig["prompt_id"]
+            res = wait_for_comfyui_video(
+                prompt_id=prompt_id,
+                dest_path=raw_mp4,
+                base_url=base_url,
+                timeout_s=timeout_s,
+                poll_interval_s=5.0,
+            )
+            elapsed = round(time.monotonic() - t0, 2)
+            if res.get("ok"):
+                info = _probe_video_info(raw_mp4)
+                print(
+                    f"[{datetime.now().strftime('%H:%M:%S')}] <<< END {key}: "
+                    f"ok=True elapsed={elapsed}s size={raw_mp4.stat().st_size} fallback={idx > 0}",
+                    flush=True,
+                )
+                state["segments"][key] = {
+                    "status": "done",
+                    "reused": False,
+                    "chained": entry["chained"],
+                    "prompt_id": prompt_id,
+                    "elapsed_s": elapsed,
+                    "upscale_model": cur_upscale,
+                    "fallback_no_ai_upscale": idx > 0,
+                    "raw_mp4": str(raw_mp4),
+                    "size_bytes": raw_mp4.stat().st_size,
+                    "duration_s": round(float(info.get("duration") or 0.0), 2),
+                }
+                _save_seq_state(state_path, state)
+                stitch_entries.append({"path": raw_mp4, "chained": entry["chained"]})
+                seg_ok = True
+                break
+            last_err = str(res.get("error"))
+            print(f"[WARN] {key} failed ({elapsed}s): {last_err}", flush=True)
+            if cur_upscale and _is_oom_error_msg(last_err):
+                continue
+            break
+
+        if not seg_ok:
+            state["status"] = "failed"
+            state["segments"][key] = {"status": "failed", "error": last_err}
+            _save_seq_state(state_path, state)
+            return {
+                "ok": False,
+                "partial": bool(stitch_entries),
+                "failed_segment": key,
+                "error": last_err,
+                "completed_segments": len(stitch_entries),
+                "total_segments": len(planned_entries),
+                "state_path": str(state_path),
+            }
+
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] >>> STITCHING {len(stitch_entries)} segments -> {output_mp4}", flush=True)
+    stitched = _stitch_quality_sequence(
+        stitch_entries,
+        dst_mp4=output_mp4,
+        target_fps=target_fps,
+        interpolate_fps=interpolate_fps,
+        audio_path=audio_path,
+    )
+    state["status"] = "completed" if stitched.get("ok") else "stitch_failed"
+    state["stitch"] = stitched
+    _save_seq_state(state_path, state)
+    return {
+        **stitched,
+        "name": name,
+        "work_dir": str(work_dir),
+        "state_path": str(state_path),
+        "total_segments": len(planned_entries),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Gladys Cinematic Pipeline V3 (Wan 2.2 TI2V 5B / Wan VACE / LTX-2 / Vitrine 10s 9:16 sur RTX 3060)"
@@ -2081,8 +3034,12 @@ def main() -> int:
     p_caps = subparsers.add_parser("capabilities", help="Détecte les nœuds ET les poids installés sur .10:8188")
     p_caps.add_argument("--json", action="store_true")
 
-    p_gen = subparsers.add_parser("generate", help="Génère un clip vidéo IA via Wan 2.2 TI2V, Wan VACE ou LTX-2")
-    p_gen.add_argument("--backend", choices=["auto", "wan22_ti2v", "wan_vace", "ltx2", "svd_xt"], default="auto")
+    p_gen = subparsers.add_parser("generate", help="Génère un clip vidéo IA via Wan 2.2 TI2V, Wan 2.2 A14B GGUF, Wan VACE ou LTX-2")
+    p_gen.add_argument(
+        "--backend",
+        choices=["auto", "wan22_ti2v", "wan22_14b_gguf", "wan_vace", "ltx2", "svd_xt"],
+        default="auto",
+    )
     p_gen.add_argument("--prompt", required=True)
     p_gen.add_argument("--ref-image", type=Path, default=None, help="Image de départ / référence")
     p_gen.add_argument("--ref-video", type=Path, default=None, help="Vidéo de référence (ex: turntable_360_split.mp4)")
@@ -2091,6 +3048,7 @@ def main() -> int:
     p_gen.add_argument("--frames", type=int, default=81)
     p_gen.add_argument("--steps", type=int, default=20)
     p_gen.add_argument("--seed", type=int, default=42)
+    p_gen.add_argument("--upscale-model", default="", help="Modèle upscale optionnel (ex: 4x-UltraSharp.pth)")
     p_gen.add_argument("--dry-run", action="store_true", help="Construit le workflow sans soumettre à ComfyUI")
 
     p_show = subparsers.add_parser(
@@ -2141,6 +3099,43 @@ def main() -> int:
     p_v2v.add_argument("--no-transfert-copy", action="store_true")
     p_v2v.add_argument("--dry-run", action="store_true")
 
+    p_qual = subparsers.add_parser(
+        "quality-clip",
+        help="Rendu studio « Qualité d'abord » (Wan 2.2 A14B GGUF + LightX2V + 4x-UltraSharp + 16→24 fps)",
+    )
+    p_qual.add_argument("--image", type=Path, required=True, help="Keyframe 9:16 de départ (hors T-pose recommandé)")
+    p_qual.add_argument("--prompt", required=True, help="Prompt vidéo détaillé")
+    p_qual.add_argument("--negative-prompt", default="")
+    p_qual.add_argument("--width", type=int, default=int(QUALITY_FIRST_PROFILE["width"]))
+    p_qual.add_argument("--height", type=int, default=int(QUALITY_FIRST_PROFILE["height"]))
+    p_qual.add_argument("--frames", type=int, default=int(QUALITY_FIRST_PROFILE["frames"]))
+    p_qual.add_argument("--steps", type=int, default=int(QUALITY_FIRST_PROFILE["steps"]))
+    p_qual.add_argument("--upscale-model", default=str(QUALITY_FIRST_PROFILE["upscale_model"]))
+    p_qual.add_argument("--no-upscale", action="store_true")
+    p_qual.add_argument("--target-fps", type=int, default=int(QUALITY_FIRST_PROFILE["target_fps"]))
+    p_qual.add_argument("--no-interpolate", action="store_true")
+    p_qual.add_argument("--timeout-s", type=float, default=float(QUALITY_FIRST_PROFILE["timeout_s"]))
+    p_qual.add_argument("--seed", type=int, default=42)
+    p_qual.add_argument("--output", type=Path, default=None)
+    p_qual.add_argument("--dry-run", action="store_true")
+
+    p_seq = subparsers.add_parser(
+        "quality-sequence",
+        help="Séquence résumable multi-segments (chaînage last-frame et/ou multi-angles Blender) sur Wan 2.2 A14B GGUF",
+    )
+    p_seq.add_argument("--plan", type=Path, default=None, help="Fichier JSON de plan de séquence")
+    p_seq.add_argument("--image", type=Path, default=None, help="Mode rapide : keyframe unique de départ")
+    p_seq.add_argument("--prompt", default="", help="Mode rapide : prompt principal")
+    p_seq.add_argument("--segments", type=int, default=3, help="Mode rapide : nombre de segments chaînés")
+    p_seq.add_argument("--name", default="quick_seq")
+    p_seq.add_argument("--output", type=Path, default=None)
+    p_seq.add_argument("--audio", type=Path, default=None)
+    p_seq.add_argument("--steps", type=int, default=None)
+    p_seq.add_argument("--timeout-s", type=float, default=None)
+    p_seq.add_argument("--no-upscale", action="store_true")
+    p_seq.add_argument("--no-interpolate", action="store_true")
+    p_seq.add_argument("--dry-run", action="store_true")
+
     subparsers.add_parser("export-templates", help="Génère les templates JSON Wan 2.2, Wan VACE et LTX-2 RTX 3060")
 
     args = parser.parse_args()
@@ -2175,6 +3170,7 @@ def main() -> int:
             frames=args.frames,
             steps=args.steps,
             seed=args.seed,
+            upscale_model=(args.upscale_model or None),
             dry_run=args.dry_run,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
@@ -2227,6 +3223,65 @@ def main() -> int:
             dry_run=args.dry_run,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
+
+    elif args.cmd == "quality-clip":
+        kw: dict[str, Any] = {
+            "image_path": args.image,
+            "prompt": args.prompt,
+            "output_mp4": args.output,
+            "width": args.width,
+            "height": args.height,
+            "frames": args.frames,
+            "steps": args.steps,
+            "upscale_model": args.upscale_model,
+            "use_upscale": not args.no_upscale,
+            "target_fps": args.target_fps,
+            "interpolate_fps": not args.no_interpolate,
+            "timeout_s": args.timeout_s,
+            "seed": args.seed,
+            "dry_run": args.dry_run,
+        }
+        if args.negative_prompt:
+            kw["negative_prompt"] = args.negative_prompt
+        res = run_quality_clip(**kw)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+
+    elif args.cmd == "quality-sequence":
+        if args.plan is not None:
+            if not args.plan.is_file():
+                print(json.dumps({"ok": False, "error": f"Plan introuvable : {args.plan}"}, ensure_ascii=False))
+                return 2
+            plan_cfg = json.loads(args.plan.read_text(encoding="utf-8"))
+        elif args.image is not None and args.prompt:
+            plan_cfg = {
+                "name": args.name,
+                "shots": [
+                    {
+                        "id": "shot01",
+                        "start_image": str(args.image),
+                        "segments": args.segments,
+                        "prompts": [args.prompt],
+                    }
+                ],
+            }
+        else:
+            print(json.dumps({"ok": False, "error": "Spécifier --plan <file.json> ou (--image + --prompt)."}, ensure_ascii=False))
+            return 2
+        if args.output is not None:
+            plan_cfg["output_mp4"] = str(args.output)
+        if args.audio is not None:
+            plan_cfg["audio_path"] = str(args.audio)
+        if args.steps is not None:
+            plan_cfg["steps"] = args.steps
+        if args.timeout_s is not None:
+            plan_cfg["timeout_s"] = args.timeout_s
+        if args.no_upscale:
+            plan_cfg["upscale_model"] = None
+        if args.no_interpolate:
+            plan_cfg["interpolate_fps"] = False
+        res = run_quality_sequence(plan_cfg=plan_cfg, dry_run=args.dry_run)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
 
     elif args.cmd == "export-templates":
         files = export_default_workflows()

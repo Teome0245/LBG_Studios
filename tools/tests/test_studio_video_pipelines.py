@@ -126,3 +126,129 @@ def test_remotion_studio_and_director_dry_run(tmp_path: Path) -> None:
     assert "--bare" in cmd
     assert "--strict-mcp-config" in cmd
     assert "Read,Edit,Write" in cmd
+
+
+def test_build_wan22_i2v_14b_gguf_workflow_structure() -> None:
+    wf_no_up = gcp.build_wan22_i2v_14b_gguf_workflow(
+        prompt="cinematic test",
+        start_image_name="gladys_refs/keyframe_a_anubis.png",
+        width=544,
+        height=960,
+        frames=65,
+        steps=6,
+    )
+    assert wf_no_up["1a"]["class_type"] == "UnetLoaderGGUF"
+    assert wf_no_up["1b"]["class_type"] == "UnetLoaderGGUF"
+    assert wf_no_up["2a"]["class_type"] == "LoraLoaderModelOnly"
+    assert wf_no_up["2b"]["class_type"] == "LoraLoaderModelOnly"
+    assert wf_no_up["5"]["inputs"]["vae_name"] == "wan_2.1_vae.safetensors"
+    assert wf_no_up["10"]["class_type"] == "WanImageToVideo"
+    assert wf_no_up["10"]["inputs"]["width"] == 544
+    assert wf_no_up["10"]["inputs"]["height"] == 960
+    assert wf_no_up["10"]["inputs"]["length"] == 65
+    assert wf_no_up["10"]["inputs"]["start_image"] == ["9", 0]
+    assert wf_no_up["11"]["class_type"] == "KSamplerAdvanced"
+    assert wf_no_up["11"]["inputs"]["start_at_step"] == 0
+    assert wf_no_up["11"]["inputs"]["end_at_step"] == 3
+    assert wf_no_up["11"]["inputs"]["cfg"] == 1.0
+    assert wf_no_up["12"]["class_type"] == "KSamplerAdvanced"
+    assert wf_no_up["12"]["inputs"]["start_at_step"] == 3
+    assert wf_no_up["12"]["inputs"]["end_at_step"] == 10000
+    assert wf_no_up["12"]["inputs"]["cfg"] == 1.0
+    assert "14" not in wf_no_up
+    assert wf_no_up["17"]["inputs"]["images"] == ["13", 0]
+
+    wf_up = gcp.build_wan22_i2v_14b_gguf_workflow(
+        prompt="cinematic test upscale",
+        start_image_name="gladys_refs/keyframe_a_anubis.png",
+        width=544,
+        height=960,
+        frames=65,
+        steps=6,
+        upscale_model="4x-UltraSharp.pth",
+        upscale_width=1080,
+        upscale_height=1920,
+    )
+    assert wf_up["14"]["class_type"] == "UpscaleModelLoader"
+    assert wf_up["14"]["inputs"]["model_name"] == "4x-UltraSharp.pth"
+    assert wf_up["15"]["class_type"] == "ImageUpscaleWithModel"
+    assert wf_up["16"]["class_type"] == "ImageScale"
+    assert wf_up["16"]["inputs"]["width"] == 1080
+    assert wf_up["16"]["inputs"]["height"] == 1920
+    assert wf_up["17"]["inputs"]["images"] == ["16", 0]
+
+
+def test_quality_first_profile_and_dry_run(tmp_path: Path) -> None:
+    prof = gcp.QUALITY_FIRST_PROFILE
+    assert prof["backend"] == "wan22_14b_gguf"
+    assert prof["upscale_model"] == "4x-UltraSharp.pth"
+    assert prof["target_fps"] == 24
+    assert prof["timeout_s"] == 3600.0
+
+    kf = tmp_path / "kf_portrait.png"
+    kf.write_bytes(b"PNG_FAKE")
+    res = gcp.run_quality_clip(image_path=kf, prompt="hero portrait", dry_run=True)
+    assert res["ok"] is True
+    assert res["dry_run"] is True
+    assert res["timeout_s"] == 3600.0
+    assert res["target_fps"] == 24
+    assert res["interpolate_fps"] is True
+    assert res["upscale_model"] == "4x-UltraSharp.pth"
+    wf_path = Path(res["workflow_path"])
+    assert wf_path.is_file()
+    wf_data = json.loads(wf_path.read_text(encoding="utf-8"))
+    assert wf_data["14"]["inputs"]["model_name"] == "4x-UltraSharp.pth"
+    wf_path.unlink(missing_ok=True)
+    try:
+        wf_path.parent.rmdir()
+    except OSError:
+        pass
+
+
+def test_quality_sequence_dry_run_continuous_and_multishot(tmp_path: Path) -> None:
+    kf1 = tmp_path / "kf1.png"
+    kf2 = tmp_path / "kf2.png"
+    kf1.write_bytes(b"PNG1")
+    kf2.write_bytes(b"PNG2")
+
+    cont_dir = tmp_path / "cont"
+    res_cont = gcp.run_quality_sequence(
+        plan_cfg={
+            "name": "cont_12s",
+            "work_dir": str(cont_dir),
+            "output_mp4": str(tmp_path / "cont.mp4"),
+            "shots": [
+                {
+                    "id": "shot01",
+                    "start_image": str(kf1),
+                    "segments": 3,
+                    "prompts": ["p1", "p2", "p3"],
+                }
+            ],
+        },
+        dry_run=True,
+    )
+    assert res_cont["ok"] is True
+    assert res_cont["total_segments"] == 3
+    assert [e["chained"] for e in res_cont["stitch_preview"]] == [False, True, True]
+    assert (cont_dir / "state.json").is_file()
+    assert len(res_cont["workflows"]) == 3
+
+    multi_dir = tmp_path / "multi"
+    res_multi = gcp.run_quality_sequence(
+        plan_cfg={
+            "name": "multi_16s",
+            "work_dir": str(multi_dir),
+            "output_mp4": str(tmp_path / "multi.mp4"),
+            "shots": [
+                {"id": "s1", "start_image": str(kf1), "segments": 2, "prompts": ["a1", "a2"]},
+                {"id": "s2", "start_image": str(kf2), "segments": 2, "prompts": ["b1", "b2"]},
+            ],
+        },
+        dry_run=True,
+    )
+    assert res_multi["ok"] is True
+    assert res_multi["total_segments"] == 4
+    assert [e["chained"] for e in res_multi["stitch_preview"]] == [False, True, False, True]
+    assert (multi_dir / "state.json").is_file()
+
