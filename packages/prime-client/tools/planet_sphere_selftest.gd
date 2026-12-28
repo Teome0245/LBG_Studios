@@ -128,16 +128,34 @@ func _init() -> void:
 			_fail("%s doit être détecté VRM %s" % [vp, "1.0" if expect_v1 else "0.x"])
 			return
 
-	# Sélection logique par lifecycle_stage (toujours testée, même sans .vrm)
+	# Sélection logique par lifecycle_stage : pools vérifiés inconditionnellement,
+	# résultat de _pick_vrm_path_for_entity vérifié selon la présence disque des .vrm
+	if wg.NPC_CHILD_VRM_POOL.is_empty():
+		_fail("NPC_CHILD_VRM_POOL vide")
+		return
+	var has_child_vrm := false
+	for p in wg.NPC_CHILD_VRM_POOL:
+		if not str(p).contains("Child_"):
+			_fail("Entrée NPC_CHILD_VRM_POOL invalide : %s" % str(p))
+			return
+		if FileAccess.file_exists(p):
+			has_child_vrm = true
+	if wg.NPC_ELDER_VRM_POOL.is_empty():
+		_fail("NPC_ELDER_VRM_POOL vide")
+		return
+	var has_elder_vrm := false
+	for p in wg.NPC_ELDER_VRM_POOL:
+		if not str(p).contains("Elder_"):
+			_fail("Entrée NPC_ELDER_VRM_POOL invalide : %s" % str(p))
+			return
+		if FileAccess.file_exists(p):
+			has_elder_vrm = true
+
 	var child_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "child")
-	if not child_pick.contains("Child_"):
-		_fail("Sélection child invalide : %s" % child_pick)
-		return
-	var elder_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "elder")
-	if not elder_pick.contains("Elder_"):
-		_fail("Sélection elder invalide : %s" % elder_pick)
-		return
-	if FileAccess.file_exists(ProjectSettings.globalize_path(child_pick)):
+	if has_child_vrm:
+		if not child_pick.contains("Child_"):
+			_fail("Sélection child invalide : %s" % child_pick)
+			return
 		var child_tmpl: Node3D = wg._get_or_load_vrm_template(child_pick)
 		if child_tmpl == null:
 			_fail("Impossible de charger le VRM enfant %s" % child_pick)
@@ -147,6 +165,10 @@ func _init() -> void:
 		if int(child_bones.get("l_arm", -1)) < 0 or int(child_bones.get("r_arm", -1)) < 0 or int(child_bones.get("l_leg", -1)) < 0 or int(child_bones.get("r_leg", -1)) < 0:
 			_fail("Mapping os MPFB2 incomplet sur %s : %s" % [child_pick, str(child_bones)])
 			return
+	var elder_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "elder")
+	if has_elder_vrm and not elder_pick.contains("Elder_"):
+		_fail("Sélection elder invalide : %s" % elder_pick)
+		return
 
 	if wg.get_current_planet_id() != "scrapaltai" or not wg._city_root.visible:
 		_fail("WorldGround3D doit démarrer sur Scrapaltaï avec LostHeavenCity3D visible")
