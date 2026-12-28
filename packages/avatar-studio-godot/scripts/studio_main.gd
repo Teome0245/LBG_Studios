@@ -83,6 +83,7 @@ var _timeline_drawer: PanelContainer
 # CAS Controls
 var _slider_height: HSlider
 var _slider_head: HSlider
+var _anatomy_panel: AnatomyCasPanel = null
 var _val_height_lbl: Label
 var _val_head_lbl: Label
 var _picker_hair: ColorPickerButton
@@ -182,6 +183,8 @@ var _morph_ctrl := preload("res://scripts/avatar_morph_controller.gd").new()
 var _wardrobe := preload("res://scripts/wardrobe_manager.gd").new()
 var _cam_director := preload("res://scripts/camera_director.gd").new()
 var _postfx_mgr := preload("res://scripts/postfx_lighting_manager.gd").new()
+var _skin_shader_mgr := preload("res://scripts/skin_shader_manager.gd").new()
+var _physio_ctrl := preload("res://scripts/avatar_physiology_controller.gd").new()
 var _sandbox_director := preload("res://scripts/sandbox_director.gd").new()
 var _behavior_ctrl := preload("res://scripts/actor_behavior_controller.gd").new()
 
@@ -406,6 +409,7 @@ func _process(delta: float) -> void:
 			_morph_ctrl.apply_persistent_scales(_id_str(act.get("id", "")), ah)
 	_apply_slot_transitions(delta)
 	_spring_solver.step_all(_build_sequencer_actors_map(), delta, _cur_time)
+	_physio_ctrl.step_all(_build_sequencer_actors_map(), delta, _morph_ctrl)
 	_apply_camera_director_step(delta)
 	_apply_sandbox_step(delta)
 	if _stage_rig != null:
@@ -723,6 +727,10 @@ func _build_cas_sidebar() -> PanelContainer:
 		if _avatar != null: _avatar.set_head_scale(v)
 	)
 	vb.add_child(_slider_head)
+
+	_anatomy_panel = AnatomyCasPanel.new()
+	_anatomy_panel.setup(_morph_ctrl, _skin_shader_mgr, _show_toast, _physio_ctrl)
+	vb.add_child(_anatomy_panel)
 
 	vb.add_child(_make_section_label("TEINTES & LUMINOSITÉ PBR"))
 	var color_row := HBoxContainer.new()
@@ -1400,7 +1408,7 @@ func _on_viewport_gui_input(ev: InputEvent) -> void:
 		var mm := ev as InputEventMouseMotion
 		if _dragging_orbit:
 			_cam_yaw -= mm.relative.x * 0.008
-			_cam_pitch = clampf(_cam_pitch + mm.relative.y * 0.006, -0.45, 0.85)
+			_cam_pitch = clampf(_cam_pitch + mm.relative.y * 0.006, -1.25, 0.85)
 		elif _dragging_pan:
 			_cam_look_y = clampf(_cam_look_y + mm.relative.y * 0.004, 0.25, 1.75)
 
@@ -1444,6 +1452,7 @@ func _update_camera_transform(_delta: float) -> void:
 		var target_pt: Vector3 = Vector3(_avatar_pos_x, _cam_look_y, _avatar_pos_z) if _cam_follow_avatar else pc["target"]
 		_cam.fov = float(pc.get("fov", _cam_fov))
 		_cam.look_at_from_position(pc["pos"], target_pt, Vector3.UP)
+		StageSetBuilder.update_floor_transparency(_stage_rig, (pc["pos"] as Vector3).y)
 		return
 	if _mode == "choreo" and _follow_timeline_cam:
 		_apply_camera_preset(_cam_preset, _cli_forced_time >= 0.0 and not _is_playing)
@@ -1458,6 +1467,7 @@ func _update_camera_transform(_delta: float) -> void:
 	)
 	_cam.fov = _cam_fov
 	_cam.look_at_from_position(pos, target, Vector3.UP)
+	StageSetBuilder.update_floor_transparency(_stage_rig, pos.y)
 
 # =========================================================================
 # 3. DONNÉES API .143:8090 & TIMELINE
@@ -1518,6 +1528,8 @@ func _mount_vrm_bytes_on_actor(actor_id: int, filename: String, bytes: PackedByt
 	if a_idx == _active_actor_idx:
 		_avatar = loaded
 		_current_avatar_file = filename
+		if _anatomy_panel != null:
+			_anatomy_panel.refresh_for_actor(_id_str(act.get("id", "1")), _avatar)
 	_rebuild_actors_ui()
 	_show_toast("%s chargé : %s" % [String(act["name"]), filename])
 
@@ -2230,6 +2242,8 @@ func _select_active_actor(idx: int) -> void:
 	_syncing_actor_ui = false
 
 	_set_avatar_stage_transform(float(act["x"]), float(act["z"]), float(act["yaw_deg"]))
+	if _anatomy_panel != null:
+		_anatomy_panel.refresh_for_actor(_id_str(act.get("id", "1")), _avatar)
 	_rebuild_actors_ui()
 
 func _remove_actor(idx: int) -> bool:
@@ -3270,6 +3284,43 @@ func apply_remote_command(cmd: Dictionary) -> Dictionary:
 			var aid: String = _resolve_actor_key(cmd)
 			var p_dict: Dictionary = cmd.get("params", {}) if cmd.get("params") is Dictionary else {}
 			return _wardrobe.set_material_params(aid, _resolve_actor_handle(aid), String(cmd.get("zone", "outfit")), p_dict)
+
+		"list_skin_shader_presets":
+			return {"ok": true, "presets": _skin_shader_mgr.list_presets(), "state": _skin_shader_mgr.get_state()}
+
+		"set_skin_shader":
+			var aid: String = _resolve_actor_key(cmd)
+			var ov_dict: Dictionary = cmd.get("overrides", {}) if cmd.get("overrides") is Dictionary else {}
+			return _skin_shader_mgr.set_skin_shader(
+				aid,
+				_resolve_actor_handle(aid),
+				bool(cmd.get("enabled", true)),
+				String(cmd.get("preset", "realistic_warm")),
+				ov_dict
+			)
+
+		"set_uniform_body_skin":
+			var aid: String = _resolve_actor_key(cmd)
+			return _skin_shader_mgr.set_uniform_body_skin(
+				aid,
+				_resolve_actor_handle(aid),
+				bool(cmd.get("enabled", true)),
+				String(cmd.get("color", ""))
+			)
+
+		"get_physiology_state":
+			return {"ok": true, "state": _physio_ctrl.get_actor_state(_resolve_actor_key(cmd))}
+
+		"set_physiology":
+			var aid: String = _resolve_actor_key(cmd)
+			var prm: Dictionary = cmd.get("params", cmd) if cmd.get("params") is Dictionary else cmd
+			return _physio_ctrl.set_state(aid, prm)
+
+		"trigger_ingest":
+			return _physio_ctrl.trigger_ingest(_resolve_actor_key(cmd), float(cmd.get("amount", 0.35)))
+
+		"trigger_eliminate":
+			return _physio_ctrl.trigger_eliminate(_resolve_actor_key(cmd))
 
 		"save_avatar_profile":
 			var aid: String = _resolve_actor_key(cmd)

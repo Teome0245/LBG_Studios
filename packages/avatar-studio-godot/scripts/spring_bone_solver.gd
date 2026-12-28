@@ -6,10 +6,13 @@ extends RefCounted
 const SECONDARY_KEYWORDS: Array[String] = [
 	"hair", "ponytail", "bang", "ribbon", "skirt", "coat",
 	"cape", "tail", "ear", "tie", "scarf", "sleeve", "cloth",
+	"breast", "bust", "glute", "butt",
+	"genital", "pelvic", "pelvis_soft", "soft", "scrotum", "labia", "phallus",
 ]
 const EXCLUDED_KEYWORDS: Array[String] = [
-	"head", "neck", "spine", "chest", "hips", "shoulder",
+	"head", "neck", "spine", "chest", "hips", "pelvis", "shoulder",
 	"arm", "hand", "finger", "thumb", "leg", "foot", "toe", "eye", "jaw",
+	"pelvic_floor", "anal_sphincter", "stomach_viscera", "throat_bolus",
 ]
 
 var _configs: Dictionary = {} # actor_id -> {enabled, stiffness, damping, wind, gravity_y, max_angle_deg}

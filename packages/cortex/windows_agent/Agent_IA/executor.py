@@ -1303,6 +1303,39 @@ def render_stage3d_clip(
                 pass
 
 
+# --- Capability auto-installée ---
+# Description : Copie en lecture seule les modèles .glb de O:/OneDrive/Pictures/IA/Models vers transfert_temp/win10_models_glb
+def copier_glb_onedrive_vers_studio(**kwargs):
+    import os
+    import shutil
+
+    src_dir = os.getenv("LBG_ONEDRIVE_MODELS_DIR", "O:/OneDrive/Pictures/IA/Models").replace("\\", "/")
+    win_root = os.getenv("LBG_STUDIOS_WIN_ROOT", "A:/LBG_Studios").replace("\\", "/")
+    dst_dir = os.path.join(win_root, "transfert_temp/win10_models_glb")
+    if not os.path.isdir(src_dir):
+        return {"status": "error", "error": f"Dossier source introuvable: {src_dir}"}
+    os.makedirs(dst_dir, exist_ok=True)
+    skip = {"robotexpressive.glb"}
+    copied, skipped, errors = [], [], []
+    for name in sorted(os.listdir(src_dir)):
+        if not name.lower().endswith(".glb") or name.lower() in skip:
+            continue
+        sp = os.path.join(src_dir, name)
+        dp = os.path.join(dst_dir, name)
+        if not os.path.isfile(sp):
+            continue
+        try:
+            src_sz = os.path.getsize(sp)
+            if os.path.isfile(dp) and os.path.getsize(dp) == src_sz:
+                skipped.append({"name": name, "bytes": src_sz})
+                continue
+            shutil.copy2(sp, dp)
+            copied.append({"name": name, "bytes": src_sz})
+        except Exception as exc:
+            errors.append({"name": name, "error": str(exc)})
+    return {"status": "ok" if not errors else "partial", "src": src_dir, "dst": dst_dir, "copied": copied, "skipped": skipped, "errors": errors}
+
+
 
 
 

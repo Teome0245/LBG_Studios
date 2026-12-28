@@ -908,6 +908,31 @@
       <div id="bf-result-box" style="display:none; margin-top:12px; padding:10px; border-radius:8px; background:rgba(0,255,102,0.08); border:1px solid rgba(0,255,102,0.35); font-size:11px;">
       </div>
 
+      <div class="section-title" style="margin-top:18px;"><span>🧬</span> Upgrade Anatomique StudioHD (modèle existant)</div>
+      <p style="font-size:10px; color:var(--text-muted); margin-bottom:8px; line-height:1.4;">
+        Crée une déclinaison <b>_StudioHD.vrm</b> non destructive (os secondaires, 18 morphs <code>Body_*</code>, peau PBR micro-normal et nettoyage sous-vêtements peints en option).
+      </p>
+      <div class="form-group">
+        <label class="form-label">Modèle source (.vrm existant)</label>
+        <select id="ua-source-model" class="form-control"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom de sortie (sans extension)</label>
+        <input type="text" id="ua-name" class="form-control" placeholder="ex: Compagnon_StudioHD">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-body-morphs" checked><span>18 Morphs Body_*</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-enhance-skin-pbr" checked><span>Peau PBR Micro-Normal</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-pelvic-chain"><span>Chaîne Pelvienne</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-clean-underwear"><span>Sans sous-vêtements peints</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-uniform-body-skin"><span>Peau corps unie (sans sous-vêt.)</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px;"><input type="checkbox" id="ua-is-male"><span>Gabarit masculin (proportions & subrig)</span></label>
+        <label class="toggle-pill" style="margin:0; padding:5px 7px; font-size:10px; grid-column:span 2; border-color:rgba(244,114,182,0.4);"><input type="checkbox" id="ua-functional-anatomy"><span>Anatomie génitale & digestive fonctionnelle (Anat_*)</span></label>
+      </div>
+      <button class="btn" id="btn-ua-run" style="width:100%; justify-content:center; border-color:#a855f7; color:#e9d5ff; background:rgba(168,85,247,0.16);">
+        <span>🧬</span> Lancer l'Upgrade StudioHD dans Blender
+      </button>
+
       <div class="section-title" style="margin-top:18px;"><span>🛍️</span> Packs Boutique Prêts à Vendre (.ZIP + .GLB)</div>
       <div id="bf-packs-gallery" style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
         <div style="font-size:10px; color:var(--text-muted); grid-column:span 2;">Chargement des packs...</div>
@@ -1028,6 +1053,20 @@
         <input type="checkbox" id="chk-vroid-recolor-skin" checked>
         <span>Recoloration VRoid complète (remplace même les peaux déjà teintées)</span>
       </label>
+      <label class="toggle-pill" style="border-color:rgba(0,229,255,0.35); background:rgba(0,229,255,0.08);">
+        <input type="checkbox" id="chk-uniform-body-skin">
+        <span>🧴 Peau corps unie (masque sous-vêtements / bas peints · teinte visage)</span>
+      </label>
+
+      <div class="section-title" style="margin-top:12px;"><span>✨</span> Finition Peau (PBR / Reflets)</div>
+      <div id="skin-finish-bar" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">
+        <button class="btn-mini skin-finish-btn active" data-finish="default">Origine</button>
+        <button class="btn-mini skin-finish-btn" data-finish="realistic_warm">Chaude</button>
+        <button class="btn-mini skin-finish-btn" data-finish="soft_porcelain">Porcelaine</button>
+        <button class="btn-mini skin-finish-btn" data-finish="bronze_sun">Bronze</button>
+        <button class="btn-mini skin-finish-btn" data-finish="studio_matte">Matte</button>
+        <button class="btn-mini skin-finish-btn" data-finish="glossy_wet">Satinée</button>
+      </div>
 
       <div class="section-title" style="margin-top: 14px;"><span>💇</span> Cheveux & Reflets</div>
       <div class="swatch-grid" id="hair-swatches">
@@ -1155,6 +1194,60 @@
       <div class="slider-row">
         <div class="slider-header"><span class="name">Volume des Cheveux</span><span class="val" id="val-hairvol">1.00</span></div>
         <input type="range" id="slider-hairvol" class="slider-input morpho-slider" data-part="hairvol" min="0.85" max="1.25" step="0.01" value="1.00">
+      </div>
+
+      <div id="body-morphs-section" style="margin-top: 18px;">
+        <div class="section-title" style="justify-content:space-between;">
+          <span><span>🧬</span> Morphologie Anatomique (Body_* & Anat_*)</span>
+          <button class="btn-mini" id="btn-reset-body-morphs">Reset</button>
+        </div>
+        <div id="physio-live-bar" style="display:none; margin-bottom:10px; padding:8px; border:1px solid rgba(56,189,248,0.28); border-radius:8px; background:rgba(15,23,42,0.55);">
+          <div style="font-size:10px; font-weight:700; color:var(--cyan); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Physiologie & Digestion Live</div>
+          <label class="toggle-pill" style="margin:0 0 6px; padding:4px 7px; font-size:10px;">
+            <input type="checkbox" id="chk-physio-breathing" checked>
+            <span>🫁 Respiration vivante (poitrine & ventre)</span>
+          </label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+            <button class="btn-mini" id="btn-physio-ingest" style="justify-content:center; padding:5px;">🍎 Ingérer / Déglutir</button>
+            <button class="btn-mini" id="btn-physio-eliminate" style="justify-content:center; padding:5px;">💨 Vidange digestive</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+            <button class="btn-mini active" id="btn-physio-demo" style="justify-content:center; padding:5px;">🧪 Cycle Test (6s)</button>
+            <button class="btn-mini" id="btn-cam-pelvis" style="justify-content:center; padding:5px;">🔍 Zoom Bassin</button>
+          </div>
+          <button class="btn-mini" id="btn-cam-perineum" style="width:100%; justify-content:center; padding:5px; margin-bottom:8px;">🔍 Vue Dessous / Périnée</button>
+          <div style="border-top:1px solid rgba(56,189,248,0.22); padding-top:8px;">
+            <div style="font-size:10px; font-weight:700; color:#f472b6; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Intimité & Orifices Interactifs</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; font-size:10px;">
+              <span style="color:var(--text-muted);">Cible :</span>
+              <select id="sel-orifice-target" class="form-control" style="padding:3px 6px; font-size:10.5px; width:auto; flex:1;">
+                <option value="none">Aucun</option>
+                <option value="vaginal">Vaginal</option>
+                <option value="anal">Anal</option>
+                <option value="both">Double</option>
+              </select>
+            </div>
+            <div class="slider-row" style="margin-bottom:8px;">
+              <div class="slider-header"><span class="name">Excitation / Arousal</span><span class="val" id="val-orifice-arousal">0.00</span></div>
+              <input type="range" id="sl-orifice-arousal" class="slider-input" min="0" max="1" step="0.02" value="0">
+            </div>
+            <div class="slider-row" style="margin-bottom:8px;">
+              <div class="slider-header"><span class="name">Profondeur / Dilatation</span><span class="val" id="val-orifice-depth">0.00</span></div>
+              <input type="range" id="sl-orifice-depth" class="slider-input" min="0" max="1" step="0.02" value="0">
+            </div>
+            <div class="slider-row" style="margin-bottom:8px;">
+              <div class="slider-header"><span class="name">Rythme (BPM)</span><span class="val" id="val-orifice-bpm">0</span></div>
+              <input type="range" id="sl-orifice-bpm" class="slider-input" min="0" max="120" step="2" value="0">
+            </div>
+            <label class="toggle-pill" style="margin:0; padding:4px 7px; font-size:10px; border-color:rgba(244,114,182,0.35);">
+              <input type="checkbox" id="chk-orifice-probe">
+              <span>🎯 Sonde de test 3D (Contact auto)</span>
+            </label>
+          </div>
+        </div>
+        <div id="body-morphs-list">
+          <div style="font-size:10.5px; color:var(--text-muted); padding:6px 8px; border:1px solid rgba(148,163,184,0.2); border-radius:6px; background:rgba(15,23,42,0.45);">Chargement des morphs anatomiques...</div>
+        </div>
       </div>
 
       <div class="section-title" style="margin-top: 20px;"><span>😊</span> Humeur & Expressions Instantanées</div>
@@ -1473,6 +1566,43 @@
   const StageSetManager = {
     currentSet: "tech_stage",
     ledMaterials: [],
+    floorMeshes: [],
+
+    registerFloor(mesh, minOpacity = 0.06) {
+      if (!mesh || !mesh.material) return;
+      const mat = mesh.material;
+      this.floorMeshes.push({
+        mesh,
+        mat,
+        origOpacity: typeof mat.opacity === "number" ? mat.opacity : 1.0,
+        origTransparent: Boolean(mat.transparent),
+        origDepthWrite: typeof mat.depthWrite === "boolean" ? mat.depthWrite : true,
+        minOpacity,
+      });
+    },
+
+    updateFloorForCamera(camY) {
+      for (const entry of this.floorMeshes) {
+        const { mat, origOpacity, origTransparent, origDepthWrite, minOpacity } = entry;
+        if (!mat) continue;
+        if (camY >= 0.08) {
+          if (mat.transparent !== origTransparent) {
+            mat.transparent = origTransparent;
+            mat.needsUpdate = true;
+          }
+          mat.opacity = origOpacity;
+          mat.depthWrite = origDepthWrite;
+        } else {
+          const t = Math.max(0, Math.min(1, (camY + 0.12) / 0.20));
+          if (!mat.transparent) {
+            mat.transparent = true;
+            mat.needsUpdate = true;
+          }
+          mat.depthWrite = false;
+          mat.opacity = minOpacity + (origOpacity - minOpacity) * t;
+        }
+      }
+    },
 
     clear() {
       if (activeStageGroup && vrmInst && vrmInst.scene) {
@@ -1488,6 +1618,7 @@
       }
       activeStageGroup = null;
       this.ledMaterials = [];
+      this.floorMeshes = [];
       if (stageAnimId) {
         cancelAnimationFrame(stageAnimId);
         stageAnimId = null;
@@ -1516,6 +1647,7 @@
       }
 
       vrmInst.scene.add(activeStageGroup);
+      this.updateFloorForCamera(OrbitCam.currentY !== undefined ? OrbitCam.currentY : 1.0);
       this.startAnimationLoop();
       console.info(`[CAS 3D] Plateau décor 3D construit : ${setName}`);
     },
@@ -1531,6 +1663,7 @@
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.position.set(0, -0.06, 0);
       activeStageGroup.add(floor);
+      this.registerFloor(floor, 0.06);
 
       // Anneau néon cyan au sol
       const ringGeo = new THREE.RingGeometry(1.6, 1.66, 64);
@@ -1542,6 +1675,7 @@
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(0, 0.005, 0);
       activeStageGroup.add(ring);
+      this.registerFloor(ring, 0.18);
 
       // 2. Écran LED géant 16:9 incurvé en arrière-plan
       const screenGeo = new THREE.CylinderGeometry(5.2, 5.2, 3.2, 48, 1, true, -Math.PI * 0.28, Math.PI * 0.56);
@@ -1610,6 +1744,7 @@
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
       activeStageGroup.add(floor);
+      this.registerFloor(floor, 0.06);
 
       // 2. Allée de Baies Serveurs 19" (Racks 42U)
       const rackGeo = new THREE.BoxGeometry(0.75, 2.3, 0.95);
@@ -1669,6 +1804,7 @@
       const stage = new THREE.Mesh(stageGeo, stageMat);
       stage.position.set(0, -0.2, 0);
       activeStageGroup.add(stage);
+      this.registerFloor(stage, 0.06);
 
       // 2. Arches de structure Truss en aluminium
       const trussGeo = new THREE.CylinderGeometry(0.04, 0.04, 3.8, 12);
@@ -1714,6 +1850,7 @@
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.position.set(0, -0.05, 0);
       activeStageGroup.add(floor);
+      this.registerFloor(floor, 0.06);
 
       // 2. Dôme étoilé en arrière-plan (1 200 étoiles)
       const starsGeo = new THREE.BufferGeometry();
@@ -1759,6 +1896,7 @@
       const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 0.44, 12), basaltMat);
       deck.position.set(0, -0.22, 0);
       activeStageGroup.add(deck);
+      this.registerFloor(deck, 0.06);
 
       const rc = document.createElement("canvas");
       rc.width = 512; rc.height = 512;
@@ -1786,6 +1924,7 @@
       rDisc.rotation.x = -Math.PI / 2;
       rDisc.position.set(0, 0.008, 0);
       activeStageGroup.add(rDisc);
+      this.registerFloor(rDisc, 0.12);
 
       // 2. Monolithes runiques + braseros feu & glace
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161f2e, roughness: 0.55, metalness: 0.45 });
@@ -1873,6 +2012,7 @@
     lastX: 0,
     lastY: 0,
     pinchDist: 0,
+    currentY: 1.0,
 
     apply() {
       if (!vrmInst || !vrmInst.setCamera) return;
@@ -1880,6 +2020,8 @@
       const x = Math.sin(this.azimuth) * cosEl * this.dist;
       const y = this.lookY + Math.sin(this.elevation) * this.dist;
       const z = Math.cos(this.azimuth) * cosEl * this.dist;
+      this.currentY = y;
+      StageSetManager.updateFloorForCamera(y);
       vrmInst.setCamera({
         x, y, z,
         lookX: 0,
@@ -1926,7 +2068,7 @@
 
         if (this.mode === "orbit") {
           this.azimuth -= dx * 0.0085;
-          this.elevation = Math.max(-0.75, Math.min(0.95, this.elevation + dy * 0.0065));
+          this.elevation = Math.max(-1.35, Math.min(0.95, this.elevation + dy * 0.0065));
         } else {
           this.lookY = Math.max(0.10, Math.min(1.85, this.lookY + dy * 0.0025));
         }
@@ -1974,7 +2116,7 @@
           this.lastX = e.touches[0].clientX;
           this.lastY = e.touches[0].clientY;
           this.azimuth -= dx * 0.009;
-          this.elevation = Math.max(-0.75, Math.min(0.95, this.elevation + dy * 0.007));
+          this.elevation = Math.max(-1.35, Math.min(0.95, this.elevation + dy * 0.007));
           this.apply();
         } else if (e.touches.length === 2 && this.pinchDist > 0) {
           const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -2022,6 +2164,11 @@
       hips: 1.0, arms: 1.0, legs: 1.0, leglen: 1.0, hairvol: 1.0,
     },
     facialMorphs: {},        // { Fcl_EYE_Spread: 0, ... }
+    bodyMorphs: {},          // { Body_Bust_Incr: 0, ... }
+    availableBodyMorphs: [], // ["Body_BreastDist_Decr", ...]
+    skinFinish: "default",
+    uniformBodySkin: false,
+    uniformSkinTex: null,
     recolorTexCache: new Map(),
 
     resetState() {
@@ -2030,6 +2177,14 @@
       this.boneOrigScales = {};
       this.hairMeshes = [];
       this.facialMorphs = {};
+      this.bodyMorphs = {};
+      this.availableBodyMorphs = [];
+      this.skinFinish = "default";
+      this.uniformBodySkin = false;
+      if (this.uniformSkinTex) {
+        try { this.uniformSkinTex.dispose(); } catch (_) {}
+        this.uniformSkinTex = null;
+      }
       for (const tex of this.recolorTexCache.values()) {
         try { tex.dispose(); } catch (_) {}
       }
@@ -2039,12 +2194,21 @@
     classifyMaterial(name) {
       const n = (name || "").toLowerCase();
       if (n.includes("eyeiris") || n.includes("iris")) return "eyes";
-      if (n.includes("eyewhite") || n.includes("eyehighlight")) return "eye_aux";
+      if (
+        n.includes("eyeextra") ||
+        n.includes("eyewhite") ||
+        n.includes("eyehighlight") ||
+        n.includes("cornea") ||
+        n.includes("sclera") ||
+        n.includes("_eye")
+      ) return "eye_aux";
       if (n.includes("brow")) return "brows";
       if (n.includes("eyelash") || n.includes("eyeline")) return "eyelash";
-      if (n.includes("mouth") || n.includes("lip")) return "lips";
+      if (n.includes("mouth") || n.includes("lip") || n.includes("teeth") || n.includes("tongue")) return "lips";
       if (n.includes("hair")) return "hair";
-      if (n.includes("skin") || n.includes("face") || n.includes("body")) return "skin";
+      if (n.includes("mucosa")) return "anatomy_inner";
+      const isCloth = n.includes("cloth") || n.includes("suit") || n.includes("armor") || n.includes("top") || n.includes("bottom") || n.includes("shoe") || n.includes("boot") || n.includes("dress") || n.includes("skirt");
+      if (!isCloth && (n.includes("skin") || n.includes("face") || n.includes("body_00") || n.includes("body"))) return "skin";
       return "outfit";
     },
 
@@ -2086,7 +2250,10 @@
             origShadeTex: mat.shadeMultiplyTexture || null,
             origOpacity: mat.opacity !== undefined ? mat.opacity : 1.0,
             origTransparent: !!mat.transparent,
+            origAlphaTest: mat.alphaTest !== undefined ? mat.alphaTest : 0,
             origVisible: mat.visible !== false,
+            origRoughness: mat.roughness !== undefined ? mat.roughness : null,
+            origMetalness: mat.metalness !== undefined ? mat.metalness : null,
           });
         }
       });
@@ -2095,8 +2262,9 @@
       const boneList = [
         "hips", "spine", "chest", "upperChest", "neck", "head",
         "leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm",
-        "leftLowerArm", "rightLowerArm", "leftUpperLeg", "rightUpperLeg",
-        "leftLowerLeg", "rightLowerLeg"
+        "leftLowerArm", "rightLowerArm", "leftHand", "rightHand",
+        "leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg",
+        "leftFoot", "rightFoot"
       ];
       const hum = vrmInst.vrm.humanoid;
       if (hum) {
@@ -2108,9 +2276,15 @@
         }
       }
 
+      this.collectBodyMorphs();
       this.renderOutfitUI();
+      this.renderBodyMorphsUI();
       this.applyMorphology();
       this.applyFacialMorphs();
+      this.applyBodyMorphs();
+      if (typeof PhysioLive !== "undefined" && PhysioLive.onAvatarChanged) {
+        PhysioLive.onAvatarChanged();
+      }
     },
 
     // Recoloration VRoid sur Canvas 2D (préserve les mèches/plis même sur textures très noires)
@@ -2251,6 +2425,9 @@
       m.visible = entry.origVisible;
       m.opacity = entry.origOpacity;
       m.transparent = entry.origTransparent;
+      if (m.alphaTest !== undefined) m.alphaTest = entry.origAlphaTest || 0;
+      if (entry.origRoughness !== null && m.roughness !== undefined) m.roughness = entry.origRoughness;
+      if (entry.origMetalness !== null && m.metalness !== undefined) m.metalness = entry.origMetalness;
       m.needsUpdate = true;
       delete this.matOverrides[entry.name];
     },
@@ -2269,26 +2446,55 @@
     renderOutfitUI() {
       const container = document.getElementById("outfit-materials-list");
       const outfitMats = this.materials.filter(e => e.category === "outfit");
-      // Si un modèle non-VRoid (ex: LadyKoi) a peu de matériaux, tout montrer pour qu'il soit 100% éditable !
-      const list = outfitMats.length > 0 ? outfitMats : this.materials;
 
-      if (list.length === 0) {
-        container.innerHTML = `<div style="font-size:11px; color:var(--text-muted);">Aucun matériau détecté sur ce modèle.</div>`;
+      if (outfitMats.length === 0) {
+        container.innerHTML = `<div style="font-size:11px; line-height:1.45; color:var(--text-muted); padding:8px 10px; border:1px solid rgba(148,163,184,0.2); border-radius:8px; background:rgba(15,23,42,0.45);">Aucun vêtement 3D séparé sur ce modèle (peau / tenue intégrée). Utilisez l'onglet <b>Visage/Peau</b> ou <b>Accessoires</b>.</div>`;
         return;
       }
 
+      // Grouper chaque matériau principal avec son éventuel doublon "(Outline)"
+      const groupsMap = new Map();
+      for (const entry of outfitMats) {
+        const baseKey = (entry.name || "").replace(/\s*\(Outline\)\s*$/i, "").replace(/\s*\(Instance\)\s*$/i, "").trim();
+        if (!groupsMap.has(baseKey)) {
+          groupsMap.set(baseKey, { baseKey, entries: [] });
+        }
+        groupsMap.get(baseKey).entries.push(entry);
+      }
+
       container.innerHTML = "";
-      list.forEach((entry, i) => {
+      const quickBar = document.createElement("div");
+      quickBar.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;";
+      const btnUni = document.createElement("button");
+      btnUni.id = "btn-outfit-uniform-skin";
+      btnUni.className = `btn-mini ${this.uniformBodySkin ? "active" : ""}`;
+      btnUni.style.cssText = "width:100%; justify-content:center; padding:6px 8px; border-color:rgba(0,229,255,0.35);";
+      btnUni.textContent = `🧴 Peau corps unie : ${this.uniformBodySkin ? "ON" : "OFF"}`;
+      btnUni.addEventListener("click", () => {
+        this.applyUniformBodySkin(!this.uniformBodySkin);
+        showToast(this.uniformBodySkin ? "Peau corps unie activée (teinte visage)" : "Texture corps d'origine restaurée");
+      });
+      quickBar.appendChild(btnUni);
+      container.appendChild(quickBar);
+
+      const warn = document.createElement("div");
+      warn.style.cssText = "font-size:10.5px; line-height:1.4; color:#fcd34d; padding:6px 8px; margin-bottom:8px; border:1px solid rgba(251,191,36,0.28); border-radius:6px; background:rgba(120,53,15,0.22);";
+      warn.innerHTML = "ℹ️ Sur un modèle VRoid exporté habillé, masquer un vêtement peut révéler des zones de peau supprimées à l'export. Utilisez une base corps entier (<b>Base_FemNeutre_StudioHD.vrm</b>) pour un corps intact.";
+      container.appendChild(warn);
+
+      groupsMap.forEach(({ baseKey, entries }) => {
+        const primary = entries.find(e => !/\(Outline\)/i.test(e.name || "")) || entries[0];
         const card = document.createElement("div");
         card.className = "mat-card";
-        const label = this.prettyMatName(entry.name);
-        const curHex = this.matOverrides[entry.name]?.color || (entry.origColor ? "#" + entry.origColor.getHexString() : "#ffffff");
-        const isVis = this.matOverrides[entry.name]?.visible !== false;
-        const isRecolor = this.matOverrides[entry.name]?.recolor_texture !== false;
+        const label = this.prettyMatName(baseKey);
+        const curHex = this.matOverrides[primary.name]?.color || (primary.origColor ? "#" + primary.origColor.getHexString() : "#ffffff");
+        const isVis = this.matOverrides[primary.name]?.visible !== false;
+        const isRecolor = this.matOverrides[primary.name]?.recolor_texture !== false;
+        const hasOutline = entries.length > 1;
 
         card.innerHTML = `
           <div class="mat-card-head">
-            <span class="mat-card-name" title="${entry.name}">${label}</span>
+            <span class="mat-card-name" title="${primary.name}${hasOutline ? ' (+ Outline)' : ''}">${label}</span>
             <button class="btn-mini btn-vis ${isVis ? 'active' : ''}" title="Afficher / Masquer cette pièce">${isVis ? '👁️ ON' : '🙈 OFF'}</button>
           </div>
           <div class="mat-card-controls">
@@ -2307,27 +2513,27 @@
         btnPaint.addEventListener("click", () => {
           useRecolor = !useRecolor;
           btnPaint.classList.toggle("active", useRecolor);
-          if (this.matOverrides[entry.name]?.color) {
-            this.applyMaterialEdit(entry, { color: colorInput.value, recolor_texture: useRecolor });
+          if (this.matOverrides[primary.name]?.color) {
+            entries.forEach(en => this.applyMaterialEdit(en, { color: colorInput.value, recolor_texture: useRecolor }));
           }
         });
 
         colorInput.addEventListener("input", (e) => {
-          this.applyMaterialEdit(entry, { color: e.target.value, recolor_texture: useRecolor });
+          entries.forEach(en => this.applyMaterialEdit(en, { color: e.target.value, recolor_texture: useRecolor }));
         });
 
         btnVis.addEventListener("click", () => {
           const nextVis = !btnVis.classList.contains("active");
           btnVis.classList.toggle("active", nextVis);
           btnVis.textContent = nextVis ? "👁️ ON" : "🙈 OFF";
-          this.applyMaterialEdit(entry, { visible: nextVis });
+          entries.forEach(en => this.applyMaterialEdit(en, { visible: nextVis }));
         });
 
         btnReset.addEventListener("click", () => {
-          this.resetMaterialEntry(entry);
+          entries.forEach(en => this.resetMaterialEntry(en));
           btnVis.classList.add("active");
           btnVis.textContent = "👁️ ON";
-          colorInput.value = entry.origColor ? "#" + entry.origColor.getHexString() : "#ffffff";
+          colorInput.value = primary.origColor ? "#" + primary.origColor.getHexString() : "#ffffff";
           showToast(`Pièce réinitialisée : ${label}`);
         });
 
@@ -2337,35 +2543,40 @@
 
     computeBoneScales() {
       const m = this.morpho;
-      const out = {};
-      if (Math.abs(m.head - 1.0) > 0.005) out.head = [m.head, m.head, m.head];
-      if (Math.abs(m.shoulders - 1.0) > 0.005) {
-        out.leftShoulder = [m.shoulders, 1.0, 1.0];
-        out.rightShoulder = [m.shoulders, 1.0, 1.0];
-      }
-      if (Math.abs(m.chest - 1.0) > 0.005) {
-        out.chest = [m.chest, 1.0, m.chest];
-        out.upperChest = [m.chest, 1.0, m.chest];
-      }
-      if (Math.abs(m.waist - 1.0) > 0.005) {
-        out.spine = [m.waist, 1.0, m.waist];
-      }
-      if (Math.abs(m.hips - 1.0) > 0.005) {
-        out.hips = [m.hips, 1.0, m.hips];
-      }
-      if (Math.abs(m.arms - 1.0) > 0.005) {
-        out.leftUpperArm = [1.0, m.arms, m.arms];
-        out.rightUpperArm = [1.0, m.arms, m.arms];
-        out.leftLowerArm = [1.0, m.arms, m.arms];
-        out.rightLowerArm = [1.0, m.arms, m.arms];
-      }
-      if (Math.abs(m.legs - 1.0) > 0.005 || Math.abs(m.leglen - 1.0) > 0.005) {
-        out.leftUpperLeg = [m.legs, m.leglen, m.legs];
-        out.rightUpperLeg = [m.legs, m.leglen, m.legs];
-        out.leftLowerLeg = [m.legs, m.leglen, m.legs];
-        out.rightLowerLeg = [m.legs, m.leglen, m.legs];
-      }
-      return out;
+      const h = m.hips || 1.0;
+      const w = m.waist || 1.0;
+      const c = m.chest || 1.0;
+      const s = m.shoulders || 1.0;
+      const a = m.arms || 1.0;
+      const l = m.legs || 1.0;
+      const ll = m.leglen || 1.0;
+      const llRoot = Math.sqrt(ll);
+      const hd = m.head || 1.0;
+
+      // Isolation hiérarchique par compensation des os enfants directs :
+      // chaque curseur ne déforme QUE sa zone sans propager aux membres voisins.
+      return {
+        hips: [h, 1.0, h],
+        spine: [w / h, 1.0, w / h],
+        chest: [c / w, 1.0, c / w],
+        upperChest: [1.0, 1.0, 1.0],
+        neck: [1.0 / c, 1.0, 1.0 / c],
+        head: [hd, hd, hd],
+        leftShoulder: [s / c, 1.0, 1.0 / c],
+        rightShoulder: [s / c, 1.0, 1.0 / c],
+        leftUpperArm: [1.0 / s, a, a],
+        rightUpperArm: [1.0 / s, a, a],
+        leftLowerArm: [1.0, 1.0, 1.0],
+        rightLowerArm: [1.0, 1.0, 1.0],
+        leftHand: [1.0, 1.0 / a, 1.0 / a],
+        rightHand: [1.0, 1.0 / a, 1.0 / a],
+        leftUpperLeg: [l / h, llRoot, l / h],
+        rightUpperLeg: [l / h, llRoot, l / h],
+        leftLowerLeg: [1.0, llRoot, 1.0],
+        rightLowerLeg: [1.0, llRoot, 1.0],
+        leftFoot: [1.0 / l, 1.0 / ll, 1.0 / l],
+        rightFoot: [1.0 / l, 1.0 / ll, 1.0 / l],
+      };
     },
 
     applyMorphology() {
@@ -2409,6 +2620,217 @@
       });
     },
 
+    categorizeBodyMorph(name) {
+      const low = (name || "").toLowerCase();
+      if (low.includes("vaginal") || low.includes("dilate") || low.includes("canal") || low.includes("pelvic_depth") || low.includes("phallus_angle")) return "anatomy";
+      if (low.includes("throat") || low.includes("swallow") || low.includes("breathing") || low.includes("distend") || low.includes("belly") || low.includes("stomach_full") || low.includes("anal")) return "digestive";
+      if (low.includes("breast") || low.includes("nipple") || low.includes("bust")) return "breast";
+      if (low.includes("torso") || low.includes("waist") || low.includes("pectoral") || low.includes("dorsi") || low.includes("vshape")) return "torso";
+      if (low.includes("hip") || low.includes("buttock") || low.includes("glute") || low.includes("thigh")) return "hips_buttocks";
+      if (low.includes("stomach") || low.includes("pelvis") || low.includes("bulge") || low.includes("navel")) return "stomach_pelvis";
+      return "anatomy";
+    },
+
+    prettyBodyMorphLabel(name) {
+      const map = {
+        Body_Bust_Incr: "Poitrine · Volume +",
+        Body_Bust_Decr: "Poitrine · Volume −",
+        Body_BreastHeight_Up: "Poitrine · Hauteur +",
+        Body_BreastHeight_Down: "Poitrine · Hauteur −",
+        Body_BreastDist_Incr: "Poitrine · Écartement +",
+        Body_BreastDist_Decr: "Poitrine · Écartement −",
+        Body_BreastPoint_Incr: "Poitrine · Projection +",
+        Body_BreastPoint_Decr: "Poitrine · Projection −",
+        Body_BreastVolumeVert_Up: "Poitrine · Galbe haut",
+        Body_BreastVolumeVert_Down: "Poitrine · Galbe bas",
+        Body_NippleSize_Incr: "Aréole · Taille +",
+        Body_NippleSize_Decr: "Aréole · Taille −",
+        Body_NipplePoint_Incr: "Pointe · Relief +",
+        Body_Waist_Incr: "Taille · Élargir",
+        Body_Waist_Decr: "Taille · Affiner",
+        Body_TorsoDepth_Incr: "Torse · Profondeur +",
+        Body_TorsoPectoral_Incr: "Pectoraux · Relief +",
+        Body_TorsoVShape_Incr: "Torse · Forme V",
+        Body_TorsoDorsi_Incr: "Dorsaux · Relief +",
+        Body_Hips_Incr: "Hanches · Largeur +",
+        Body_Hips_Decr: "Hanches · Largeur −",
+        Body_HipsCirc_Incr: "Hanches · Tour +",
+        Body_HipsCirc_Decr: "Hanches · Tour −",
+        Body_Buttocks_Incr: "Fessiers · Volume +",
+        Body_Buttocks_Decr: "Fessiers · Volume −",
+        Body_Thighs_Incr: "Cuisses · Volume +",
+        Body_Thighs_Decr: "Cuisses · Volume −",
+        Body_Stomach_Incr: "Ventre · Volume +",
+        Body_StomachTone_Incr: "Ventre · Tonicité +",
+        Body_StomachTone_Decr: "Ventre · Tonicité −",
+        Body_StomachPregnant_Incr: "Ventre · Rond +",
+        Body_Pelvis_Curve_Incr: "Bassin · Courbe +",
+        Body_PelvisBulge_Incr: "Bassin · Galbe +",
+        Body_PelvisBulge_Decr: "Bassin · Galbe −",
+        Body_PelvisTone_Incr: "Bassin · Tonicité +",
+        Anat_Throat_Swallow: "Gorge · Déglutition",
+        Anat_Breathing_Chest: "Respiration · Poitrine",
+        Anat_Breathing_Belly: "Respiration · Ventre",
+        Anat_Stomach_Full: "Estomac · Remplissage",
+        Anat_Belly_Distend: "Ventre · Transit / Distension",
+        Anat_Pelvic_Relax: "Périnée · Relâchement",
+        Anat_Anal_Open: "Orifice anal · Corps",
+        Anat_Anal_Sphincter_Open: "Sphincter anal · Ouverture",
+        Anat_Anal_Dilate: "Anus · Dilatation",
+        Anat_Anal_Body_Dilate: "Périnée anal · Ouverture",
+        Anat_Vulva_Open: "Vulve · Ouverture",
+        Anat_Vulva_Swelling: "Vulve · Turgescence",
+        Anat_Vaginal_Dilate: "Vagin · Dilatation",
+        Anat_Canal_Depth: "Canal · Profondeur",
+        Anat_Pelvic_Depth_Bulge: "Bas-ventre · Pression",
+        Anat_Clit_Expose: "Clitoris · Exposition",
+        Anat_Phallus_Erect: "Phallus · Érection",
+        Anat_Phallus_Length: "Phallus · Longueur",
+        Anat_Phallus_Girth: "Phallus · Circonférence",
+        Anat_Phallus_Angle_Up: "Phallus · Angle haut",
+        Anat_Phallus_Angle_Down: "Phallus · Angle bas",
+        Anat_Scrotum_Hang: "Scrotum · Relâchement",
+      };
+      if (map[name]) return map[name];
+      return (name || "").replace(/^(Body_|Anat_)/, "").replace(/_/g, " · ");
+    },
+
+    collectBodyMorphs() {
+      const seen = new Set();
+      if (vrmInst && vrmInst.vrm && vrmInst.vrm.scene) {
+        vrmInst.vrm.scene.traverse((obj) => {
+          if (!obj.isMesh || !obj.morphTargetDictionary) return;
+          for (const k of Object.keys(obj.morphTargetDictionary)) {
+            if (k.startsWith("Body_") || k.startsWith("Anat_")) seen.add(k);
+          }
+        });
+      }
+      this.availableBodyMorphs = Array.from(seen).sort();
+      const physioBar = document.getElementById("physio-live-bar");
+      if (physioBar) {
+        physioBar.style.display = this.availableBodyMorphs.some(n => n.startsWith("Anat_")) ? "block" : "none";
+      }
+    },
+
+    applyBodyMorphs() {
+      if (!vrmInst || !vrmInst.vrm || !vrmInst.vrm.scene) return;
+      const live = (typeof PhysioLive !== "undefined" && PhysioLive.liveMorphs) ? PhysioLive.liveMorphs : {};
+      vrmInst.vrm.scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.morphTargetDictionary || !obj.morphTargetInfluences) return;
+        for (const morphName of this.availableBodyMorphs) {
+          const idx = obj.morphTargetDictionary[morphName];
+          if (idx !== undefined) {
+            const mVal = Number(this.bodyMorphs[morphName] || 0);
+            const lVal = Number(live[morphName] || 0);
+            const val = (morphName === "Anat_Breathing_Chest" || morphName === "Anat_Breathing_Belly")
+              ? (mVal + lVal)
+              : Math.max(mVal, lVal);
+            obj.morphTargetInfluences[idx] = Math.max(0, Math.min(1, val));
+          }
+        }
+      });
+    },
+
+    resetBodyMorphs() {
+      this.bodyMorphs = {};
+      document.querySelectorAll(".body-morph-slider").forEach(sl => {
+        sl.value = "0.00";
+        const valEl = sl.closest(".slider-row")?.querySelector(".val");
+        if (valEl) valEl.textContent = "0.00";
+      });
+      this.applyBodyMorphs();
+    },
+
+    renderBodyMorphsUI() {
+      const container = document.getElementById("body-morphs-list");
+      if (!container) return;
+      if (!this.availableBodyMorphs.length) {
+        container.innerHTML = `<div style="font-size:10.5px; line-height:1.4; color:var(--text-muted); padding:6px 8px; border:1px solid rgba(148,163,184,0.2); border-radius:6px; background:rgba(15,23,42,0.45);">Aucun shape key <code>Body_*</code> sur ce modèle. Utilisez une base <b>*_StudioHD.vrm</b> ou l'outil <b>Upgrade StudioHD</b> (Usine Blender).</div>`;
+        return;
+      }
+
+      const catLabels = {
+        breast: "Poitrine",
+        torso: "Torse & Taille",
+        hips_buttocks: "Hanches, Fessiers & Cuisses",
+        stomach_pelvis: "Ventre & Bassin",
+        digestive: "Digestion & Respiration",
+        anatomy: "Anatomie Génitale & Pelvienne",
+      };
+      const grouped = { breast: [], torso: [], hips_buttocks: [], stomach_pelvis: [], digestive: [], anatomy: [] };
+      for (const name of this.availableBodyMorphs) {
+        const c = this.categorizeBodyMorph(name);
+        (grouped[c] || grouped.anatomy).push(name);
+      }
+
+      container.innerHTML = "";
+      for (const [catKey, items] of Object.entries(grouped)) {
+        if (!items.length) continue;
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--cyan); margin:8px 0 4px;";
+        hdr.textContent = catLabels[catKey] || catKey;
+        container.appendChild(hdr);
+
+        for (const morphName of items) {
+          const curVal = Math.max(0, Math.min(1, Number(this.bodyMorphs[morphName] || 0)));
+          const row = document.createElement("div");
+          row.className = "slider-row";
+          row.innerHTML = `
+            <div class="slider-header">
+              <span class="name" title="${morphName}">${this.prettyBodyMorphLabel(morphName)}</span>
+              <span class="val">${curVal.toFixed(2)}</span>
+            </div>
+            <input type="range" class="slider-input body-morph-slider" data-body-morph="${morphName}" min="0" max="1" step="0.02" value="${curVal.toFixed(2)}">
+          `;
+          const sl = row.querySelector("input");
+          const valEl = row.querySelector(".val");
+          sl.addEventListener("input", () => {
+            const v = parseFloat(sl.value) || 0;
+            this.bodyMorphs[morphName] = v;
+            valEl.textContent = v.toFixed(2);
+            this.applyBodyMorphs();
+          });
+          container.appendChild(row);
+        }
+      }
+    },
+
+    applySkinFinish(presetId) {
+      const presets = {
+        realistic_warm: { rough: 0.44, metal: 0.0, tint: "#fff1e6", shade: "#d99d87" },
+        soft_porcelain: { rough: 0.38, metal: 0.0, tint: "#fff7f5", shade: "#e6bcc0" },
+        bronze_sun:     { rough: 0.36, metal: 0.04, tint: "#f6d7b8", shade: "#be7d58" },
+        studio_matte:   { rough: 0.65, metal: 0.0, tint: "#ffffff", shade: "#b8a8a4" },
+        glossy_wet:     { rough: 0.16, metal: 0.08, tint: "#fff5f0", shade: "#cf9482" },
+      };
+      this.skinFinish = presetId || "default";
+      document.querySelectorAll(".skin-finish-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-finish") === this.skinFinish);
+      });
+
+      const skinMats = this.materials.filter(e => e.category === "skin");
+      const cfg = presets[this.skinFinish];
+      for (const entry of skinMats) {
+        const m = entry.mat;
+        if (!cfg) {
+          if (entry.origRoughness !== null && m.roughness !== undefined) m.roughness = entry.origRoughness;
+          if (entry.origMetalness !== null && m.metalness !== undefined) m.metalness = entry.origMetalness;
+          if (!this.matOverrides[entry.name]?.color) {
+            if (entry.origColor && m.color) m.color.copy(entry.origColor);
+            if (entry.origShade && m.shadeColor) m.shadeColor.copy(entry.origShade);
+          }
+        } else {
+          if (m.roughness !== undefined) m.roughness = cfg.rough;
+          if (m.metalness !== undefined) m.metalness = cfg.metal;
+          if (!this.matOverrides[entry.name]?.color) {
+            if (m.color) m.color.set(cfg.tint);
+            if (m.shadeColor) m.shadeColor.set(cfg.shade);
+          }
+        }
+        m.needsUpdate = true;
+      }
+    },
+
     resetAllMorphology() {
       Object.keys(this.morpho).forEach(k => { this.morpho[k] = 1.0; });
       document.querySelectorAll(".morpho-slider").forEach(sl => {
@@ -2420,10 +2842,141 @@
       this.applyMorphology();
     },
 
+    isBodyOnlySkinEntry(entry) {
+      if (!entry || entry.category !== "skin") return false;
+      const n = (entry.name || "").toLowerCase();
+      return !n.includes("face") && !n.includes("outline") && !n.includes("head");
+    },
+
+    sampleFaceSkinHex() {
+      const faceEntry = this.materials.find(e => {
+        const n = (e.name || "").toLowerCase();
+        return !n.includes("outline") && ((n.includes("face") && n.includes("skin")) || n.includes("face_00_skin"));
+      });
+      if (faceEntry && this.matOverrides[faceEntry.name]?.color) {
+        return this.matOverrides[faceEntry.name].color;
+      }
+      if (faceEntry && faceEntry.origMap && faceEntry.origMap.image) {
+        try {
+          const img = faceEntry.origMap.image;
+          const c = document.createElement("canvas");
+          c.width = 64;
+          c.height = 64;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, 64, 64);
+          const data = ctx.getImageData(0, 0, 64, 64).data;
+          const samples = [];
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 200) continue;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            samples.push({ r, g, b, lum });
+          }
+          if (samples.length >= 16) {
+            samples.sort((a, b) => a.lum - b.lum);
+            const hi = samples.slice(Math.floor(samples.length * 0.5));
+            const rs = hi.map(s => s.r).sort((a, b) => a - b);
+            const gs = hi.map(s => s.g).sort((a, b) => a - b);
+            const bs = hi.map(s => s.b).sort((a, b) => a - b);
+            const mid = Math.floor(hi.length * 0.5);
+            const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+            return `#${toHex(rs[mid])}${toHex(gs[mid])}${toHex(bs[mid])}`;
+          }
+        } catch (_) {}
+      }
+      const skinPicker = document.getElementById("color-skin");
+      if (skinPicker && skinPicker.value && this.materials.some(e => e.category === "skin" && this.matOverrides[e.name]?.color)) {
+        return skinPicker.value;
+      }
+      return "#f5dfd3";
+    },
+
+    makeUniformSkinTexture(hexColor) {
+      if (!window.THREE) return null;
+      const clean = (hexColor || "#f5dfd3").replace("#", "");
+      const br = parseInt(clean.slice(0, 2), 16) || 245;
+      const bg = parseInt(clean.slice(2, 4), 16) || 223;
+      const bb = parseInt(clean.slice(4, 6), 16) || 211;
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      const imgData = ctx.createImageData(256, 256);
+      const d = imgData.data;
+      let seed = 1337;
+      for (let i = 0; i < d.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const grain = ((seed >>> 24) & 3) - 1; // -1..+2 micro-grain discret
+        d[i] = Math.max(0, Math.min(255, br + grain));
+        d[i + 1] = Math.max(0, Math.min(255, bg + grain));
+        d[i + 2] = Math.max(0, Math.min(255, bb + grain));
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      const tex = new window.THREE.CanvasTexture(canvas);
+      tex.colorSpace = window.THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    },
+
+    applyUniformBodySkin(enabled, customHex = null) {
+      this.uniformBodySkin = !!enabled;
+      const chk = document.getElementById("chk-uniform-body-skin");
+      if (chk) chk.checked = this.uniformBodySkin;
+      const btnUni = document.getElementById("btn-outfit-uniform-skin");
+      if (btnUni) {
+        btnUni.classList.toggle("active", this.uniformBodySkin);
+        btnUni.textContent = `🧴 Peau corps unie : ${this.uniformBodySkin ? "ON" : "OFF"}`;
+      }
+
+      const targets = this.materials.filter(e => this.isBodyOnlySkinEntry(e));
+      if (!targets.length) return;
+      const THREE = window.THREE;
+
+      if (this.uniformBodySkin) {
+        const hex = customHex || this.sampleFaceSkinHex();
+        if (this.uniformSkinTex) {
+          try { this.uniformSkinTex.dispose(); } catch (_) {}
+        }
+        const tex = this.makeUniformSkinTexture(hex);
+        this.uniformSkinTex = tex;
+        for (const entry of targets) {
+          const m = entry.mat;
+          if (tex) {
+            m.map = tex;
+            if (m.shadeMultiplyTexture !== undefined) m.shadeMultiplyTexture = tex;
+          }
+          m.transparent = false;
+          if (m.alphaTest !== undefined) m.alphaTest = 0;
+          if (m.color) m.color.setHex(0xffffff);
+          if (m.shadeColor && THREE) m.shadeColor.copy(new THREE.Color(hex).multiplyScalar(0.84));
+          m.needsUpdate = true;
+        }
+      } else {
+        for (const entry of targets) {
+          const m = entry.mat;
+          m.map = entry.origMap;
+          if (m.shadeMultiplyTexture !== undefined) m.shadeMultiplyTexture = entry.origShadeTex;
+          m.transparent = entry.origTransparent;
+          if (m.alphaTest !== undefined) m.alphaTest = entry.origAlphaTest || 0;
+          if (entry.origColor && m.color) m.color.copy(entry.origColor);
+          if (entry.origShade && m.shadeColor) m.shadeColor.copy(entry.origShade);
+          if (this.matOverrides[entry.name]?.color) {
+            this.applyMaterialEdit(entry, { color: this.matOverrides[entry.name].color, recolor_texture: !!this.matOverrides[entry.name].recolor_texture });
+          } else {
+            m.needsUpdate = true;
+          }
+        }
+      }
+    },
+
     exportCustomizationState() {
       return {
         morpho: { ...this.morpho },
         facialMorphs: { ...this.facialMorphs },
+        bodyMorphs: { ...this.bodyMorphs },
+        skinFinish: this.skinFinish,
+        uniformBodySkin: !!this.uniformBodySkin,
         materials_override: JSON.parse(JSON.stringify(this.matOverrides)),
       };
     },
@@ -2445,6 +2998,17 @@
       if (custom.facialMorphs) {
         Object.assign(this.facialMorphs, custom.facialMorphs);
         this.applyFacialMorphs();
+      }
+      if (custom.bodyMorphs && typeof custom.bodyMorphs === "object") {
+        this.bodyMorphs = { ...custom.bodyMorphs };
+        this.renderBodyMorphsUI();
+        this.applyBodyMorphs();
+      }
+      if (custom.skinFinish) {
+        this.applySkinFinish(custom.skinFinish);
+      }
+      if (custom.uniformBodySkin !== undefined) {
+        this.applyUniformBodySkin(!!custom.uniformBodySkin);
       }
       if (custom.materials_override) {
         for (const [mName, ov] of Object.entries(custom.materials_override)) {
@@ -2545,12 +3109,366 @@
     showToast("Proportions corporelles réinitialisées");
   });
 
+  document.getElementById("btn-reset-body-morphs")?.addEventListener("click", () => {
+    VrmEditor.resetBodyMorphs();
+    showToast("Shape keys Body_* / Anat_* réinitialisés");
+  });
+
+  // Simulation Physiologique, Digestive & Orifices Interactifs Live (requestAnimationFrame)
+  // Sépare strictement `VrmEditor.bodyMorphs` (curseurs manuels) de `PhysioLive.liveMorphs` (effets live).
+  const PhysioLive = {
+    breathing: true,
+    stomach: 0,
+    bowel: 0,
+    swallowT: 0,
+    elimT: 0,
+    lastTs: 0,
+    phase: 0,
+    rhythmPhase: 0,
+    demoActive: false,
+    orificeTarget: "none",
+    arousal: 0,
+    depth: 0,
+    bpm: 0,
+    probeEnabled: false,
+    probeMesh: null,
+    liveMorphs: {},
+    setLive(name, val) {
+      if (val > 0.0005) this.liveMorphs[name] = Math.max(0, Math.min(1, val));
+      else delete this.liveMorphs[name];
+    },
+    ensureProbe() {
+      if (!vrmInst || !vrmInst.scene || !window.THREE) return null;
+      if (this.probeMesh && this.probeMesh.parent === vrmInst.scene) return this.probeMesh;
+      this.disposeProbe();
+      const THREE = window.THREE;
+      const g = new THREE.Group();
+      g.name = "OrificeTestProbe3D";
+      const rad = 0.0145;
+      const bodyLen = 0.14;
+      const makeUnit = (name) => {
+        const u = new THREE.Group();
+        u.name = name;
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xe879a9,
+          roughness: 0.28,
+          metalness: 0.04,
+          transparent: false,
+          depthWrite: true,
+        });
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.92, bodyLen, 20), mat);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(rad, 20, 14), mat);
+        tip.position.y = bodyLen * 0.5;
+        const base = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.96, 20, 14), mat);
+        base.position.y = -bodyLen * 0.5;
+        u.add(cyl, tip, base);
+        u.visible = false;
+        return u;
+      };
+      const probeVag = makeUnit("ProbeVaginal");
+      const probeAnal = makeUnit("ProbeAnal");
+      g.add(probeVag, probeAnal);
+      g.userData = { probeVag, probeAnal, halfLen: bodyLen * 0.5 + rad };
+      g.visible = false;
+      vrmInst.scene.add(g);
+      this.probeMesh = g;
+      return g;
+    },
+    disposeProbe() {
+      if (!this.probeMesh) return;
+      try {
+        if (this.probeMesh.parent) this.probeMesh.parent.remove(this.probeMesh);
+        const mats = new Set();
+        this.probeMesh.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) mats.add(o.material);
+        });
+        mats.forEach((m) => m.dispose());
+      } catch (_) {}
+      this.probeMesh = null;
+    },
+    onAvatarChanged() {
+      this.disposeProbe();
+      this.liveMorphs = {};
+      if (this.probeEnabled) this.ensureProbe();
+    },
+    updateProbeAndContact(effectiveDepth) {
+      if (!this.probeEnabled) {
+        if (this.probeMesh) this.probeMesh.visible = false;
+        return 0;
+      }
+      const probe = this.ensureProbe();
+      if (!probe || !vrmInst || !vrmInst.vrm || !vrmInst.vrm.scene || !window.THREE) return 0;
+      const THREE = window.THREE;
+      const sceneRoot = vrmInst.vrm.scene;
+      sceneRoot.updateMatrixWorld(true);
+      const hum = vrmInst.vrm.humanoid;
+      const hips = hum?.getNormalizedBoneNode?.("hips") || hum?.getRawBoneNode?.("hips");
+      const hipsPos = new THREE.Vector3(0, 0.80, 0);
+      if (hips) hips.getWorldPosition(hipsPos);
+
+      const { probeVag, probeAnal, halfLen } = probe.userData;
+      const target = this.orificeTarget;
+      const showVag = target === "vaginal" || target === "both" || target === "none";
+      const showAnal = target === "anal" || target === "both";
+      const pen = -0.045 + Math.max(0, Math.min(1, effectiveDepth)) * 0.150;
+
+      const placeUnit = (unit, boneName, fallbackOff, rotX) => {
+        const bone = sceneRoot.getObjectByName(boneName);
+        const anchorPt = new THREE.Vector3();
+        if (bone) {
+          bone.updateWorldMatrix(true, false);
+          bone.getWorldPosition(anchorPt);
+        } else {
+          anchorPt.copy(hipsPos).add(fallbackOff);
+        }
+        const rot = new THREE.Euler(rotX, 0, 0);
+        const axis = new THREE.Vector3(0, 1, 0).applyEuler(rot).normalize();
+        const tipPos = anchorPt.clone().addScaledVector(axis, pen);
+        const centerPos = tipPos.clone().addScaledVector(axis, -halfLen);
+        unit.visible = true;
+        unit.rotation.copy(rot);
+        unit.position.copy(centerPos);
+        const signedPen = tipPos.clone().sub(anchorPt).dot(axis);
+        return Math.max(0, Math.min(1, (signedPen + 0.03) / 0.105));
+      };
+
+      probe.visible = true;
+      let maxProx = 0;
+      if (showVag) {
+        maxProx = Math.max(maxProx, placeUnit(probeVag, "vaginal_canal", new THREE.Vector3(0, -0.095, 0.025), -0.12));
+      } else {
+        probeVag.visible = false;
+      }
+      if (showAnal) {
+        maxProx = Math.max(maxProx, placeUnit(probeAnal, "anal_sphincter", new THREE.Vector3(0, -0.090, -0.028), 0.22));
+      } else {
+        probeAnal.visible = false;
+      }
+      return maxProx;
+    },
+    applyOrificeState(dt) {
+      const target = this.orificeTarget;
+      const activeDepthBase = (target === "none" && !this.probeEnabled) ? 0 : this.depth;
+      let effDepth = activeDepthBase;
+      if (this.bpm > 0 && activeDepthBase > 0.001) {
+        this.rhythmPhase = (this.rhythmPhase + dt * (this.bpm / 60.0) * Math.PI * 2) % (Math.PI * 2);
+        const w = 0.5 - 0.5 * Math.cos(this.rhythmPhase);
+        effDepth = activeDepthBase * (0.25 + 0.75 * w);
+      } else {
+        this.rhythmPhase = 0;
+      }
+      const probeProx = this.updateProbeAndContact(effDepth);
+      const finalDepth = this.probeEnabled ? Math.max(effDepth, probeProx) : effDepth;
+
+      const useVag = (target === "vaginal" || target === "both") || (this.probeEnabled && target === "none");
+      const useAnal = (target === "anal" || target === "both");
+
+      // Arousal / réponse génitale
+      this.setLive("Anat_Vulva_Swelling", this.arousal);
+      this.setLive("Anat_Clit_Expose", this.arousal * 0.9);
+      this.setLive("Anat_Phallus_Erect", this.arousal);
+      this.setLive("Anat_Phallus_Length", this.arousal * 0.55);
+      this.setLive("Anat_Phallus_Girth", this.arousal * 0.45);
+
+      // Micro-expression faciale légère sous arousal sans écraser les sliders visage manuels
+      if (vrmInst && vrmInst.vrm && vrmInst.vrm.scene && (this.arousal > 0.02 || this._hadArousalFace)) {
+        const mO = Math.max(Number(VrmEditor.facialMorphs.Fcl_MTH_O || 0), this.arousal * 0.22);
+        this._hadArousalFace = this.arousal > 0.02;
+        vrmInst.vrm.scene.traverse((obj) => {
+          if (!obj.isMesh || !obj.morphTargetDictionary || !obj.morphTargetInfluences) return;
+          const idx = obj.morphTargetDictionary.Fcl_MTH_O;
+          if (idx !== undefined) obj.morphTargetInfluences[idx] = mO;
+        });
+      }
+
+      // Dilatation & profondeur vaginales
+      this.setLive("Anat_Vaginal_Dilate", useVag ? finalDepth : 0);
+      this.setLive("Anat_Vulva_Open", useVag ? Math.max(finalDepth, this.arousal * 0.45) : (this.arousal * 0.45));
+      this.setLive("Anat_Canal_Depth", (useVag || useAnal) ? finalDepth * 0.95 : 0);
+      this.setLive("Anat_Pelvic_Depth_Bulge", (useVag || useAnal) ? finalDepth * 0.85 : 0);
+
+      // Dilatation & ouverture anales (combinées à une éventuelle vidange)
+      const elimAnal = this.liveMorphs._elimAnal || 0;
+      const analVal = Math.max(useAnal ? finalDepth : 0, elimAnal);
+      this.setLive("Anat_Anal_Dilate", useAnal ? finalDepth : 0);
+      this.setLive("Anat_Anal_Body_Dilate", useAnal ? finalDepth * 0.95 : 0);
+      this.setLive("Anat_Anal_Sphincter_Open", analVal);
+      this.setLive("Anat_Anal_Open", analVal);
+      this.setLive("Anat_Pelvic_Relax", Math.max((useVag || useAnal) ? finalDepth * 0.7 : 0, elimAnal * 0.65));
+      return true;
+    },
+    tick(ts) {
+      const dt = this.lastTs ? Math.min(0.1, (ts - this.lastTs) / 1000) : 0.016;
+      this.lastTs = ts;
+      if (VrmEditor.availableBodyMorphs.some(n => n.startsWith("Anat_")) && !this.demoActive) {
+        if (this.breathing) {
+          const rateBoost = 1.0 + this.arousal * 0.65 + (this.bpm > 0 ? Math.min(0.8, this.bpm / 140.0) : 0);
+          this.phase = (this.phase + dt * 0.24 * rateBoost * Math.PI * 2) % (Math.PI * 2);
+          const w = 0.5 - 0.5 * Math.cos(this.phase);
+          this.setLive("Anat_Breathing_Chest", w * (0.45 + 0.20 * this.arousal));
+          this.setLive("Anat_Breathing_Belly", w * (0.35 + 0.15 * this.arousal));
+        } else {
+          this.setLive("Anat_Breathing_Chest", 0);
+          this.setLive("Anat_Breathing_Belly", 0);
+        }
+        if (this.swallowT > 0) {
+          const p = 1 - this.swallowT / 1.2;
+          this.setLive("Anat_Throat_Swallow", Math.max(0, Math.sin(p * Math.PI)));
+          this.swallowT = Math.max(0, this.swallowT - dt);
+        } else {
+          this.setLive("Anat_Throat_Swallow", 0);
+        }
+        if (this.stomach > 0) {
+          const tr = Math.min(this.stomach, 0.08 * dt);
+          this.stomach -= tr;
+          this.bowel = Math.min(1, this.bowel + tr * 0.92);
+        }
+        this.setLive("Anat_Stomach_Full", this.stomach);
+        this.setLive("Anat_Belly_Distend", this.bowel);
+        if (this.elimT > 0) {
+          const ep = 1 - this.elimT / 2.5;
+          const ew = Math.max(0, Math.sin(ep * Math.PI));
+          this.bowel = Math.max(0, this.bowel - dt * 0.5);
+          this.setLive("Anat_Belly_Distend", this.bowel);
+          this.liveMorphs._elimAnal = ew * 0.95;
+          this.elimT = Math.max(0, this.elimT - dt);
+        } else {
+          delete this.liveMorphs._elimAnal;
+        }
+        this.applyOrificeState(dt);
+        VrmEditor.applyBodyMorphs();
+      }
+      requestAnimationFrame((t) => this.tick(t));
+    },
+  };
+  document.getElementById("chk-physio-breathing")?.addEventListener("change", (e) => {
+    PhysioLive.breathing = !!e.target.checked;
+  });
+  document.getElementById("btn-physio-ingest")?.addEventListener("click", () => {
+    PhysioLive.swallowT = 1.2;
+    PhysioLive.stomach = Math.min(1, PhysioLive.stomach + 0.35);
+    showToast("🍎 Déglutition & remplissage estomac lancés");
+  });
+  document.getElementById("btn-physio-eliminate")?.addEventListener("click", () => {
+    PhysioLive.elimT = 2.5;
+    showToast("💨 Vidange digestive lancée");
+  });
+  document.getElementById("sel-orifice-target")?.addEventListener("change", (e) => {
+    PhysioLive.orificeTarget = e.target.value || "none";
+  });
+  document.getElementById("sl-orifice-arousal")?.addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value) || 0;
+    PhysioLive.arousal = v;
+    const lb = document.getElementById("val-orifice-arousal");
+    if (lb) lb.textContent = v.toFixed(2);
+  });
+  document.getElementById("sl-orifice-depth")?.addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value) || 0;
+    PhysioLive.depth = v;
+    const lb = document.getElementById("val-orifice-depth");
+    if (lb) lb.textContent = v.toFixed(2);
+  });
+  document.getElementById("sl-orifice-bpm")?.addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value) || 0;
+    PhysioLive.bpm = v;
+    const lb = document.getElementById("val-orifice-bpm");
+    if (lb) lb.textContent = String(Math.round(v));
+  });
+  document.getElementById("chk-orifice-probe")?.addEventListener("change", (e) => {
+    PhysioLive.probeEnabled = !!e.target.checked;
+    if (PhysioLive.probeEnabled) {
+      PhysioLive.ensureProbe();
+      showToast("🎯 Sonde 3D active — règle Profondeur/Dilatation");
+    } else if (PhysioLive.probeMesh) {
+      PhysioLive.probeMesh.visible = false;
+    }
+  });
+  let physioDemoTimer = null;
+  document.getElementById("btn-physio-demo")?.addEventListener("click", () => {
+    if (physioDemoTimer) { clearInterval(physioDemoTimer); physioDemoTimer = null; }
+    const avail = VrmEditor.availableBodyMorphs || [];
+    PhysioLive.demoActive = true;
+    PhysioLive.liveMorphs = {};
+    const setSliderVisual = (name, val) => {
+      const sl = document.querySelector(`input[data-body-morph="${name}"]`);
+      if (sl) {
+        sl.value = val.toFixed(2);
+        const lb = sl.closest(".slider-row")?.querySelector(".val");
+        if (lb) lb.textContent = val.toFixed(2);
+      }
+    };
+    const setAnat = (name, val) => {
+      if (!avail.includes(name)) return;
+      PhysioLive.setLive(name, val);
+      setSliderVisual(name, val);
+    };
+    const steps = [
+      { t: 0, msg: "1/5 Déglutition gorge", fn: () => { setAnat("Anat_Throat_Swallow", 0.9); setAnat("Anat_Stomach_Full", 0.2); } },
+      { t: 1200, msg: "2/5 Remplissage estomac", fn: () => { setAnat("Anat_Throat_Swallow", 0.0); setAnat("Anat_Stomach_Full", 0.85); } },
+      { t: 2400, msg: "3/5 Transfert ventre", fn: () => { setAnat("Anat_Stomach_Full", 0.35); setAnat("Anat_Belly_Distend", 0.8); } },
+      { t: 3600, msg: "4/5 Réponse génitale", fn: () => { setAnat("Anat_Vulva_Open", 0.8); setAnat("Anat_Vulva_Swelling", 0.8); setAnat("Anat_Vaginal_Dilate", 0.85); setAnat("Anat_Phallus_Erect", 0.85); } },
+      { t: 4800, msg: "5/5 Vidange & dilatation anale", fn: () => { setAnat("Anat_Belly_Distend", 0.1); setAnat("Anat_Anal_Open", 0.9); setAnat("Anat_Anal_Sphincter_Open", 0.9); setAnat("Anat_Anal_Dilate", 0.85); setAnat("Anat_Anal_Body_Dilate", 0.85); setAnat("Anat_Pelvic_Relax", 0.8); } },
+      { t: 6000, msg: "✅ Cycle test terminé (retour sliders)", fn: () => {
+        PhysioLive.liveMorphs = {};
+        PhysioLive.demoActive = false;
+        avail.filter(n => n.startsWith("Anat_")).forEach(n => setSliderVisual(n, Number(VrmEditor.bodyMorphs[n] || 0)));
+      } },
+    ];
+    const t0 = performance.now();
+    let idx = 0;
+    showToast("🧪 " + steps[0].msg);
+    steps[0].fn();
+    VrmEditor.applyBodyMorphs();
+    idx = 1;
+    physioDemoTimer = setInterval(() => {
+      const elapsed = performance.now() - t0;
+      if (idx < steps.length && elapsed >= steps[idx].t) {
+        steps[idx].fn();
+        VrmEditor.applyBodyMorphs();
+        showToast("🧪 " + steps[idx].msg);
+        idx++;
+        if (idx >= steps.length) { clearInterval(physioDemoTimer); physioDemoTimer = null; }
+      }
+    }, 80);
+  });
+  document.getElementById("btn-cam-pelvis")?.addEventListener("click", () => {
+    OrbitCam.lookY = 0.85;
+    OrbitCam.dist = 0.85;
+    OrbitCam.elevation = 0.02;
+    OrbitCam.apply();
+    showToast("🔍 Zoom bassin");
+  });
+  document.getElementById("btn-cam-perineum")?.addEventListener("click", () => {
+    OrbitCam.lookY = 0.80;
+    OrbitCam.dist = 0.65;
+    OrbitCam.elevation = -0.55;
+    OrbitCam.apply();
+    showToast("🔍 Vue dessous / périnée");
+  });
+  requestAnimationFrame((t) => PhysioLive.tick(t));
+
+  document.querySelectorAll(".skin-finish-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const fid = btn.getAttribute("data-finish") || "default";
+      VrmEditor.applySkinFinish(fid);
+      showToast(`Finition peau : ${btn.textContent.trim()}`);
+    });
+  });
+
   // Peau
   const applySkin = (hex) => {
     document.getElementById("color-skin").value = hex;
     const recolor = document.getElementById("chk-vroid-recolor-skin").checked;
     VrmEditor.applyCategoryColor("skin", hex, recolor);
+    if (VrmEditor.uniformBodySkin) {
+      VrmEditor.applyUniformBodySkin(true, hex);
+    }
   };
+  document.getElementById("chk-uniform-body-skin")?.addEventListener("change", (e) => {
+    VrmEditor.applyUniformBodySkin(!!e.target.checked);
+    showToast(e.target.checked ? "Peau corps unie activée (teinte visage)" : "Texture corps d'origine restaurée");
+  });
   document.querySelectorAll("#skin-swatches .swatch").forEach(sw => {
     sw.addEventListener("click", () => {
       document.querySelectorAll("#skin-swatches .swatch").forEach(s => s.classList.remove("active"));
@@ -2560,6 +3478,7 @@
   });
   document.getElementById("color-skin").addEventListener("input", (e) => applySkin(e.target.value));
   document.getElementById("btn-reset-skin").addEventListener("click", () => {
+    VrmEditor.applyUniformBodySkin(false);
     VrmEditor.resetCategory("skin");
     showToast("Teint de peau d'origine restauré");
   });
@@ -2686,6 +3605,20 @@
           rfSwap.appendChild(opt);
         });
         if (models.includes(prevSw)) rfSwap.value = prevSw;
+      }
+      const uaSrc = document.getElementById("ua-source-model");
+      if (uaSrc) {
+        const prevUa = uaSrc.value;
+        uaSrc.innerHTML = "";
+        models.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          uaSrc.appendChild(opt);
+        });
+        if (models.includes(prevUa)) uaSrc.value = prevUa;
+        else if (models.includes("Compagnon.vrm")) uaSrc.value = "Compagnon.vrm";
+        else if (models.includes(prevVal)) uaSrc.value = prevVal;
       }
     } catch (_) {}
   }
@@ -3232,6 +4165,60 @@
     } finally {
       btn.disabled = false;
       btn.innerHTML = "<span>🧩</span> Lancer le Remix / Kitbash dans Blender";
+    }
+  });
+
+  document.getElementById("btn-ua-run")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btn-ua-run");
+    const srcModel = document.getElementById("ua-source-model")?.value || "";
+    if (!srcModel) {
+      showToast("Choisis un modèle .vrm source !");
+      return;
+    }
+    const baseStem = srcModel.replace(/\.vrm$/i, "").replace(/_hd$/i, "");
+    const outName = document.getElementById("ua-name")?.value.trim() || `${baseStem}_StudioHD`;
+    btn.disabled = true;
+    btn.textContent = "⏳ Upgrade StudioHD dans Blender...";
+    showToast(`⏳ Upgrade anatomique de ${srcModel}...`);
+    try {
+      const res = await fetch("/api/blender/upgrade_vrm_anatomy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_vrm: srcModel,
+          name: outName,
+          is_male: !!document.getElementById("ua-is-male")?.checked,
+          add_pelvic_chain: !!document.getElementById("ua-pelvic-chain")?.checked,
+          add_breast_if_missing: true,
+          add_body_morphs: !!document.getElementById("ua-body-morphs")?.checked,
+          normalize_front: true,
+          clean_underwear: !!document.getElementById("ua-clean-underwear")?.checked,
+          uniform_body_skin: !!document.getElementById("ua-uniform-body-skin")?.checked,
+          functional_anatomy: !!document.getElementById("ua-functional-anatomy")?.checked,
+          enhance_skin_pbr: !!document.getElementById("ua-enhance-skin-pbr")?.checked,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        showFactoryResult({
+          ...data,
+          vrm_size_mb: data.vrm_size_mb ?? "?",
+          triangles: data.triangles ?? "?",
+        });
+        await refreshModelsFromAPI(data.vrm_filename);
+        VrmEditor.resetAllMorphology();
+        loadAvatar(data.vrm_filename, "full");
+        refreshVrmMetaBadge(data.vrm_filename);
+        showToast(`✅ ${data.vrm_filename} prêt (${(data.added_body_morphs || []).length} morphs Body_*) !`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(`❌ Erreur Upgrade : ${err.detail || res.status}`);
+      }
+    } catch (_) {
+      showToast("❌ Erreur réseau Upgrade StudioHD");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "<span>🧬</span> Lancer l'Upgrade StudioHD dans Blender";
     }
   });
 

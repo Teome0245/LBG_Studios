@@ -16,8 +16,11 @@ class AvatarHandle:
 	var rest_foot_basis_l: Basis = Basis.IDENTITY
 	var rest_foot_basis_r: Basis = Basis.IDENTITY
 	var face_meshes: Array[MeshInstance3D] = []
+	var morph_meshes: Array[MeshInstance3D] = []
 	var hair_materials: Array[StandardMaterial3D] = []
 	var body_materials: Array[StandardMaterial3D] = []
+	var skin_materials: Array[StandardMaterial3D] = []
+	var skin_surface_targets: Array[Dictionary] = []
 	var mic_node: Node3D = null
 	var filename: String = ""
 	var is_vrm0_flipped: bool = false
@@ -191,6 +194,7 @@ static func _build_handle(scene_root: Node, filename: String) -> AvatarHandle:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0:
 			h.face_meshes.append(mi)
+			h.morph_meshes.append(mi)
 		var m_low := mi.name.to_lower()
 		if mi.mesh != null:
 			for surf in range(mi.mesh.get_surface_count()):
@@ -217,6 +221,39 @@ static func _build_handle(scene_root: Node, filename: String) -> AvatarHandle:
 							dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 							dup.alpha_scissor_threshold = 0.35
 					mi.set_surface_override_material(surf, dup)
+					var is_skin_surf: bool = (
+						mat_low.contains("skin")
+						or mat_low.contains("body_00")
+						or mat_low.contains("m_body")
+						or mat_low.contains("femalepbr")
+						or mat_low.contains("sukkub")
+						or mat_low.contains("anatomy_skin")
+						or (
+							m_low.contains("body")
+							and not mat_low.contains("cloth")
+							and not mat_low.contains("suit")
+							and not mat_low.contains("hair")
+							and not mat_low.contains("eye")
+							and not mat_low.contains("shoe")
+							and not mat_low.contains("boot")
+						)
+						or (
+							mat_low.contains("face")
+							and not mat_low.contains("eye")
+							and not mat_low.contains("mouth")
+							and not mat_low.contains("brow")
+							and not mat_low.contains("lash")
+							and not mat_low.contains("line")
+						)
+					)
+					if is_skin_surf:
+						h.skin_materials.append(dup)
+						h.skin_surface_targets.append({
+							"mesh": mi,
+							"surface": surf,
+							"material": dup,
+							"name": dup.resource_name,
+						})
 					if m_low.contains("hair") or mat_low.contains("hair"):
 						h.hair_materials.append(dup)
 					elif not m_low.contains("face") and not mat_low.contains("face") and not mat_low.contains("eye"):

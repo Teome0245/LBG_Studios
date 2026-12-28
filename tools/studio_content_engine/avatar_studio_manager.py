@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 try:
     from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -270,6 +270,31 @@ class BlenderCreateMpfbRequest(BaseModel):
     accent_color: str = "#00E5FF"
     include_hair: bool = True
     include_visor: bool = False
+    export_profile: str = "companion"
+    cupsize: float | None = None
+    firmness: float | None = None
+    anatomy_targets: dict[str, float] = Field(default_factory=dict)
+    export_body_shapekeys: bool | None = None
+    use_secondary_rig: bool | None = None
+    keep_intact_body_under_clothes: bool | None = None
+    body_proxy: str = ""
+    anatomy_attachment: str = ""
+    anatomy_skin_auto: bool | None = None
+    add_anatomical_subrig: bool | None = None
+
+
+class BlenderUpgradeAnatomyRequest(BaseModel):
+    source_vrm: str
+    name: str | None = None
+    is_male: bool = False
+    add_pelvic_chain: bool = False
+    add_breast_if_missing: bool = True
+    add_body_morphs: bool = False
+    normalize_front: bool = True
+    clean_underwear: bool = False
+    uniform_body_skin: bool = False
+    enhance_skin_pbr: bool = False
+    functional_anatomy: bool = False
 
 
 class BlenderConvertPathRequest(BaseModel):
@@ -857,10 +882,46 @@ def create_studio_app():
                 accent_color=req.accent_color,
                 include_hair=req.include_hair,
                 include_visor=req.include_visor,
+                export_profile=req.export_profile,
+                cupsize=req.cupsize,
+                firmness=req.firmness,
+                anatomy_targets=req.anatomy_targets,
+                export_body_shapekeys=req.export_body_shapekeys,
+                use_secondary_rig=req.use_secondary_rig,
+                keep_intact_body_under_clothes=req.keep_intact_body_under_clothes,
+                body_proxy=req.body_proxy,
+                anatomy_attachment=req.anatomy_attachment,
+                anatomy_skin_auto=req.anatomy_skin_auto,
+                add_anatomical_subrig=req.add_anatomical_subrig,
             )
             return res
         except Exception as e:
             logger.exception("Erreur création MPFB2 Blender")
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @app.post("/api/blender/upgrade_vrm_anatomy")
+    async def api_blender_upgrade_vrm_anatomy(req: BlenderUpgradeAnatomyRequest):
+        import blender_vrm_factory as factory
+
+        try:
+            return await asyncio.to_thread(
+                factory.upgrade_vrm_anatomy,
+                source_vrm=req.source_vrm,
+                name=req.name,
+                is_male=req.is_male,
+                add_pelvic_chain=req.add_pelvic_chain,
+                add_breast_if_missing=req.add_breast_if_missing,
+                add_body_morphs=req.add_body_morphs,
+                normalize_front=req.normalize_front,
+                clean_underwear=req.clean_underwear,
+                uniform_body_skin=req.uniform_body_skin,
+                enhance_skin_pbr=req.enhance_skin_pbr,
+                functional_anatomy=req.functional_anatomy,
+            )
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e))
+        except Exception as e:
+            logger.exception("Erreur upgrade anatomique VRM Blender")
             raise HTTPException(status_code=500, detail=str(e))
 
     @app.post("/api/blender/convert_upload")

@@ -150,6 +150,17 @@ def create_mpfb_vrm_character(
     include_hair: bool = True,
     include_visor: bool = False,
     author: str = "LBG Studios",
+    export_profile: str = "companion",
+    cupsize: float | None = None,
+    firmness: float | None = None,
+    anatomy_targets: dict[str, float] | None = None,
+    export_body_shapekeys: bool | None = None,
+    use_secondary_rig: bool | None = None,
+    keep_intact_body_under_clothes: bool | None = None,
+    body_proxy: str = "",
+    anatomy_attachment: str = "",
+    anatomy_skin_auto: bool | None = None,
+    add_anatomical_subrig: bool | None = None,
 ) -> dict[str, Any]:
     """Crée un avatar 3D VRM 1.0 + GLB Godot 100 % original (CC0) via Blender + MPFB2."""
     stem = _safe_stem(name, "LBG_Character")
@@ -159,7 +170,7 @@ def create_mpfb_vrm_character(
     out_vrm = AVATARS_DIR / f"{stem}.vrm"
     out_glb = pack_dir / f"{stem}_godot.glb"
 
-    job = {
+    job: dict[str, Any] = {
         "mode": "create_mpfb",
         "name": stem,
         "author": author,
@@ -182,6 +193,17 @@ def create_mpfb_vrm_character(
         "accent_color": accent_color,
         "include_hair": include_hair,
         "include_visor": include_visor,
+        "export_profile": export_profile,
+        "cupsize": cupsize,
+        "firmness": firmness,
+        "anatomy_targets": anatomy_targets or {},
+        "export_body_shapekeys": export_body_shapekeys,
+        "use_secondary_rig": use_secondary_rig,
+        "keep_intact_body_under_clothes": keep_intact_body_under_clothes,
+        "body_proxy": body_proxy,
+        "anatomy_attachment": anatomy_attachment,
+        "anatomy_skin_auto": anatomy_skin_auto,
+        "add_anatomical_subrig": add_anatomical_subrig,
         "out_vrm": str(out_vrm),
         "out_glb": str(out_glb),
     }
@@ -211,6 +233,81 @@ def create_mpfb_vrm_character(
         "triangles": info.get("triangles", 0),
         "bones": info.get("bones", 0),
         "parts": info.get("parts", []),
+        "export_profile": info.get("export_profile", export_profile),
+        "rig_name": info.get("rig_name", "game_engine"),
+        "shapekeys_count": info.get("shapekeys_count", 0),
+        "shapekey_names": info.get("shapekey_names", []),
+        "body_proxy": info.get("body_proxy", ""),
+        "anatomy_attachment": info.get("anatomy_attachment", ""),
+        "skin_name": info.get("skin_name", ""),
+        "added_secondary_bones": info.get("added_secondary_bones", []),
+        "download_url": f"/api/vrm/download/{out_vrm.name}",
+    }
+
+
+def upgrade_vrm_anatomy(
+    source_vrm: str,
+    name: str | None = None,
+    is_male: bool = False,
+    add_pelvic_chain: bool = False,
+    add_breast_if_missing: bool = True,
+    add_body_morphs: bool = False,
+    normalize_front: bool = True,
+    clean_underwear: bool = False,
+    uniform_body_skin: bool = False,
+    enhance_skin_pbr: bool = False,
+    functional_anatomy: bool = False,
+    author: str = "LBG Studios",
+) -> dict[str, Any]:
+    """Upgrade non destructif d'un .vrm existant (`<stem>_hd.vrm`) avec os secondaires & morphs corps."""
+    cand = Path(source_vrm).expanduser()
+    if not cand.is_file():
+        cand = AVATARS_DIR / Path(source_vrm).name
+    src = cand.resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Modèle VRM source introuvable : {source_vrm}")
+
+    stem = _safe_stem(name or f"{src.stem}_hd", f"{src.stem}_hd")
+    pack_dir = FACTORY_OUT_DIR / stem
+    pack_dir.mkdir(parents=True, exist_ok=True)
+    out_vrm = AVATARS_DIR / f"{stem}.vrm"
+    out_glb = pack_dir / f"{stem}_godot.glb"
+
+    job = {
+        "mode": "upgrade_anatomy",
+        "source_path": str(src),
+        "name": stem,
+        "author": author,
+        "is_male": is_male,
+        "add_pelvic_chain": add_pelvic_chain,
+        "add_breast_if_missing": add_breast_if_missing,
+        "add_body_morphs": add_body_morphs,
+        "normalize_front": normalize_front,
+        "clean_underwear": clean_underwear,
+        "uniform_body_skin": uniform_body_skin,
+        "enhance_skin_pbr": enhance_skin_pbr,
+        "functional_anatomy": functional_anatomy,
+        "out_vrm": str(out_vrm),
+        "out_glb": str(out_glb),
+    }
+    info = _run_blender_job(job)
+    shutil.copy2(out_vrm, pack_dir / f"{stem}.vrm")
+    return {
+        "ok": True,
+        "name": stem,
+        "source_vrm": str(src),
+        "vrm_filename": out_vrm.name,
+        "vrm_path": str(out_vrm),
+        "godot_glb_path": str(out_glb),
+        "bones": info.get("bones", 0),
+        "front_normalized": info.get("front_normalized", False),
+        "added_secondary_bones": info.get("added_secondary_bones", []),
+        "added_body_morphs": info.get("added_body_morphs", []),
+        "cleaned_skin_px": info.get("cleaned_skin_px", 0),
+        "enhanced_skin_mats": info.get("enhanced_skin_mats", 0),
+        "functional_anatomy": info.get("functional_anatomy", {}),
+        "shapekeys_count": info.get("shapekeys_count", 0),
+        "shapekey_names": info.get("shapekey_names", []),
         "download_url": f"/api/vrm/download/{out_vrm.name}",
     }
 
@@ -220,6 +317,7 @@ def convert_external_3d_to_vrm(
     name: str | None = None,
     target_height: float = 1.68,
     force_normalize: bool = False,
+    max_triangles: int = 0,
     author: str = "LBG Studios",
 ) -> dict[str, Any]:
     """Convertit un modèle .glb / .fbx (ex: Tripo3D, Meshy, Mixamo) en VRM 1.0 + GLB Godot."""
@@ -241,6 +339,7 @@ def convert_external_3d_to_vrm(
         "author": author,
         "target_height": target_height,
         "force_normalize": force_normalize,
+        "max_triangles": int(max_triangles or 0),
         "out_vrm": str(out_vrm),
         "out_glb": str(out_glb),
     }
@@ -675,11 +774,35 @@ def main() -> None:
     p_create.add_argument("--shoes-color", default="")
     p_create.add_argument("--accent-color", default="#00E5FF")
     p_create.add_argument("--visor", action="store_true")
+    p_create.add_argument("--profile", choices=["studio_hd", "companion", "mmo_lod"], default="companion")
+    p_create.add_argument("--cupsize", type=float, default=None)
+    p_create.add_argument("--firmness", type=float, default=None)
+    p_create.add_argument("--anatomy-json", default="", help="Chemin fichier JSON ou JSON inline de targets anatomiques")
+    p_create.add_argument("--body-proxy", default="", help="'auto', nom proxy MPFB2, ou fichier assets/anatomy/*.proxy")
+    p_create.add_argument("--anatomy-attachment", default="", help="Fichier local assets/anatomy/*.mhclo ou *.glb")
+    p_create.add_argument("--anatomy-skin-auto", dest="anatomy_skin_auto", action="store_true", default=None)
+    p_create.add_argument("--no-anatomy-skin-auto", dest="anatomy_skin_auto", action="store_false")
+    p_create.add_argument("--subrig", dest="add_anatomical_subrig", action="store_true", default=None)
+    p_create.add_argument("--no-subrig", dest="add_anatomical_subrig", action="store_false")
+
+    p_up = sub.add_parser("upgrade", help="Upgrade non destructif d'un .vrm existant (os secondaires anatomiques)")
+    p_up.add_argument("--vrm", required=True, help="Chemin ou nom du .vrm source dans assets/avatars/")
+    p_up.add_argument("--name", default=None)
+    p_up.add_argument("--male", action="store_true")
+    p_up.add_argument("--pelvic-chain", action="store_true")
+    p_up.add_argument("--no-breast", action="store_true")
+    p_up.add_argument("--body-morphs", action="store_true", help="Sculpte 18 shape keys Body_* sur le mesh peau")
+    p_up.add_argument("--no-normalize-front", dest="normalize_front", action="store_false", default=True)
+    p_up.add_argument("--clean-underwear", action="store_true", help="Nettoie les sous-vêtements sombres peints sur Body_00_SKIN")
+    p_up.add_argument("--uniform-body-skin", action="store_true", help="Remplace Body_00_SKIN par une peau unie raccordée au visage")
+    p_up.add_argument("--enhance-skin-pbr", action="store_true", help="Ajoute micro-normal map tileable et roughness PBR sur les matériaux peau Principled BSDF")
+    p_up.add_argument("--functional-anatomy", action="store_true", help="Ajoute géométrie pelvienne/cavités internes fermées, os articulés et morphs digestifs/génitaux Anat_*")
 
     p_conv = sub.add_parser("convert", help="Convertir un .glb/.fbx (Tripo3D, Mixamo) en VRM 1.0")
     p_conv.add_argument("--source", required=True)
     p_conv.add_argument("--name", default=None)
     p_conv.add_argument("--height", type=float, default=1.68)
+    p_conv.add_argument("--max-triangles", type=int, default=0, help="Décimation COLLAPSE proportionnelle si polycount supérieur")
 
     p_remix = sub.add_parser("remix", help="Remix / Kitbash 3D sur une base .vrm propre")
     p_remix.add_argument("--base", required=True, help="Fichier .vrm de base (ex: Kora_CC0.vrm, Aurora.vrm)")
@@ -703,6 +826,13 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.cmd == "create":
+        anatomy_targets: dict[str, float] = {}
+        raw_anat = (args.anatomy_json or "").strip()
+        if raw_anat:
+            anat_path = Path(raw_anat)
+            parsed = json.loads(anat_path.read_text(encoding="utf-8") if anat_path.is_file() else raw_anat)
+            if isinstance(parsed, dict):
+                anatomy_targets = {str(k): float(v) for k, v in parsed.items()}
         res = create_mpfb_vrm_character(
             name=args.name,
             gender=args.gender,
@@ -720,9 +850,31 @@ def main() -> None:
             shoes_color=args.shoes_color,
             accent_color=args.accent_color,
             include_visor=args.visor,
+            export_profile=args.profile,
+            cupsize=args.cupsize,
+            firmness=args.firmness,
+            anatomy_targets=anatomy_targets,
+            body_proxy=args.body_proxy,
+            anatomy_attachment=args.anatomy_attachment,
+            anatomy_skin_auto=args.anatomy_skin_auto,
+            add_anatomical_subrig=args.add_anatomical_subrig,
+        )
+    elif args.cmd == "upgrade":
+        res = upgrade_vrm_anatomy(
+            source_vrm=args.vrm,
+            name=args.name,
+            is_male=args.male,
+            add_pelvic_chain=args.pelvic_chain,
+            add_breast_if_missing=not args.no_breast,
+            add_body_morphs=args.body_morphs,
+            normalize_front=args.normalize_front,
+            clean_underwear=args.clean_underwear,
+            uniform_body_skin=args.uniform_body_skin,
+            enhance_skin_pbr=args.enhance_skin_pbr,
+            functional_anatomy=args.functional_anatomy,
         )
     elif args.cmd == "convert":
-        res = convert_external_3d_to_vrm(source_path=args.source, name=args.name, target_height=args.height)
+        res = convert_external_3d_to_vrm(source_path=args.source, name=args.name, target_height=args.height, max_triangles=args.max_triangles)
     elif args.cmd == "remix":
         atts = [x.strip() for x in args.attachments.split(",") if x.strip()]
         res = remix_vrm_character(

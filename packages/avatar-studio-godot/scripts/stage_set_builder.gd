@@ -16,6 +16,7 @@ class StageRig:
 	var rune_disc: MeshInstance3D = null
 	var flames: Array[MeshInstance3D] = []
 	var dynamic_lights: Array[OmniLight3D] = []
+	var floor_meshes: Array[MeshInstance3D] = []
 	var bg_color: Color = Color(0.025, 0.04, 0.08)
 	var ambient_energy: float = 0.42
 
@@ -76,6 +77,36 @@ static func build_stage(parent: Node3D, set_name: String) -> StageRig:
 			_build_cyber_viking(rig)
 
 	return rig
+
+static func _register_floor(rig: StageRig, mi: MeshInstance3D) -> void:
+	if mi == null:
+		return
+	if mi.material_override is StandardMaterial3D:
+		mi.material_override = (mi.material_override as StandardMaterial3D).duplicate()
+	rig.floor_meshes.append(mi)
+
+static func update_floor_transparency(rig: StageRig, cam_y: float) -> void:
+	if rig == null or rig.floor_meshes.is_empty():
+		return
+	var alpha: float = 1.0
+	var is_transp: bool = false
+	if cam_y < 0.08:
+		var t: float = clampf((cam_y + 0.12) / 0.20, 0.0, 1.0)
+		alpha = lerpf(0.06, 1.0, t)
+		is_transp = true
+	for mi in rig.floor_meshes:
+		if mi == null or not (mi.material_override is StandardMaterial3D):
+			continue
+		var mat: StandardMaterial3D = mi.material_override as StandardMaterial3D
+		if is_transp:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		else:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+		var col: Color = mat.albedo_color
+		col.a = alpha
+		mat.albedo_color = col
 
 static func _make_mat(col: Color, rough: float = 0.35, metal: float = 0.65, emission: Color = Color.BLACK, emit_energy: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -156,6 +187,7 @@ static func _build_cyber_viking(rig: StageRig) -> void:
 	deck.position = Vector3(0.0, -0.22, 0.0)
 	deck.material_override = _make_mat(Color(0.05, 0.08, 0.13), 0.44, 0.45)
 	rig.root.add_child(deck)
+	_register_floor(rig, deck)
 
 	var r_disc := MeshInstance3D.new()
 	var rp := PlaneMesh.new()
@@ -271,6 +303,7 @@ static func _build_tech_stage(rig: StageRig) -> void:
 	floor_m.position = Vector3(0.0, -0.08, 0.0)
 	floor_m.material_override = _make_mat(Color(0.04, 0.07, 0.13), 0.15, 0.85)
 	rig.root.add_child(floor_m)
+	_register_floor(rig, floor_m)
 
 	var ring := MeshInstance3D.new()
 	var tr := TorusMesh.new()
@@ -294,6 +327,7 @@ static func _build_cyber_concert(rig: StageRig) -> void:
 	deck.mesh = dc; deck.position = Vector3(0.0, -0.18, 0.0)
 	deck.material_override = _make_mat(Color(0.03, 0.04, 0.08), 0.08, 0.92)
 	rig.root.add_child(deck)
+	_register_floor(rig, deck)
 
 	var truss_mat := _make_mat(Color(0.55, 0.62, 0.70), 0.22, 0.90)
 	for tx in [-2.3, 2.3]:
@@ -318,6 +352,7 @@ static func _build_mmo_bridge(rig: StageRig) -> void:
 	deck.mesh = dc; deck.position = Vector3(0.0, -0.07, 0.0)
 	deck.material_override = _make_mat(Color(0.05, 0.10, 0.18), 0.25, 0.80)
 	rig.root.add_child(deck)
+	_register_floor(rig, deck)
 	_add_particles(rig.root, Color(0.55, 0.88, 1.0), Vector3(0.0, 2.2, -3.5), Vector3(0.0, 0.0, 0.0), 80)
 
 static func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_y: float = 0.0) -> MeshInstance3D:
@@ -354,11 +389,11 @@ static func _build_villa_terrace(rig: StageRig) -> void:
 	var wood_gold := _make_mat(Color(0.68, 0.48, 0.28), 0.45, 0.15)
 	var water := _make_mat(Color(0.10, 0.64, 0.82), 0.10, 0.22, Color(0.06, 0.36, 0.48), 0.35)
 
-	_add_box(rig.root, Vector3(12.0, 0.20, 10.0), Vector3(0.0, -0.10, 0.0), tile_light)
+	_register_floor(rig, _add_box(rig.root, Vector3(12.0, 0.20, 10.0), Vector3(0.0, -0.10, 0.0), tile_light))
 	for gx in range(-2, 3):
 		for gz in range(-2, 3):
 			if (gx + gz) % 2 == 0:
-				_add_box(rig.root, Vector3(0.95, 0.015, 0.95), Vector3(gx * 1.0, 0.008, gz * 1.0), tile_dark)
+				_register_floor(rig, _add_box(rig.root, Vector3(0.95, 0.015, 0.95), Vector3(gx * 1.0, 0.008, gz * 1.0), tile_dark))
 
 	# Muret pierre + haie végétale + colonnes pergola
 	_add_box(rig.root, Vector3(10.0, 1.25, 0.34), Vector3(0.0, 0.625, -3.2), stone)
@@ -387,7 +422,7 @@ static func _build_lounge_suite(rig: StageRig) -> void:
 	var brass := _make_mat(Color(0.84, 0.66, 0.28), 0.24, 0.78)
 	var lamp_glow := _make_mat(Color(1.0, 0.84, 0.56), 0.20, 0.0, Color(1.0, 0.76, 0.42), 2.4)
 
-	_add_box(rig.root, Vector3(11.0, 0.20, 9.5), Vector3(0.0, -0.10, 0.0), dark_wood)
+	_register_floor(rig, _add_box(rig.root, Vector3(11.0, 0.20, 9.5), Vector3(0.0, -0.10, 0.0), dark_wood))
 	_add_box(rig.root, Vector3(11.0, 4.0, 0.24), Vector3(0.0, 2.0, -3.2), wall_wine)
 	_add_box(rig.root, Vector3(11.0, 0.10, 0.08), Vector3(0.0, 1.05, -3.05), brass)
 
@@ -423,7 +458,7 @@ static func _build_library_candle(rig: StageRig) -> void:
 	var candle_wax := _make_mat(Color(0.84, 0.14, 0.16), 0.35, 0.0)
 	var flame_mat := _make_mat(Color(1.0, 0.62, 0.14), 0.15, 0.0, Color(1.0, 0.45, 0.10), 4.0)
 
-	_add_box(rig.root, Vector3(10.5, 0.20, 9.0), Vector3(0.0, -0.10, 0.0), oak)
+	_register_floor(rig, _add_box(rig.root, Vector3(10.5, 0.20, 9.0), Vector3(0.0, -0.10, 0.0), oak))
 	_add_box(rig.root, Vector3(9.0, 4.0, 0.36), Vector3(0.0, 2.0, -2.85), oak)
 	for row in range(4):
 		var ry := 0.55 + float(row) * 0.72
@@ -455,7 +490,7 @@ static func _build_classroom_studio(rig: StageRig) -> void:
 	var cream := _make_mat(Color(0.88, 0.86, 0.80), 0.78, 0.0)
 	var board_green := _make_mat(Color(0.09, 0.29, 0.19), 0.68, 0.02)
 
-	_add_box(rig.root, Vector3(11.0, 0.20, 9.5), Vector3(0.0, -0.10, 0.0), light_wood)
+	_register_floor(rig, _add_box(rig.root, Vector3(11.0, 0.20, 9.5), Vector3(0.0, -0.10, 0.0), light_wood))
 	_add_box(rig.root, Vector3(11.0, 4.0, 0.24), Vector3(0.0, 2.0, -3.1), cream)
 	_add_box(rig.root, Vector3(4.6, 1.75, 0.08), Vector3(0.0, 1.95, -2.92), board_green)
 	_add_box(rig.root, Vector3(4.8, 0.09, 0.14), Vector3(0.0, 1.04, -2.88), light_wood)

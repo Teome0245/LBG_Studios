@@ -155,5 +155,50 @@ func _run_all() -> void:
 		return
 	print("[+] Garde-robe modulaire Lia (6 pièces techwear + 4 presets) validée")
 
+	# 5. Catégorisation morphs anatomiques & SpringBoneSolver sur os secondaires breast_l/breast_r
+	var cats_dict: Dictionary = listed.get("categories", {})
+	if not (cats_dict is Dictionary) or not cats_dict.has("breast") or not cats_dict.has("anatomy"):
+		_fail("list_morphs devrait exposer categories anatomiques: %s" % str(cats_dict.keys()))
+		return
+	if _MorphCtrl.categorize_blendshape("Body_Bust_Incr") != "breast":
+		_fail("categorize_blendshape(Body_Bust_Incr) != breast")
+		return
+	if _MorphCtrl.categorize_blendshape("Body_Waist_Incr") != "torso":
+		_fail("categorize_blendshape(Body_Waist_Incr) != torso")
+		return
+	if _MorphCtrl.categorize_blendshape("Body_Buttocks_Incr") != "hips_buttocks":
+		_fail("categorize_blendshape(Body_Buttocks_Incr) != hips_buttocks")
+		return
+	if _MorphCtrl.categorize_blendshape("Body_PelvisBulge_Incr") != "stomach_pelvis":
+		_fail("categorize_blendshape(Body_PelvisBulge_Incr) != stomach_pelvis")
+		return
+	if _MorphCtrl.categorize_blendshape("Body_GenitalLength_Incr") != "anatomy":
+		_fail("categorize_blendshape(Body_GenitalLength_Incr) != anatomy")
+		return
+	if _MorphCtrl.categorize_blendshape("Fcl_MTH_A") != "face":
+		_fail("categorize_blendshape(Fcl_MTH_A) != face")
+		return
+
+	var test_skel := Skeleton3D.new()
+	host.add_child(test_skel)
+	var b_hips: int = test_skel.add_bone("hips")
+	var b_chest: int = test_skel.add_bone("chest")
+	test_skel.set_bone_parent(b_chest, b_hips)
+	var b_bl: int = test_skel.add_bone("breast_l")
+	test_skel.set_bone_parent(b_bl, b_chest)
+	var b_br: int = test_skel.add_bone("breast_r")
+	test_skel.set_bone_parent(b_br, b_chest)
+
+	var sbs := preload("res://scripts/spring_bone_solver.gd").new()
+	var discovered: Array[int] = sbs.discover_secondary_bones(test_skel, [])
+	if discovered.size() != 2 or not discovered.has(b_bl) or not discovered.has(b_br):
+		_fail("discover_secondary_bones invalide: attendu [%d, %d], reçu %s" % [b_bl, b_br, str(discovered)])
+		return
+	if discovered.has(b_hips) or discovered.has(b_chest):
+		_fail("hips ou chest ne doivent pas être classés comme os secondaires")
+		return
+	test_skel.queue_free()
+	print("[+] Catégorisation morphs anatomiques + SpringBoneSolver (breast_l/breast_r) validés")
+
 	print("PASS: Lot 3 CAS v2 Morphs & Wardrobe OK")
 	quit(0)
