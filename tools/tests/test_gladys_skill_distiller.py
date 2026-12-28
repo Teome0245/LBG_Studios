@@ -109,3 +109,135 @@ def test_cli_list_real_example(capsys: Any) -> None:
     assert out["ok"] is True
     slugs = [s["slug"] for s in out["skills"]]
     assert "ruff-pytest-preflight" in slugs
+
+
+def test_match_skills_scoring_status_and_accents(tmp_path: Path) -> None:
+    gsd.draft_skill(
+        slug="alpha-review",
+        task_name="Revue Sécurité Patch",
+        description="Auditer les secrets et le git diff.",
+        prompt="Fais une revue sécurité",
+        steps=["Lire git diff"],
+        triggers=["revue securite", "audit code"],
+        verify_cmd="true",
+        skills_dir=tmp_path,
+    )
+    gsd.draft_skill(
+        slug="beta-deploy",
+        task_name="Déploiement CT 100",
+        description="Vérifie overlay.map et le worker .143.",
+        prompt="Vérifie overlay.map",
+        steps=["Lire overlay.map"],
+        triggers=["overlay.map", "deploiement compagnon"],
+        verify_cmd="true",
+        skills_dir=tmp_path,
+    )
+
+    # Draft exclu par défaut
+    m_draft = gsd.match_skills("Fais une revue sécurité", skills_dir=tmp_path)
+    assert m_draft["ok"] is True
+    assert m_draft["count"] == 0
+
+    # Promotion de alpha-review uniquement
+    gsd.promote_skill("alpha-review", force=True, skills_dir=tmp_path)
+    m_acc = gsd.match_skills("Peux-tu faire une revue sécurité et un audit code ?", skills_dir=tmp_path)
+    assert m_acc["count"] == 1
+    assert m_acc["matches"][0]["slug"] == "alpha-review"
+    assert m_acc["matches"][0]["score"] >= 6.0
+
+    # beta-deploy reste invisible tant que non accepté
+    m_beta = gsd.match_skills("Vérifie le déploiement compagnon overlay.map", skills_dir=tmp_path)
+    assert m_beta["count"] == 0
+
+    # Après promotion de beta-deploy, tri par score
+    gsd.promote_skill("beta-deploy", force=True, skills_dir=tmp_path)
+    m_both = gsd.match_skills("Fais un déploiement compagnon et vérifie overlay.map", skills_dir=tmp_path)
+    assert m_both["matches"][0]["slug"] == "beta-deploy"
+    assert "Garde-fous LBG" not in m_both["matches"][0]["excerpt"]
+
+
+def test_quality_checks_fail_sloppy_trial(tmp_path: Path) -> None:
+    gsd.draft_skill(
+        slug="strict-qc",
+        task_name="Strict QC",
+        prompt="Donne un rapport avec overlay.map et cause racine.",
+        steps=["Inspecter overlay.map"],
+        quality_checks=[
+            "must_contain:overlay.map",
+            "must_contain:cause racine",
+            "must_not_contain:```",
+            "min_chars:40",
+        ],
+        verify_cmd="true",
+        student="qwen4_10",
+        skills_dir=tmp_path,
+    )
+    with patch.object(gsd, "_call_strata_http", return_value=(True, "Réponse trop courte.")):
+        res_bad = gsd.run_trial("strict-qc", dry_run=False, skills_dir=tmp_path)
+    assert res_bad["ok"] is True
+    assert res_bad["passed"] is False
+    assert res_bad["status"] == "draft"
+    assert len(res_bad["trial"]["quality_checks_failed"]) == 3
+
+    good_text = "Cause racine identifiée : module absent de overlay.map sur CT 100."
+    with patch.object(gsd, "_call_strata_http", return_value=(True, good_text)):
+        res_good = gsd.run_trial("strict-qc", dry_run=False, skills_dir=tmp_path)
+    assert res_good["passed"] is True
+    assert res_good["status"] == "verified"
+    assert res_good["trial"]["quality_score"] == 1.0
+
+
+def test_build_student_command_repo_readonly_and_thinking(tmp_path: Path) -> None:
+    skill = tmp_path / "SKILL.md"
+    skill.write_text("# Skill test", encoding="utf-8")
+
+    cmd_ro = gsd.build_student_command(
+        "qwen3_110",
+        "Inspecte le dépôt",
+        skill,
+        tmp_path,
+        trial_mode="repo_readonly",
+    )
+    assert cmd_ro["transport"] == "cli"
+    assert cmd_ro["trial_mode"] == "repo_readonly"
+    idx_perm = cmd_ro["cmd"].index("--permission-mode")
+    assert cmd_ro["cmd"][idx_perm + 1] == "plan"
+    idx_tools = cmd_ro["cmd"].index("--allowedTools")
+    assert cmd_ro["cmd"][idx_tools + 1] == "Read,Glob,Grep"
+
+    cmd_think = gsd.build_student_command(
+        "qwen4_10",
+        "Analyse JSON",
+        skill,
+        tmp_path,
+        enable_thinking=True,
+    )
+    assert cmd_think["payload"]["chat_template_kwargs"]["enable_thinking"] is True
+
+
+def test_extract_claude_json_result() -> None:
+    ok, txt = gsd._extract_claude_json_result(
+        json.dumps({"is_error": False, "result": "Cause racine vérifiée dans overlay.map."}),
+        "",
+    )
+    assert ok is True
+    assert txt == "Cause racine vérifiée dans overlay.map."
+
+    ok_err, err_txt = gsd._extract_claude_json_result(
+        json.dumps({"is_error": True, "result": "Erreur simulée"}),
+        "",
+    )
+    assert ok_err is False
+    assert err_txt == "Erreur simulée"
+
+
+def test_build_student_command_gladys_110(tmp_path: Path) -> None:
+    skill = tmp_path / "SKILL.md"
+    skill.write_text("# Skill test", encoding="utf-8")
+
+    plan = gsd.build_student_command("gladys_110", "Vérifie ruff", skill, tmp_path)
+    assert plan["student"] == "gladys_110"
+    assert plan["transport"] == "http"
+    assert plan["url"] == "http://192.168.0.110:8085/v1/chat/completions"
+    assert plan["payload"]["model"] == "huihui_ai/qwen3-coder-abliterated:30b"
+    assert plan["payload"]["cache_prompt"] is True

@@ -59,3 +59,5 @@ character/compagnon_v1.json	backend/src/services/character/compagnon_v1.json
 webhook_spool.py	backend/src/services/webhook_spool.py
 morning_briefing.py	backend/src/services/morning_briefing.py
 proxmox_snapshot.py	backend/src/services/proxmox_snapshot.py
+gladys_cross_review.py	backend/src/services/gladys_cross_review.py
+gladys_action_ledger.py	backend/src/services/gladys_action_ledger.py

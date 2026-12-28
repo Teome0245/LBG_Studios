@@ -1,6 +1,6 @@
 # Session en cours — LBG Studios
 
-**Mis à jour** : 2026-12-27  
+**Mis à jour** : 2026-12-28  
 **Branche** : `main`  
 **Outil** : partagé Cursor ↔ Antigravity — **lire au démarrage, mettre à jour avant de partir**.  
 **Backlog non traité** : [`SUJETS_OUVERTS.md`](SUJETS_OUVERTS.md)  
@@ -8,7 +8,17 @@
 
 ---
 
-## Dernières actions réalisées (2026-12-22 / 2026-12-27)
+## Dernières actions réalisées (2026-12-22 / 2026-12-28)
+- **Distillation `lbg-skill-distill` → Gladys (Qualité & justesse avant vitesse, 6/6 trials LIVE 0 € `verified`)** — doc canon [`GLADYS_SKILL_DISTILL.md`](GLADYS_SKILL_DISTILL.md) :
+  * **Moteur ([`gladys_skill_distiller.py`](../tools/gladys_skill_distiller.py))** : ajout du matcher déterministe `match_skills` (accents/triggers/score, statut `accepted` par défaut), `evaluate_quality_checks` (`must_contain`, `must_not_contain`, `min_chars`), `trial_mode="repo_readonly"` (`--permission-mode plan` + `Read,Glob,Grep`), extraction JSON `result` de `claude -p`, et 3e student HTTP direct **`gladys_110`** (`huihui_ai/qwen3-coder-abliterated:30b` sur `.110:8085/v1/chat/completions`, `cache_prompt: true`, `--wait-slot`, sans fuite de clé Strata).
+  * **Injection active & mode qualité dans Gladys ([`gladys_dev_tools.py`](../packages/cortex/compagnon_ui/server_overlay/gladys_dev_tools.py), [`gladys_agent_loop.py`](../packages/cortex/compagnon_ui/server_overlay/gladys_agent_loop.py))** : action `match` (sans confirm), helper `match_distilled_skills`, injection auto des playbooks `accepted` dans `run_gladys_dev_agent` (`applied_skills`, timeline) et `local_coder_run`, règle **12** qualité/justesse (règle 11 Vibeworker préservée), `max_turns=8`, `max_tokens=2048`, flag optionnel `LBG_GLADYS_QUALITY_THINKING`.
+  * **6 savoir-faire Antigravity distillés & testés LIVE sur `gladys_110` (0 €, `status: verified`, pas de `promote` auto — HITL)** + `qwen4-json-check` v2 nettoyé :
+    - `ruff-pytest-preflight` v3 : `verified`, score `1.0`, `117,1 s`, `verify_cmd` (`packages/cortex/.venv/bin/ruff check`) `All checks passed!` (prêt promo).
+    - `antigravity-ct100-overlay-deploy-check` v2 : `verified`, score `1.0`, `165,5 s`, format tabulé `overlay.map` exact, zéro hallucination (prêt promo).
+    - `antigravity-surgical-patch-review` v1 : `verified`, score `1.0`, `191,6 s`, refuse honnêtement d'inventer un `git diff` absent (prêt promo).
+    - `antigravity-diagnostic-root-cause` v1 (`208,4 s`, score `1.0`), `antigravity-godot-o2-validation` v1 (`141,4 s`, score `1.0`), `antigravity-session-handoff-rigor` v1 (`224,3 s`, score `1.0`) — **recommandation revue qualité** : affiner en v2 anti-hallucination (prompts HTTP sans lecture de fichier) avant promotion.
+  * **Validations CI** : `ruff check` **All checks passed!** · `test_gladys_skill_distiller.py` **`10/10 PASS`** · `test_skill_distill_tool.py` **`7/7 PASS`** · overlay ciblé **`66/66 PASS`** · `backend/tests` **`154/154 PASS`**.
+  * **Suite (HITL)** : (1) promouvoir vers `accepted` les 3 skills propres (`ruff-pytest-preflight`, `antigravity-ct100-overlay-deploy-check`, `antigravity-surgical-patch-review`) et décider si on durcit en v2 les 3 autres ; (2) redémarrer le worker `.143:8095` puis déployer CT `.100` (`deploy_compagnon_100.sh --smoke`).
 - **4 Chantiers Veille Fin 2026 (Sculta 3D · Archify · Fiabilité Gladys Niveaux 3–5 · Benchmark LLM Local)** :
   * **Lot 1 — Props 3D Godot sans GPU via Sculta (`sculta-3d` WASM)** : [`tools/sculta_prop_forge.py`](../tools/sculta_prop_forge.py) (`list-presets|build|inspect`, `--scene --strict --pivot base`, validation Godot 4.6 headless compatible `ImporterMeshInstance3D`, install optionnel vers `prime-client/assets/models/`) + skill [`.agents/skills/lbg-sculta-3d/SKILL.md`](../.agents/skills/lbg-sculta-3d/SKILL.md) + outil Gladys `forge_3d_prop_sculta` (HITL si `install_prime_client=true`). **3/3 presets compilés & validés Godot headless** dans `tools/studio_content_engine/output/sculta_props/` : `colony_beacon.glb` (`48 Ko`, 12 meshes, `744` verts, `0` NaN), `sci_fi_crate.glb` (`43 Ko`, 9 meshes, `524` verts), `terminal_pedestal.glb` (`38 Ko`, 9 meshes, `380` verts, `0` NaN).
   * **Lot 2 — Cartographie interactive Archify (`cortex` & `prime-hub`)** : skill `archify` installé dans `.claude/skills/archify/` (`614` fichiers) + générateur déterministe [`tools/generate_archify_maps.py`](../tools/generate_archify_maps.py) (AST Python + GDScript + Tarjan SCC). Cartes HTML autonomes hors-ligne générées & validées (`json.loads` + `node --check`) : [`cortex_dependencies.html`](architecture/cortex_dependencies.html) (`475` modules, `543` arêtes, `113 787` LOC, **`5` cycles** détectés) · [`prime_hub_dependencies.html`](architecture/prime_hub_dependencies.html) (`64` modules, `115` arêtes, `20 271` LOC, **`0` cycle**) · [`monorepo_dependency_summary.json`](architecture/monorepo_dependency_summary.json).

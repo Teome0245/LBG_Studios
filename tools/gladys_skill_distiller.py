@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -30,6 +31,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SKILLS_DIR = REPO_ROOT / ".agents" / "skills" / "distilled"
 DEFAULT_CLAUDE_SETTINGS = Path.home() / ".claude" / "settings.json"
 DEFAULT_SLOTS_110_URL = "http://192.168.0.110:8085/slots"
+DEFAULT_GLADYS_110_URL = "http://192.168.0.110:8085"
+DEFAULT_GLADYS_110_MODEL = "huihui_ai/qwen3-coder-abliterated:30b"
 DEFAULT_QWEN4_8085_URL = "http://192.168.0.10:8085"
 DEFAULT_STRATA_URL = "http://192.168.0.10:8080"
 
@@ -49,9 +52,114 @@ def resolve_qwen4_endpoint(preferred_url: str = "") -> str:
             continue
     return DEFAULT_QWEN4_8085_URL
 
-VALID_STUDENTS = ("qwen3_110", "qwen4_10")
+VALID_STUDENTS = ("qwen3_110", "gladys_110", "qwen4_10")
 VALID_STATUSES = ("draft", "verified", "accepted")
+VALID_TRIAL_MODES = ("isolated", "repo_readonly")
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,48}$")
+_MATCH_STOPWORDS = frozenset({
+    "les", "des", "une", "pour", "avec", "dans", "sur", "par", "que", "qui",
+    "est", "sont", "pas", "plus", "peux", "fait", "faire", "moi", "toi",
+    "gladys", "lia",
+})
+_WORD_RE = re.compile(r"[a-z0-9_-]{3,}")
+
+
+def _normalize_text(text: str) -> str:
+    """Normalise en minuscules ASCII sans accents pour le matching déterministe."""
+    raw = str(text or "")
+    decomposed = unicodedata.normalize("NFKD", raw)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", stripped.lower()).strip()
+
+
+def _extract_tokens(text: str) -> list[str]:
+    norm = _normalize_text(text)
+    seen: set[str] = set()
+    out: list[str] = []
+    for tok in _WORD_RE.findall(norm):
+        if tok in _MATCH_STOPWORDS or tok in seen:
+            continue
+        seen.add(tok)
+        out.append(tok)
+    return out
+
+
+def _clean_str_list(items: list[str] | None) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in items or []:
+        val = redact_secrets(str(raw or "").strip())
+        if not val:
+            continue
+        key = val.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(val)
+    return out
+
+
+def _extract_skill_excerpt(skill_md: str, max_chars: int = 1800) -> str:
+    """Extrait le corps utile d'un SKILL.md sans le bloc répétitif Garde-fous LBG."""
+    text = str(skill_md or "").strip()
+    if text.startswith("---"):
+        parts = text.split("---", 2)
+        if len(parts) == 3:
+            text = parts[2].strip()
+    marker = "## Garde-fous LBG"
+    idx = text.find(marker)
+    if idx != -1:
+        text = text[:idx].strip()
+    if max_chars > 0 and len(text) > max_chars:
+        text = text[: max_chars - 3].rstrip() + "..."
+    return text
+
+
+def evaluate_quality_checks(output_text: str, quality_checks: list[str] | None) -> dict[str, Any]:
+    """Évalue des règles de qualité objectives sur la sortie du modèle local."""
+    rules = [str(r or "").strip() for r in (quality_checks or []) if str(r or "").strip()]
+    if not rules:
+        return {"all_passed": True, "passed": [], "failed": [], "score": 1.0}
+
+    raw_text = str(output_text or "")
+    norm_text = _normalize_text(raw_text)
+    passed: list[str] = []
+    failed: list[str] = []
+
+    for rule in rules:
+        if rule.startswith("must_not_contain:"):
+            needle = _normalize_text(rule[len("must_not_contain:") :])
+            if needle and needle not in norm_text:
+                passed.append(rule)
+            else:
+                failed.append(rule)
+        elif rule.startswith("must_contain:"):
+            needle = _normalize_text(rule[len("must_contain:") :])
+            if needle and needle in norm_text:
+                passed.append(rule)
+            else:
+                failed.append(rule)
+        elif rule.startswith("min_chars:"):
+            raw_n = rule[len("min_chars:") :].strip()
+            try:
+                threshold = int(raw_n)
+            except ValueError:
+                failed.append(rule)
+                continue
+            if len(raw_text.strip()) >= threshold:
+                passed.append(rule)
+            else:
+                failed.append(rule)
+        else:
+            needle = _normalize_text(rule)
+            if needle and needle in norm_text:
+                passed.append(rule)
+            else:
+                failed.append(rule)
+
+    total = len(passed) + len(failed)
+    score = round(len(passed) / total, 3) if total else 1.0
+    return {"all_passed": len(failed) == 0, "passed": passed, "failed": failed, "score": score}
 
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._\-+/=]{12,}"),
@@ -135,6 +243,9 @@ def render_skill_markdown(
     steps: list[str],
     pitfalls: list[str] | None = None,
     verify_cmd: str = "",
+    triggers: list[str] | None = None,
+    quality_checks: list[str] | None = None,
+    trial_mode: str = "isolated",
     version: int = 1,
 ) -> str:
     safe_task = redact_secrets(task_name.strip() or slug)
@@ -142,7 +253,12 @@ def render_skill_markdown(
     safe_prompt = redact_secrets(prompt.strip())
     clean_steps = [redact_secrets(s.strip()) for s in steps if s and s.strip()]
     clean_pitfalls = [redact_secrets(p.strip()) for p in (pitfalls or []) if p and p.strip()]
+    clean_triggers = _clean_str_list(triggers)
+    clean_quality = _clean_str_list(quality_checks)
     safe_verify = redact_secrets(verify_cmd.strip())
+    safe_mode = (trial_mode or "isolated").strip().lower()
+    if safe_mode not in VALID_TRIAL_MODES:
+        safe_mode = "isolated"
 
     lines = [
         "---",
@@ -150,20 +266,27 @@ def render_skill_markdown(
         f"description: {safe_desc}",
         f"student: {student}",
         f"version: {version}",
-        "---",
-        "",
-        f"# {safe_task}",
-        "",
-        f"- **Modèle cible (0 €)** : `{student}`",
-        f"- **Version** : `v{version}`",
-        "",
-        "## Prompt de référence",
-        "",
-        safe_prompt,
-        "",
-        "## Étapes exactes",
-        "",
     ]
+    if clean_triggers:
+        lines.append(f"triggers: [{', '.join(clean_triggers)}]")
+    lines.extend(
+        [
+            "---",
+            "",
+            f"# {safe_task}",
+            "",
+            f"- **Modèle cible (0 €)** : `{student}`",
+            f"- **Mode d'essai** : `{safe_mode}`",
+            f"- **Version** : `v{version}`",
+            "",
+            "## Prompt de référence",
+            "",
+            safe_prompt,
+            "",
+            "## Étapes exactes",
+            "",
+        ]
+    )
     if clean_steps:
         for idx, st in enumerate(clean_steps, start=1):
             lines.append(f"{idx}. {st}")
@@ -175,6 +298,12 @@ def render_skill_markdown(
         lines.extend(["## Pièges à éviter", ""])
         for pf in clean_pitfalls:
             lines.append(f"- {pf}")
+        lines.append("")
+
+    if clean_quality:
+        lines.extend(["## Critères de qualité", ""])
+        for qc in clean_quality:
+            lines.append(f"- `{qc}`")
         lines.append("")
 
     lines.extend(["## Critère de preuve objectif", ""])
@@ -205,6 +334,9 @@ def draft_skill(
     steps: list[str] | None = None,
     pitfalls: list[str] | None = None,
     verify_cmd: str = "",
+    triggers: list[str] | None = None,
+    quality_checks: list[str] | None = None,
+    trial_mode: str = "isolated",
     student: str = "qwen3_110",
     description: str = "",
     skills_dir: Path | None = None,
@@ -214,12 +346,17 @@ def draft_skill(
     target_student = (student or "qwen3_110").strip().lower()
     if target_student not in VALID_STUDENTS:
         return {"ok": False, "error": f"Student invalide '{student}' (attendu: {', '.join(VALID_STUDENTS)})."}
+    target_mode = (trial_mode or "isolated").strip().lower()
+    if target_mode not in VALID_TRIAL_MODES:
+        return {"ok": False, "error": f"trial_mode invalide '{trial_mode}' (attendu: {', '.join(VALID_TRIAL_MODES)})."}
     clean_prompt = redact_secrets((prompt or "").strip())
     if not clean_prompt:
         return {"ok": False, "error": "Le champ 'prompt' est requis pour distiller un skill."}
 
     clean_steps = [redact_secrets(s.strip()) for s in (steps or []) if s and s.strip()]
     clean_pitfalls = [redact_secrets(p.strip()) for p in (pitfalls or []) if p and p.strip()]
+    clean_triggers = _clean_str_list(triggers)
+    clean_quality = _clean_str_list(quality_checks)
     clean_verify = redact_secrets((verify_cmd or "").strip())
     clean_name = redact_secrets((task_name or clean_slug).strip())
 
@@ -244,6 +381,9 @@ def draft_skill(
         steps=clean_steps,
         pitfalls=clean_pitfalls,
         verify_cmd=clean_verify,
+        triggers=clean_triggers,
+        quality_checks=clean_quality,
+        trial_mode=target_mode,
         version=version,
     )
     skill_path = target_dir / "SKILL.md"
@@ -254,6 +394,9 @@ def draft_skill(
         "task_name": clean_name,
         "description": redact_secrets(description.strip() or f"Recette distillée pour {clean_name}."),
         "student": target_student,
+        "trial_mode": target_mode,
+        "triggers": clean_triggers,
+        "quality_checks": clean_quality,
         "prompt": clean_prompt,
         "steps": clean_steps,
         "pitfalls": clean_pitfalls,
@@ -271,8 +414,106 @@ def draft_skill(
         "version": version,
         "status": "draft",
         "student": target_student,
+        "trial_mode": target_mode,
+        "triggers": clean_triggers,
+        "quality_checks": clean_quality,
         "skill_path": str(skill_path),
         "manifest_path": str(manifest_path),
+    }
+
+
+def match_skills(
+    query: str,
+    *,
+    top_k: int = 2,
+    statuses: tuple[str, ...] = ("accepted",),
+    min_score: float = 1.5,
+    max_chars_per_skill: int = 1800,
+    skills_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Sélectionne de façon déterministe les skills distillés pertinents pour une requête."""
+    base = (skills_dir or DEFAULT_SKILLS_DIR).resolve()
+    clean_query = redact_secrets(str(query or "").strip())
+    norm_query = _normalize_text(clean_query)
+    if not norm_query:
+        return {"ok": True, "query": "", "count": 0, "matches": []}
+
+    query_tokens = _extract_tokens(norm_query)
+    allowed_statuses = {str(s).strip().lower() for s in statuses if s}
+    limit = max(1, min(int(top_k or 2), 10))
+    scored: list[tuple[float, int, str, dict[str, Any]]] = []
+
+    if base.is_dir():
+        for entry in sorted(base.iterdir()):
+            if not entry.is_dir():
+                continue
+            mf = entry / "manifest.json"
+            sf = entry / "SKILL.md"
+            if not mf.is_file() or not sf.is_file():
+                continue
+            try:
+                manifest = json.loads(mf.read_text(encoding="utf-8"))
+                skill_md = sf.read_text(encoding="utf-8")
+            except (OSError, json.JSONDecodeError):
+                continue
+
+            status = str(manifest.get("status") or "draft").strip().lower()
+            if status not in allowed_statuses:
+                continue
+
+            slug = str(manifest.get("slug") or entry.name)
+            task_name = str(manifest.get("task_name") or slug)
+            description = str(manifest.get("description") or "")
+            triggers = manifest.get("triggers") if isinstance(manifest.get("triggers"), list) else []
+            version = int(manifest.get("version") or 1)
+
+            score = 0.0
+            matched_triggers: list[str] = []
+            for trig in triggers:
+                norm_trig = _normalize_text(str(trig or ""))
+                if not norm_trig:
+                    continue
+                trig_words = [w for w in norm_trig.split() if len(w) >= 2]
+                if norm_trig in norm_query or (trig_words and all(w in norm_query for w in trig_words)):
+                    score += 3.0
+                    matched_triggers.append(str(trig))
+
+            norm_title = _normalize_text(f"{slug} {task_name}")
+            norm_desc = _normalize_text(description)
+            for tok in query_tokens:
+                if tok in norm_title:
+                    score += 1.5
+                if tok in norm_desc:
+                    score += 0.75
+
+            if score >= min_score:
+                scored.append(
+                    (
+                        round(score, 3),
+                        version,
+                        slug,
+                        {
+                            "slug": slug,
+                            "task_name": task_name,
+                            "description": description,
+                            "student": str(manifest.get("student") or "qwen3_110"),
+                            "status": status,
+                            "version": version,
+                            "score": round(score, 3),
+                            "matched_triggers": matched_triggers,
+                            "excerpt": _extract_skill_excerpt(skill_md, max_chars=max_chars_per_skill),
+                            "skill_path": str(sf),
+                        },
+                    )
+                )
+
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    matches = [item[3] for item in scored[:limit]]
+    return {
+        "ok": True,
+        "query": clean_query[:200],
+        "count": len(matches),
+        "matches": matches,
     }
 
 
@@ -332,20 +573,34 @@ def build_student_command(
     *,
     strata_url: str = DEFAULT_STRATA_URL,
     model_name: str = "qwen4-35b-a3b-ud-iq3_xxs",
+    trial_mode: str = "isolated",
+    enable_thinking: bool = False,
+    max_tokens: int = 2048,
 ) -> dict[str, Any]:
     """Construit la commande (`qwen3_110`) ou le payload HTTP (`qwen4_10`) pour exécuter un trial."""
     target = (student or "qwen3_110").strip().lower()
     if target not in VALID_STUDENTS:
         raise ValueError(f"Student invalide '{student}' (attendu: {', '.join(VALID_STUDENTS)}).")
+    effective_mode = (trial_mode or "isolated").strip().lower()
+    if effective_mode not in VALID_TRIAL_MODES:
+        raise ValueError(f"trial_mode invalide '{trial_mode}' (attendu: {', '.join(VALID_TRIAL_MODES)}).")
 
     skill_text = skill_path.read_text(encoding="utf-8") if skill_path.is_file() else ""
+    readonly_note = (
+        "\nMode lecture seule strict : n'édite aucun fichier, produis une réponse structurée, "
+        "précise et vérifiée sur les fichiers réels."
+        if effective_mode == "repo_readonly"
+        else ""
+    )
     combined_prompt = (
         f"Applique strictement le skill suivant :\n\n{skill_text}\n\n"
-        f"---\nMANDAT À EXÉCUTER (répertoire : {workdir}) :\n{prompt.strip()}"
+        f"---\nMANDAT À EXÉCUTER (répertoire : {workdir}) :\n{prompt.strip()}{readonly_note}"
     )
 
     if target == "qwen3_110":
         claude_bin = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+        perm_mode = "plan" if effective_mode == "repo_readonly" else "acceptEdits"
+        allowed_tools = "Read,Glob,Grep" if effective_mode == "repo_readonly" else "Read,Edit,Write,Glob,Grep"
         cmd = [
             claude_bin,
             "--bare",
@@ -353,18 +608,51 @@ def build_student_command(
             "--settings",
             str(DEFAULT_CLAUDE_SETTINGS),
             "--permission-mode",
-            "acceptEdits",
+            perm_mode,
             "--permission-prompts",
             "none",
             "--allowedTools",
-            "Read,Edit,Write,Glob,Grep",
+            allowed_tools,
             "--output-format",
             "json",
             "--no-session-persistence",
             "-p",
             combined_prompt,
         ]
-        return {"student": target, "transport": "cli", "cmd": cmd, "cwd": str(workdir)}
+        return {
+            "student": target,
+            "transport": "cli",
+            "trial_mode": effective_mode,
+            "cmd": cmd,
+            "cwd": str(workdir),
+        }
+
+    if target == "gladys_110":
+        endpoint = f"{DEFAULT_GLADYS_110_URL}/v1/chat/completions"
+        payload = {
+            "model": DEFAULT_GLADYS_110_MODEL,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Tu es Lia / Gladys, cerveau technique de LBG Studios. "
+                        "Suis strictement le SKILL.md fourni, privilégie la justesse factuelle "
+                        "et réponds en français concis et structuré."
+                    ),
+                },
+                {"role": "user", "content": combined_prompt},
+            ],
+            "temperature": 0.1,
+            "max_tokens": min(max(256, int(max_tokens or 1400)), 1400),
+            "cache_prompt": True,
+        }
+        return {
+            "student": target,
+            "transport": "http",
+            "trial_mode": effective_mode,
+            "url": endpoint,
+            "payload": payload,
+        }
 
     endpoint = f"{strata_url.rstrip('/')}/v1/chat/completions"
     payload = {
@@ -377,17 +665,30 @@ def build_student_command(
             {"role": "user", "content": combined_prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 1200,
-        "chat_template_kwargs": {"enable_thinking": False},
+        "max_tokens": max(256, min(int(max_tokens or 2048), 4096)),
+        "chat_template_kwargs": {"enable_thinking": bool(enable_thinking)},
     }
-    return {"student": target, "transport": "http", "url": endpoint, "payload": payload}
+    return {
+        "student": target,
+        "transport": "http",
+        "trial_mode": effective_mode,
+        "url": endpoint,
+        "payload": payload,
+    }
 
 
-def _call_strata_http(url: str, payload: dict[str, Any], *, timeout_s: int = 120) -> tuple[bool, str]:
-    api_key = _load_strata_api_key()
+def _call_strata_http(
+    url: str,
+    payload: dict[str, Any],
+    *,
+    timeout_s: int = 120,
+    send_auth: bool = True,
+) -> tuple[bool, str]:
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+    if send_auth:
+        api_key = _load_strata_api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
@@ -395,11 +696,29 @@ def _call_strata_http(url: str, payload: dict[str, Any], *, timeout_s: int = 120
             body = json.loads(resp.read().decode("utf-8", errors="replace"))
         choices = body.get("choices") or []
         content = str(((choices[0].get("message") or {}).get("content")) or "") if choices else ""
-        return True, redact_secrets(content[:800])
+        return True, redact_secrets(content)
     except urllib.error.HTTPError as exc:
         return False, f"HTTP {exc.code}: {redact_secrets(str(exc))}"
     except Exception as exc:
         return False, redact_secrets(f"{type(exc).__name__}: {exc}")
+
+
+def _extract_claude_json_result(stdout_text: str, stderr_text: str) -> tuple[bool, str]:
+    """Extrait le champ `result` du JSON renvoyé par `claude -p --output-format json`."""
+    raw_out = (stdout_text or "").strip()
+    raw_err = (stderr_text or "").strip()
+    if raw_out.startswith("{"):
+        try:
+            parsed = json.loads(raw_out)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict):
+            is_err = bool(parsed.get("is_error"))
+            if "result" in parsed and parsed.get("result") is not None:
+                return (not is_err), redact_secrets(str(parsed.get("result") or ""))
+            if parsed.get("error"):
+                return False, redact_secrets(str(parsed.get("error")))
+    return True, redact_secrets(raw_out or raw_err)
 
 
 def run_trial(
@@ -407,12 +726,15 @@ def run_trial(
     *,
     dry_run: bool = True,
     student: str | None = None,
+    trial_mode: str | None = None,
+    enable_thinking: bool = False,
     endpoint: str = "",
     max_timeout_s: int = 300,
+    wait_slot_s: int = 0,
     skills_dir: Path | None = None,
     check_slot_live: bool = False,
 ) -> dict[str, Any]:
-    """Lance (ou simule en `dry_run=True`) un essai isolé du skill sur `qwen3_110` ou `qwen4_10`."""
+    """Lance (ou simule en `dry_run=True`) un essai isolé ou repo_readonly du skill."""
     loaded = show_skill(slug, skills_dir=skills_dir)
     if not loaded.get("ok"):
         return loaded
@@ -424,23 +746,54 @@ def run_trial(
     target_student = (student or manifest.get("student") or "qwen3_110").strip().lower()
     if target_student not in VALID_STUDENTS:
         return {"ok": False, "error": f"Student invalide '{target_student}'."}
+    effective_mode = (trial_mode or manifest.get("trial_mode") or "isolated").strip().lower()
+    if effective_mode not in VALID_TRIAL_MODES:
+        return {"ok": False, "error": f"trial_mode invalide '{effective_mode}'."}
 
-    resolved_qwen4_url = resolve_qwen4_endpoint(endpoint) if (target_student == "qwen4_10" and not dry_run) else (endpoint.strip().rstrip("/") or DEFAULT_QWEN4_8085_URL)
+    resolved_qwen4_url = (
+        resolve_qwen4_endpoint(endpoint)
+        if (target_student == "qwen4_10" and not dry_run)
+        else (endpoint.strip().rstrip("/") or DEFAULT_QWEN4_8085_URL)
+    )
 
     slot_info: dict[str, Any] | None = None
-    if target_student == "qwen3_110" and (check_slot_live or not dry_run):
+    if target_student in ("qwen3_110", "gladys_110") and (check_slot_live or not dry_run):
         slot_info = check_qwen3_110_slot()
+        if (
+            not dry_run
+            and wait_slot_s > 0
+            and slot_info.get("reachable")
+            and not slot_info.get("slot_free", False)
+        ):
+            deadline = time.monotonic() + min(int(wait_slot_s), 180)
+            while time.monotonic() < deadline:
+                time.sleep(2.0)
+                slot_info = check_qwen3_110_slot()
+                if slot_info.get("slot_free", False) or not slot_info.get("reachable"):
+                    break
 
     if dry_run:
-        with tempfile.TemporaryDirectory(prefix=f"lbg_distill_dry_{clean_slug}_") as tmp:
+        if effective_mode == "repo_readonly":
             plan = build_student_command(
                 target_student,
                 str(manifest.get("prompt") or ""),
                 skill_path,
-                Path(tmp),
+                REPO_ROOT,
                 strata_url=resolved_qwen4_url,
+                trial_mode=effective_mode,
+                enable_thinking=enable_thinking,
             )
-        # Redacter tout éventuel secret dans le plan affiché
+        else:
+            with tempfile.TemporaryDirectory(prefix=f"lbg_distill_dry_{clean_slug}_") as tmp:
+                plan = build_student_command(
+                    target_student,
+                    str(manifest.get("prompt") or ""),
+                    skill_path,
+                    Path(tmp),
+                    strata_url=resolved_qwen4_url,
+                    trial_mode=effective_mode,
+                    enable_thinking=enable_thinking,
+                )
         if "payload" in plan:
             plan["payload_preview_chars"] = len(json.dumps(plan["payload"]))
         return {
@@ -448,12 +801,14 @@ def run_trial(
             "dry_run": True,
             "slug": clean_slug,
             "student": target_student,
+            "trial_mode": effective_mode,
             "verify_cmd": manifest.get("verify_cmd") or "",
+            "quality_checks": manifest.get("quality_checks") or [],
             "slot_status": slot_info,
             "execution_plan": plan,
         }
 
-    if target_student == "qwen3_110" and slot_info and not slot_info.get("slot_free", False):
+    if target_student in ("qwen3_110", "gladys_110") and slot_info and not slot_info.get("slot_free", False):
         return {
             "ok": False,
             "slug": clean_slug,
@@ -464,18 +819,20 @@ def run_trial(
 
     t0 = time.monotonic()
     student_ok = False
-    student_note = ""
+    student_full_output = ""
     verify_ok: bool | None = None
     verify_note = ""
 
-    with tempfile.TemporaryDirectory(prefix=f"lbg_distill_trial_{clean_slug}_") as tmp:
-        workdir = Path(tmp)
+    def _exec_in_workdir(workdir: Path) -> None:
+        nonlocal student_ok, student_full_output, verify_ok, verify_note
         plan = build_student_command(
             target_student,
             str(manifest.get("prompt") or ""),
             skill_path,
             workdir,
             strata_url=resolved_qwen4_url,
+            trial_mode=effective_mode,
+            enable_thinking=enable_thinking,
         )
         if plan["transport"] == "cli":
             env = dict(os.environ)
@@ -490,17 +847,18 @@ def run_trial(
                     timeout=max(30, min(int(max_timeout_s), 900)),
                     check=False,
                 )
-                student_ok = proc.returncode == 0
-                raw_out = (proc.stdout or proc.stderr or "").strip()
-                student_note = redact_secrets(raw_out[:500])
+                json_ok, extracted = _extract_claude_json_result(proc.stdout or "", proc.stderr or "")
+                student_ok = proc.returncode == 0 and json_ok
+                student_full_output = extracted
             except subprocess.TimeoutExpired:
                 student_ok = False
-                student_note = f"Timeout claude -p ({max_timeout_s}s)"
+                student_full_output = f"Timeout claude -p ({max_timeout_s}s)"
         else:
-            student_ok, student_note = _call_strata_http(
+            student_ok, student_full_output = _call_strata_http(
                 plan["url"],
                 plan["payload"],
                 timeout_s=max(30, min(int(max_timeout_s), 300)),
+                send_auth=(target_student == "qwen4_10"),
             )
 
         verify_cmd = str(manifest.get("verify_cmd") or "").strip()
@@ -521,18 +879,29 @@ def run_trial(
                 verify_ok = False
                 verify_note = "Timeout verify_cmd (120s)"
 
+    if effective_mode == "repo_readonly":
+        _exec_in_workdir(REPO_ROOT)
+    else:
+        with tempfile.TemporaryDirectory(prefix=f"lbg_distill_trial_{clean_slug}_") as tmp:
+            _exec_in_workdir(Path(tmp))
+
+    qc = evaluate_quality_checks(student_full_output, manifest.get("quality_checks"))
     duration_s = round(time.monotonic() - t0, 2)
-    passed = bool(student_ok and (verify_ok is not False))
+    passed = bool(student_ok and (verify_ok is not False) and qc["all_passed"])
 
     trial_record = {
         "timestamp": _now_iso(),
         "version": int(manifest.get("version") or 1),
         "student": target_student,
+        "trial_mode": effective_mode,
         "passed": passed,
         "student_ok": student_ok,
         "verify_ok": verify_ok,
+        "quality_score": qc["score"],
+        "quality_checks_passed": qc["passed"],
+        "quality_checks_failed": qc["failed"],
         "duration_s": duration_s,
-        "notes": student_note[:240],
+        "notes": student_full_output[:800],
         "verify_notes": verify_note[:240],
     }
     trials = manifest.get("trials") if isinstance(manifest.get("trials"), list) else []
@@ -548,6 +917,7 @@ def run_trial(
         "dry_run": False,
         "slug": clean_slug,
         "student": target_student,
+        "trial_mode": effective_mode,
         "passed": passed,
         "status": manifest["status"],
         "trial": trial_record,
@@ -610,6 +980,11 @@ def main(argv: list[str] | None = None) -> int:
     p_show = sub.add_parser("show")
     p_show.add_argument("--slug", required=True)
 
+    p_match = sub.add_parser("match")
+    p_match.add_argument("--query", required=True)
+    p_match.add_argument("--top-k", type=int, default=2)
+    p_match.add_argument("--include-verified", action="store_true")
+
     p_draft = sub.add_parser("draft")
     p_draft.add_argument("--slug", required=True)
     p_draft.add_argument("--task-name", default="")
@@ -617,16 +992,22 @@ def main(argv: list[str] | None = None) -> int:
     p_draft.add_argument("--prompt", required=True)
     p_draft.add_argument("--step", action="append", default=[])
     p_draft.add_argument("--pitfall", action="append", default=[])
+    p_draft.add_argument("--trigger", action="append", default=[])
+    p_draft.add_argument("--quality-check", action="append", default=[])
+    p_draft.add_argument("--trial-mode", choices=list(VALID_TRIAL_MODES), default="isolated")
     p_draft.add_argument("--verify-cmd", default="")
     p_draft.add_argument("--student", choices=list(VALID_STUDENTS), default="qwen3_110")
 
     p_trial = sub.add_parser("trial")
     p_trial.add_argument("--slug", required=True)
     p_trial.add_argument("--student", choices=list(VALID_STUDENTS), default=None)
+    p_trial.add_argument("--trial-mode", choices=list(VALID_TRIAL_MODES), default=None)
+    p_trial.add_argument("--thinking", action="store_true", help="Active enable_thinking pour qwen4_10.")
     p_trial.add_argument("--endpoint", default="", help="Endpoint HTTP custom pour qwen4_10 (défaut: auto :8085 puis :8080).")
     p_trial.add_argument("--dry-run", action="store_true", default=False)
     p_trial.add_argument("--live", action="store_true", help="Exécute réellement le trial (sinon dry-run).")
     p_trial.add_argument("--timeout", type=int, default=300)
+    p_trial.add_argument("--wait-slot", type=int, default=0, help="Attente max (s) pour un créneau libre sur .110:8085.")
 
     p_prom = sub.add_parser("promote")
     p_prom.add_argument("--slug", required=True)
@@ -642,6 +1023,9 @@ def main(argv: list[str] | None = None) -> int:
             res = list_skills(skills_dir=sdir)
         elif args.cmd == "show":
             res = show_skill(args.slug, skills_dir=sdir)
+        elif args.cmd == "match":
+            statuses = ("accepted", "verified") if args.include_verified else ("accepted",)
+            res = match_skills(args.query, top_k=args.top_k, statuses=statuses, skills_dir=sdir)
         elif args.cmd == "draft":
             res = draft_skill(
                 slug=args.slug,
@@ -651,6 +1035,9 @@ def main(argv: list[str] | None = None) -> int:
                 steps=args.step,
                 pitfalls=args.pitfall,
                 verify_cmd=args.verify_cmd,
+                triggers=args.trigger,
+                quality_checks=args.quality_check,
+                trial_mode=args.trial_mode,
                 student=args.student,
                 skills_dir=sdir,
             )
@@ -660,8 +1047,11 @@ def main(argv: list[str] | None = None) -> int:
                 args.slug,
                 dry_run=is_dry,
                 student=args.student,
+                trial_mode=args.trial_mode,
+                enable_thinking=bool(args.thinking),
                 endpoint=args.endpoint,
                 max_timeout_s=args.timeout,
+                wait_slot_s=args.wait_slot,
                 skills_dir=sdir,
             )
         elif args.cmd == "promote":

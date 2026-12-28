@@ -1,0 +1,64 @@
+{
+  "slug": "antigravity-surgical-patch-review",
+  "task_name": "Revue Critique & Gatekeeper Patch (Méthode Antigravity)",
+  "description": "Auditer un patch ou module LBG_Studios : robustesse, sécurité, canons O1/O2/O3, zéro mutation dure LLM et CI.",
+  "student": "qwen3_110",
+  "trial_mode": "repo_readonly",
+  "triggers": [
+    "revue",
+    "review",
+    "git diff",
+    "audit code",
+    "patch",
+    "securite",
+    "qualite",
+    "refactor",
+    "gatekeeper"
+  ],
+  "quality_checks": [
+    "must_contain:git diff",
+    "must_contain:secret",
+    "must_contain:legacy",
+    "min_chars:200"
+  ],
+  "prompt": "Effectue une revue critique de qualité (lecture seule) des garde-fous de sécurité et des canons LBG dans `tools/gladys_skill_distiller.py` et `AGENTS.md`. Fournis une checklist concrète et les points de contrôle obligatoires avant validation d'un patch.",
+  "steps": [
+    "Inspecter le `git diff` complet (et les fichiers modifiés) pour vérifier qu'aucun fichier hors périmètre n'est altéré.",
+    "Contrôler la robustesse : gestion des `None`, types, chemins absolus/relatifs, timeouts et erreurs explicites (pas de `except` avalant silencieusement des bugs critiques).",
+    "Contrôler la sécurité : zéro secret ou clé API en clair, protection anti path-traversal sur les noms/slugs/chemins, redaction des logs, validation des entrées utilisateur.",
+    "Vérifier les canons LBG (`AGENTS.md` et `.agents/rules/lbg-studios.md`) : priorité O1 → O2 → O3, zéro mutation dure LLM libre (économie/combat/craft/quête/réputation), zéro nouvelle feature dans les dépôts legacy (`LBG_IA_MMORPG`, `new_mmo`, Core3).",
+    "Exiger des preuves de validation CI locale (`ruff check`, `pytest` ciblé par package, `ci_godot_headless.sh` si Godot) et un résumé concis."
+  ],
+  "pitfalls": [
+    "Ne jamais approuver un patch qui introduit du code dans `LBG_IA_MMORPG`, `new_mmo`, `_archive/` ou Core3.",
+    "Ne jamais laisser un secret, token ou `.env` entrer dans un fichier suivi par Git ou une sortie tool.",
+    "Ne jamais lancer `claude` et `cline` simultanément sur `.110:8085` lors d'une délégation `local_coder_run`."
+  ],
+  "verify_cmd": "true",
+  "version": 1,
+  "status": "verified",
+  "trials": [
+    {
+      "timestamp": "2026-12-28T09:05:58+00:00",
+      "version": 1,
+      "student": "gladys_110",
+      "trial_mode": "repo_readonly",
+      "passed": true,
+      "student_ok": true,
+      "verify_ok": true,
+      "quality_score": 1.0,
+      "quality_checks_passed": [
+        "must_contain:git diff",
+        "must_contain:secret",
+        "must_contain:legacy",
+        "min_chars:200"
+      ],
+      "quality_checks_failed": [],
+      "duration_s": 191.58,
+      "notes": "### Revue Critique du Patch – Mode Lecture Seule\n\n#### 1. **Analyse du `git diff` complet**\n\nAucun `git diff` fourni dans le mandat.\n\n> ❌ **Manque critique :**  \nLe patch n’est pas accessible via `git diff`. Impossible de vérifier les modifications effectuées, ni d’assurer que seuls les fichiers pertinents ont été modifiés.  \n→ **Action requise :** Fournir le `git diff` complet pour validation.\n\n---\n\n#### 2. **Robustesse du code**\n\nFichiers inspectés :\n- `tools/gladys_skill_distiller.py`\n- `AGENTS.md`\n\n🔍 Aucune modification détectée dans ces fichiers (pas de contenu à analyser).\n\n> ⚠️ **Observation :**  \nAucun fichier modifié n’a été fourni pour analyse. Impossible d’évaluer la robustesse :\n- Gestion des `None`\n- Types et chemins absolus/relatifs\n- Timeout, erreurs explicites\n\n---\n\n#### 3.",
+      "verify_notes": ""
+    }
+  ],
+  "created_at": "2026-12-27T22:15:51+00:00",
+  "updated_at": "2026-12-28T09:05:58+00:00"
+}

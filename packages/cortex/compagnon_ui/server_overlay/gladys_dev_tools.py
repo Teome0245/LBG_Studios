@@ -419,6 +419,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "video_to_vrma": "studio_3d",
     "cinematic_video_pipeline": "studio_3d",
     "generate_3d_prop_comfyui": "studio_3d",
+    "forge_3d_prop_sculta": "studio_3d",
     "control_avatar_studio_3d": "studio_3d",
     "godot_game_forge": "studio_3d",
     "o4_humanoid_control": "robotics_o4",
@@ -435,6 +436,8 @@ TOOL_CATEGORIES: dict[str, str] = {
     "proxmox_snapshot": "local_coder",
     "skill_distill": "skill_distill",
     "morning_briefing": "morning_briefing",
+    "cross_review_output": "reliability",
+    "action_ledger": "reliability",
 }
 
 
@@ -2507,8 +2510,32 @@ async def local_coder_run(
         if clean_targets
         else clean_prompt
     )
-    bounded_timeout = max(30, min(int(timeout_s or 240), 600))
     ws = get_workspace()
+    applied_skills: list[str] = []
+    try:
+        distiller = _load_skill_distiller()
+        matched = distiller.match_skills(
+            clean_prompt,
+            top_k=1,
+            statuses=("accepted",),
+            max_chars_per_skill=1400,
+            skills_dir=ws / ".agents" / "skills" / "distilled",
+        )
+        items = matched.get("matches") if isinstance(matched, dict) else None
+        if isinstance(items, list) and items:
+            top = items[0]
+            slug = str(top.get("slug") or "")
+            ver = top.get("version") or 1
+            excerpt = str(top.get("excerpt") or "").strip()
+            if slug and excerpt:
+                full_prompt = (
+                    f"Playbook LBG distillé à suivre strictement ({slug} v{ver}) :\n"
+                    f"{excerpt}\n\n---\n{full_prompt}"
+                )
+                applied_skills.append(slug)
+    except Exception:
+        pass
+    bounded_timeout = max(30, min(int(timeout_s or 240), 600))
     sub_env = _load_claude_sub_env()
 
     if safe_engine == "claude":
@@ -2630,7 +2657,7 @@ async def local_coder_run(
             else:
                 err_msg = stderr_s[:600] or stdout_s[:600] or f"Exit code {proc.returncode}"
 
-        return {
+        ret: dict[str, Any] = {
             "ok": ok,
             "engine": safe_engine,
             "mode": safe_mode,
@@ -2640,6 +2667,9 @@ async def local_coder_run(
             "stderr": stderr_s[:1000],
             "error": err_msg,
         }
+        if applied_skills:
+            ret["applied_skills"] = applied_skills
+        return ret
     except asyncio.TimeoutError:
         if proc is not None and proc.returncode is None:
             try:
@@ -2929,15 +2959,22 @@ async def skill_distill(
     prompt: str = "",
     steps: list[str] | None = None,
     pitfalls: list[str] | None = None,
+    triggers: list[str] | None = None,
+    quality_checks: list[str] | None = None,
+    trial_mode: str = "isolated",
+    enable_thinking: bool = False,
     verify_cmd: str = "",
     student: str = "qwen3_110",
+    query: str = "",
+    top_k: int = 2,
+    include_verified: bool = False,
     dry_run: bool = True,
     force: bool = False,
     timeout_s: int = 300,
 ) -> dict[str, Any]:
-    """Workflow skill-distill LBG : status, list, show, draft, trial, promote."""
+    """Workflow skill-distill LBG : status, list, show, match, draft, trial, promote."""
     act = (action or "list").strip().lower()
-    allowed = {"status", "list", "show", "draft", "trial", "promote"}
+    allowed = {"status", "list", "show", "match", "draft", "trial", "promote"}
     if act not in allowed:
         return {"ok": False, "error": f"Action invalide '{action}' (attendu: {'|'.join(sorted(allowed))})."}
 
@@ -2954,6 +2991,14 @@ async def skill_distill(
             return distiller.list_skills(skills_dir=skills_dir)
         if act == "show":
             return distiller.show_skill(slug, skills_dir=skills_dir)
+        if act == "match":
+            statuses = ("accepted", "verified") if include_verified else ("accepted",)
+            return distiller.match_skills(
+                query,
+                top_k=max(1, min(int(top_k or 2), 5)),
+                statuses=statuses,
+                skills_dir=skills_dir,
+            )
         if act == "draft":
             return distiller.draft_skill(
                 slug=slug,
@@ -2962,6 +3007,9 @@ async def skill_distill(
                 prompt=prompt,
                 steps=steps,
                 pitfalls=pitfalls,
+                triggers=triggers,
+                quality_checks=quality_checks,
+                trial_mode=trial_mode,
                 verify_cmd=verify_cmd,
                 student=student,
                 skills_dir=skills_dir,
@@ -2971,12 +3019,70 @@ async def skill_distill(
                 slug,
                 dry_run=bool(dry_run),
                 student=student or None,
+                trial_mode=trial_mode or None,
+                enable_thinking=bool(enable_thinking),
                 max_timeout_s=timeout_s,
                 skills_dir=skills_dir,
             )
         return distiller.promote_skill(slug, force=bool(force), skills_dir=skills_dir)
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
+
+
+async def match_distilled_skills(
+    query: str,
+    *,
+    top_k: int = 2,
+    include_verified: bool = False,
+) -> dict[str, Any]:
+    """Recherche rapide et non bloquante des skills distillés applicables (local ou worker .143)."""
+    clean_query = (query or "").strip()
+    if not clean_query:
+        return {"ok": True, "count": 0, "matches": []}
+
+    safe_top_k = max(1, min(int(top_k or 2), 5))
+    worker_url = (os.getenv("LBG_GLADYS_DEV_WORKER_URL") or "").strip().rstrip("/")
+    if not worker_url:
+        try:
+            distiller = _load_skill_distiller()
+            statuses = ("accepted", "verified") if include_verified else ("accepted",)
+            return distiller.match_skills(
+                clean_query,
+                top_k=safe_top_k,
+                statuses=statuses,
+                skills_dir=get_workspace() / ".agents" / "skills" / "distilled",
+            )
+        except Exception as exc:
+            return {"ok": False, "count": 0, "matches": [], "error": f"{type(exc).__name__}: {exc}"}
+
+    token = (os.getenv("LBG_GLADYS_DEV_TOKEN") or "").strip()
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Gladys-Token"] = token
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.post(
+                f"{worker_url}/tool",
+                headers=headers,
+                json={
+                    "tool": "skill_distill",
+                    "arguments": {
+                        "action": "match",
+                        "query": clean_query,
+                        "top_k": safe_top_k,
+                        "include_verified": bool(include_verified),
+                    },
+                },
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, dict):
+                return data
+        return {"ok": False, "count": 0, "matches": [], "error": f"HTTP {resp.status_code}"}
+    except Exception as exc:
+        return {"ok": False, "count": 0, "matches": [], "error": f"{type(exc).__name__}: {exc}"}
 
 
 async def morning_briefing(hours: int = 14, save_snapshot: bool = False) -> dict[str, Any]:
@@ -2989,6 +3095,125 @@ async def morning_briefing(hours: int = 14, save_snapshot: bool = False) -> dict
     return await mb.build_morning_briefing(
         hours=max(1, min(int(hours or 14), 72)),
         save_snapshot=bool(save_snapshot),
+    )
+
+
+def _load_sculta_prop_forge() -> Any:
+    """Charge dynamiquement `tools/sculta_prop_forge.py` depuis le workspace actif."""
+    import importlib.util
+
+    path = (get_workspace() / "tools" / "sculta_prop_forge.py").resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"sculta_prop_forge.py introuvable ({path}).")
+    spec = importlib.util.spec_from_file_location("lbg_sculta_prop_forge", str(path))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Impossible de charger le module depuis {path}.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def forge_3d_prop_sculta(
+    action: str = "list_presets",
+    preset: str = "",
+    script_path: str = "",
+    name: str = "",
+    file_path: str = "",
+    view: str = "quad",
+    validate_godot: bool = True,
+    install_prime_client: bool = False,
+    emit_svg: bool = False,
+    strict: bool = True,
+    timeout_s: int = 90,
+) -> dict[str, Any]:
+    """Génère ou inspecte des props hard-surface (.glb) sans GPU via Sculta (pure-Rust/WASM)."""
+    act = (action or "list_presets").strip().lower()
+    if act not in ("list_presets", "build", "inspect"):
+        return {"ok": False, "error": f"Action invalide '{action}' (attendu: list_presets|build|inspect)."}
+    try:
+        forge = _load_sculta_prop_forge()
+    except Exception as exc:
+        return {"ok": False, "error": f"Chargement sculta_prop_forge impossible : {type(exc).__name__}: {exc}"}
+
+    def _run() -> dict[str, Any]:
+        if act == "list_presets":
+            return forge.list_presets()
+        if act == "inspect":
+            return forge.inspect_glb(file_path, timeout_s=max(15, min(int(timeout_s or 45), 120)))
+        return forge.build_prop(
+            preset=preset,
+            script_path=script_path or None,
+            name=name,
+            view=view or "quad",
+            strict=bool(strict),
+            emit_svg=bool(emit_svg),
+            validate_godot=bool(validate_godot),
+            install_prime_client=bool(install_prime_client),
+            timeout_s=max(20, min(int(timeout_s or 90), 180)),
+        )
+
+    return await asyncio.to_thread(_run)
+
+
+async def cross_review_output(
+    content: str,
+    context: str = "",
+    producer_model: str = "",
+    affected_files: list[str] | None = None,
+    mode: str = "auto",
+    timeout_s: float = 45.0,
+) -> dict[str, Any]:
+    """Niveau 4 Vibeworker : relecture croisée déterministe + 2e modèle local indépendant."""
+    try:
+        from src.services import gladys_cross_review as cr  # type: ignore
+    except ImportError:
+        import gladys_cross_review as cr  # type: ignore
+
+    return await cr.cross_review_output(
+        content,
+        context=context,
+        producer_model=producer_model,
+        affected_files=affected_files,
+        mode=mode,
+        timeout_s=max(5.0, min(float(timeout_s or 45.0), 120.0)),
+    )
+
+
+async def action_ledger(
+    action: str = "status",
+    dedup_key: str = "",
+    title: str = "",
+    category: str = "general",
+    owner: str = "gladys",
+    status: str = "",
+    result_summary: str = "",
+    error_summary: str = "",
+    reason: str = "",
+    reviewed_by: str = "",
+    max_runs: int = 1,
+    cooldown_s: float = 0.0,
+    limit: int = 30,
+) -> dict[str, Any]:
+    """Niveau 5 Vibeworker : liste de suivi persistante anti-doublons."""
+    try:
+        from src.services import gladys_action_ledger as al  # type: ignore
+    except ImportError:
+        import gladys_action_ledger as al  # type: ignore
+
+    return al.manage_action_ledger(
+        action=action,
+        dedup_key=dedup_key,
+        title=title,
+        category=category,
+        owner=owner,
+        status=status,
+        result_summary=result_summary,
+        error_summary=error_summary,
+        reason=reason,
+        reviewed_by=reviewed_by,
+        max_runs=max_runs,
+        cooldown_s=cooldown_s,
+        limit=limit,
     )
 
 
@@ -3327,6 +3552,9 @@ TOOL_DISPATCH: dict[str, Any] = {
     "gemini_assist": gemini_assist,
     "skill_distill": skill_distill,
     "morning_briefing": morning_briefing,
+    "forge_3d_prop_sculta": forge_3d_prop_sculta,
+    "cross_review_output": cross_review_output,
+    "action_ledger": action_ledger,
     "scrapaltai_world_status": scrapaltai_world_status,
     "create_vrm_avatar_blender": create_vrm_avatar_blender,
     "convert_3d_to_vrm_blender": convert_3d_to_vrm_blender,
@@ -4206,14 +4434,14 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
             "name": "skill_distill",
             "description": (
                 "Distille une tâche validée en skill réutilisable SKILL.md pour modèles locaux 0 € "
-                "(qwen3_110 ou qwen4_10). Actions : status, list, show, draft, trial (dry_run=true par défaut), promote."
+                "(qwen3_110 ou qwen4_10). Actions : status, list, show, match, draft, trial (dry_run=true par défaut), promote."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "action": {
                         "type": "string",
-                        "enum": ["status", "list", "show", "draft", "trial", "promote"],
+                        "enum": ["status", "list", "show", "match", "draft", "trial", "promote"],
                     },
                     "slug": {"type": "string", "description": "Identifiant sûr [a-z0-9_-]."},
                     "task_name": {"type": "string"},
@@ -4221,8 +4449,14 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "prompt": {"type": "string", "description": "Prompt de référence de la tâche."},
                     "steps": {"type": "array", "items": {"type": "string"}},
                     "pitfalls": {"type": "array", "items": {"type": "string"}},
+                    "triggers": {"type": "array", "items": {"type": "string"}},
+                    "quality_checks": {"type": "array", "items": {"type": "string"}},
+                    "trial_mode": {"type": "string", "enum": ["isolated", "repo_readonly"]},
                     "verify_cmd": {"type": "string", "description": "Commande de preuve objective."},
-                    "student": {"type": "string", "enum": ["qwen3_110", "qwen4_10"]},
+                    "student": {"type": "string", "enum": ["qwen3_110", "gladys_110", "qwen4_10"]},
+                    "query": {"type": "string", "description": "Requête pour action='match'."},
+                    "top_k": {"type": "integer"},
+                    "include_verified": {"type": "boolean"},
                     "dry_run": {"type": "boolean"},
                     "force": {"type": "boolean"},
                     "timeout_s": {"type": "integer"},
@@ -4246,6 +4480,84 @@ OPENAI_TOOLS_SCHEMA: list[dict[str, Any]] = [
                     "hours": {"type": "integer", "description": "Fenêtre d'analyse crons/webhooks (défaut 14 h)."},
                     "save_snapshot": {"type": "boolean", "description": "Sauvegarder le snapshot MMO pour le prochain delta."},
                 },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "forge_3d_prop_sculta",
+            "description": (
+                "Génère ou inspecte des props 3D hard-surface (.glb) sans GPU via Sculta (pure-Rust/WASM) "
+                "pour Godot prime-client. Actions : list_presets, build, inspect."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["list_presets", "build", "inspect"]},
+                    "preset": {"type": "string", "description": "sci_fi_crate | colony_beacon | terminal_pedestal"},
+                    "script_path": {"type": "string", "description": "Chemin vers un script .sculta personnalisé."},
+                    "name": {"type": "string"},
+                    "file_path": {"type": "string", "description": "Chemin .glb pour action='inspect'."},
+                    "view": {"type": "string", "enum": ["quad", "front", "back", "right", "left", "top", "iso"]},
+                    "validate_godot": {"type": "boolean"},
+                    "install_prime_client": {"type": "boolean"},
+                    "emit_svg": {"type": "boolean"},
+                    "strict": {"type": "boolean"},
+                    "timeout_s": {"type": "integer"},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cross_review_output",
+            "description": (
+                "Niveau 4 fiabilité : relecture croisée d'une proposition/code/plan par garde-fous déterministes "
+                "LBG + 2e modèle local indépendant. Retourne verdict (ok/issues_found/blocked) et anomalies uniquement."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "content": {"type": "string", "description": "Proposition, diff, script ou réponse à vérifier."},
+                    "context": {"type": "string"},
+                    "producer_model": {"type": "string", "description": "Modèle ayant produit la sortie (évite l'auto-relecture)."},
+                    "affected_files": {"type": "array", "items": {"type": "string"}},
+                    "mode": {"type": "string", "enum": ["auto", "static", "strict"]},
+                    "timeout_s": {"type": "number"},
+                },
+                "required": ["content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "action_ledger",
+            "description": (
+                "Niveau 5 fiabilité : liste de suivi persistante anti-doublons (JSON atomique). "
+                "Actions : status, list, claim (vérifie si déjà fait/en cours/cooldown), complete, fail, skip, reset (HITL)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "list", "claim", "complete", "fail", "skip", "reset"]},
+                    "dedup_key": {"type": "string", "description": "Clé unique stable (ex: relance_client_123)."},
+                    "title": {"type": "string"},
+                    "category": {"type": "string"},
+                    "owner": {"type": "string"},
+                    "status": {"type": "string"},
+                    "result_summary": {"type": "string"},
+                    "error_summary": {"type": "string"},
+                    "reason": {"type": "string"},
+                    "reviewed_by": {"type": "string"},
+                    "max_runs": {"type": "integer"},
+                    "cooldown_s": {"type": "number"},
+                    "limit": {"type": "integer"},
+                },
+                "required": ["action"],
             },
         },
     },
@@ -4397,6 +4709,16 @@ async def execute_tool_call(tool_name: str, arguments: dict[str, Any] | str) -> 
         req_timeout = 150.0
     elif tool_name == "generate_3d_prop_comfyui":
         req_timeout = 420.0
+    elif tool_name == "forge_3d_prop_sculta":
+        req_timeout = 120.0
+    elif tool_name == "cross_review_output":
+        try:
+            t_arg = parsed_args.get("timeout_s") if isinstance(parsed_args, dict) else 45
+            req_timeout = max(30.0, float(t_arg or 45) + 20.0)
+        except Exception:
+            req_timeout = 65.0
+    elif tool_name == "action_ledger":
+        req_timeout = 15.0
     elif tool_name == "control_avatar_studio_3d":
         req_timeout = 75.0
     elif tool_name == "godot_game_forge":

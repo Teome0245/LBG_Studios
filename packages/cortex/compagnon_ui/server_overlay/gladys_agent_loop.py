@@ -21,12 +21,14 @@ try:
         OPENAI_TOOLS_SCHEMA,
         execute_tool_call,
         get_active_workspace_label,
+        match_distilled_skills,
     )
 except ImportError:
     from gladys_dev_tools import (  # type: ignore
         OPENAI_TOOLS_SCHEMA,
         execute_tool_call,
         get_active_workspace_label,
+        match_distilled_skills,
     )
 
 logger = logging.getLogger("lbg.gladys.agent_loop")
@@ -52,6 +54,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|"
     r"\b(?:skill[_ -]?distill|distill(?:er|e|ation)\s+(?:(?:un|une|ce|cette|le|la|des)\s+)?(?:t[aâ]che|session|skill))\b|"
     r"\b(?:briefing\s+matinal|point\s+du\s+matin|r[eé]sum[eé]\s+matinal|morning\s+briefing)\b|"
+    r"\b(?:sculta|forge_3d_prop_sculta|prop\s+sculta)\b|"
+    r"\b(?:cross_review(?:_output)?|relecture\s+crois[ée]e|action_ledger|liste\s+de\s+suivi|anti[- ]?doublon(?:s)?)\b|"
     r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+|"
     r"\b(cli[- ]?anything|cli[- ]?hub|libreoffice|gimp|inkscape|freecad|audacity)\b|"
     r"\b(?:rea_analyze|reverse[- ]?engineer(?:ing)?|r[eé]tro[- ]?ing[eé]nierie|d[eé]compil\w*|inspect[- ]artifact|analyze[- ]javascript[- ]application|inspect[- ]binary[- ]layout|inspect[- ]sqlite[- ]database|inspect[- ]pe[- ]resources|inspect[- ]android[- ]package|inspect[- ]wasm[- ]artifact)\b|"
@@ -408,6 +412,7 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
         "cinematic_video_pipeline",
         "generate_showcase_10s",
         "generate_3d_prop_comfyui",
+        "forge_3d_prop_sculta",
         "video_to_vrma",
     ),
     "godot_gamedev": (
@@ -451,6 +456,12 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     "morning_briefing": (
         "morning_briefing",
         "scrapaltai_world_status",
+        "search_tools",
+    ),
+    "reliability": (
+        "cross_review_output",
+        "action_ledger",
+        "read_file",
         "search_tools",
     ),
     "antigravity": (
@@ -577,6 +588,9 @@ _SKILL_DISTILL_RE = re.compile(
 _MORNING_BRIEFING_RE = re.compile(
     r"(?i)\b(?:briefing\s+matinal|point\s+du\s+matin|r[eé]sum[eé]\s+matinal|morning\s+briefing)\b"
 )
+_RELIABILITY_RE = re.compile(
+    r"(?i)\b(?:cross_review(?:_output)?|relecture\s+crois[ée]e|second\s+mod[èe]le|action_ledger|liste\s+de\s+suivi|anti[- ]?doublon(?:s)?|v[eé]rifier\s+si\s+d[ée]j[àa]\s+(?:fait|relanc[ée]))\b"
+)
 
 
 # Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
@@ -626,10 +640,14 @@ def requires_confirmation(tool_name: str, tool_args: dict[str, Any] | str | None
         return not bool(args.get("dry_run", True))
     if name == "proxmox_snapshot":
         return act in ("create", "rollback") and not bool(args.get("dry_run", False))
-    if name in ("o4_humanoid_control", "gemini_assist", "morning_briefing"):
+    if name in ("o4_humanoid_control", "gemini_assist", "morning_briefing", "cross_review_output"):
         return False
+    if name == "action_ledger":
+        return act == "reset"
+    if name == "forge_3d_prop_sculta":
+        return bool(args.get("install_prime_client", False))
     if name == "skill_distill":
-        if act in ("", "status", "list", "show", "draft"):
+        if act in ("", "status", "list", "show", "match", "draft"):
             return False
         if act == "trial":
             return not bool(args.get("dry_run", True))
@@ -686,6 +704,8 @@ def select_tools_for_prompt(
             matched_groups.append("skill_distill")
         if _MORNING_BRIEFING_RE.search(probe_text) and "morning_briefing" not in matched_groups:
             matched_groups.append("morning_briefing")
+        if _RELIABILITY_RE.search(probe_text) and "reliability" not in matched_groups:
+            matched_groups.append("reliability")
         if _LOCAL_CODER_TOOLS_RE.search(probe_text) and "local_coder" not in matched_groups:
             matched_groups.append("local_coder")
         if _VIDEO_PIPELINE_TOOLS_RE.search(probe_text) and "video_pipeline" not in matched_groups:
@@ -754,7 +774,42 @@ Règles :
 7. Pour toute tâche de code lourde (édition multi-fichiers, refactor, création de modules/tests), utilise manage_claude_queue ou local_coder_run (0 € sur .110:8085) ; n'escalade vers antigravity_run_task (tokens cloud) qu'en cas de blocage, d'architecture critique ou de revue finale.
 8. Boucle visuelle obligatoire (3D/UI) : après un rendu Blender (`blender_visual_check.py`), Godot (`--vue` / `capture_snapshot`) ou ComfyUI, appelle `inspect_image` (avec `ref_path` si une maquette existe) pour identifier et corriger les 3 défauts visuels majeurs avant validation.
 9. Synergie Gemini + Claude Code : utilise `gemini_assist` (lecture seule : analyse URL YouTube, recherche Google avec grounding, second avis critique) puis confie l'implémentation code à `local_coder_run` (`claude -p` local 0 € sur .110).
-10. Distillation de skills : utilise `skill_distill` (list/show/draft/trial/promote) pour capitaliser une tâche validée en `SKILL.md` exécutable à 0 € par `qwen3_110` ou `qwen4_10` (toujours `trial` en `dry_run=true` d'abord, puis validation humaine avant `promote`)."""
+10. Distillation de skills : utilise `skill_distill` (list/show/draft/trial/promote) pour capitaliser une tâche validée en `SKILL.md` exécutable à 0 € par `qwen3_110` ou `qwen4_10` (toujours `trial` en `dry_run=true` d'abord, puis validation humaine avant `promote`).
+11. Fiabilité (Niveaux 3–5 Vibeworker) : si un cas sort des skills/règles ou touche une mutation dure, ne décide rien seul et escalade à l'humain. Fais relire les propositions critiques par un 2e modèle indépendant via `cross_review_output`. Pour toute tâche planifiée ou relance récurrente, consulte et mets à jour `action_ledger` (`claim` avant exécution, `complete`/`fail` après) afin de ne jamais exécuter deux fois la même action.
+12. Qualité et justesse avant vitesse : ne conclus jamais sur une supposition. Lis les fichiers pertinents, identifie la cause racine, prouve chaque affirmation par un outil exécuté (diff/ruff/pytest/health) et suis strictement tout « Playbook distillé applicable » injecté dans ton contexte."""
+
+
+async def _fetch_matching_distilled_skills(prompt: str, *, top_k: int = 2) -> list[dict[str, Any]]:
+    """Charge de façon non bloquante les playbooks distillés `accepted` pertinents."""
+    if os.getenv("LBG_GLADYS_INJECT_DISTILLED_SKILLS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return []
+    try:
+        res = await match_distilled_skills(prompt, top_k=top_k, include_verified=False)
+        if isinstance(res, dict) and res.get("ok") and isinstance(res.get("matches"), list):
+            return [m for m in res["matches"] if isinstance(m, dict) and m.get("slug") and m.get("excerpt")]
+    except Exception:
+        pass
+    return []
+
+
+def _format_distilled_skills_block(entries: list[dict[str, Any]], max_total_chars: int = 2400) -> str:
+    if not entries:
+        return ""
+    blocks: list[str] = ["\n\n## Playbooks distillés applicables (à suivre strictement)"]
+    used = 0
+    for item in entries:
+        slug = str(item.get("slug") or "")
+        ver = item.get("version") or 1
+        excerpt = str(item.get("excerpt") or "").strip()
+        if not slug or not excerpt:
+            continue
+        remaining = max_total_chars - used
+        if remaining < 120:
+            break
+        chunk = excerpt[:remaining]
+        blocks.append(f"\n### {slug} (v{ver})\n{chunk}")
+        used += len(chunk)
+    return "\n".join(blocks) if len(blocks) > 1 else ""
 
 
 def _timeline_step(
@@ -943,7 +998,7 @@ async def run_gladys_dev_agent(
     *,
     conversation_id: str = "default",
     recent_turns: list[dict[str, Any]] | None = None,
-    max_turns: int = 6,
+    max_turns: int = 8,
     timeout_per_turn_s: float = DEFAULT_TURN_TIMEOUT_S,
     api_base_url: str = DEFAULT_LLAMA_SERVER_URL,
     model: str = DEFAULT_MODEL_NAME,
@@ -984,7 +1039,21 @@ async def run_gladys_dev_agent(
         )
     ]
 
-    sys_prompt = (system_prompt_override or "").strip() or GLADYS_DEV_SYSTEM_PROMPT
+    applied_skill_entries: list[dict[str, Any]] = []
+    if (system_prompt_override or "").strip():
+        sys_prompt = system_prompt_override.strip()
+    else:
+        sys_prompt = GLADYS_DEV_SYSTEM_PROMPT
+        applied_skill_entries = await _fetch_matching_distilled_skills(prompt, top_k=2)
+        if applied_skill_entries:
+            sys_prompt += _format_distilled_skills_block(applied_skill_entries, max_total_chars=2400)
+            timeline.append(
+                _timeline_step(
+                    kind="plan",
+                    label="Playbooks distillés injectés",
+                    detail=", ".join(str(s.get("slug")) for s in applied_skill_entries),
+                )
+            )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": sys_prompt}
     ]
@@ -1087,6 +1156,7 @@ async def run_gladys_dev_agent(
 
     active_tools_chars = len(json.dumps(active_tools, ensure_ascii=False))
     active_ctx_tokens = DEFAULT_LIGHT_CONTEXT_TOKENS if used_light_fallback else None
+    quality_thinking = os.getenv("LBG_GLADYS_QUALITY_THINKING", "0").strip().lower() in ("1", "true", "yes", "on")
 
     for iteration in range(1, max_turns + 1):
         t_call = time.time()
@@ -1104,12 +1174,12 @@ async def run_gladys_dev_agent(
                 "tools": active_tools,
                 "temperature": 0.1,
                 "presence_penalty": 0.3,
-                "max_tokens": 768 if used_light_fallback else 1536,
+                "max_tokens": 768 if used_light_fallback else 2048,
             }
             if _supports_llama_cache_prompt(active_url):
                 payload["cache_prompt"] = True
             if using_turbo:
-                payload["chat_template_kwargs"] = {"enable_thinking": False}
+                payload["chat_template_kwargs"] = {"enable_thinking": quality_thinking}
             try:
                 resp = await _post_completion(active_url, payload, active_timeout_s, use_turbo_auth=using_turbo)
                 if resp.status_code != 200:
@@ -1350,12 +1420,12 @@ async def run_gladys_dev_agent(
                 "model": active_model,
                 "messages": messages,
                 "temperature": 0.2,
-                "max_tokens": 1536,
+                "max_tokens": 2048,
             }
             if _supports_llama_cache_prompt(active_url):
                 synth_payload["cache_prompt"] = True
             if using_turbo:
-                synth_payload["chat_template_kwargs"] = {"enable_thinking": False}
+                synth_payload["chat_template_kwargs"] = {"enable_thinking": quality_thinking}
             resp_synth = await _post_completion(
                 active_url,
                 synth_payload,
@@ -1407,6 +1477,7 @@ async def run_gladys_dev_agent(
         "agent_action": "gladys_agent_execution",
         "timeline": timeline,
         "tools_used": tools_used,
+        "applied_skills": [str(s.get("slug")) for s in applied_skill_entries],
         "workspace": workspace_path,
         "conversation_id": conversation_id,
     }

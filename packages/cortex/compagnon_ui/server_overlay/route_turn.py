@@ -57,6 +57,8 @@ _DEV_AGENT_TRIGGERS_RE = re.compile(
     r"|\b(?:gemini_assist|demande\s+[àa]\s+gemini|second\s+avis(?:\s+[àa])?\s+gemini|avis\s+(?:de\s+)?gemini)\b|https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch|shorts)|youtu\.be/)[^\s]+"
     r"|\b(?:skill[_ -]?distill|distill(?:er|e|ation)\s+(?:(?:un|une|ce|cette|le|la|des)\s+)?(?:t[aâ]che|session|skill))\b"
     r"|\b(?:briefing\s+matinal|point\s+du\s+matin|r[eé]sum[eé]\s+matinal|morning\s+briefing)\b"
+    r"|\b(?:sculta|forge_3d_prop_sculta|prop\s+sculta)\b"
+    r"|\b(?:cross_review(?:_output)?|relecture\s+crois[ée]e|action_ledger|liste\s+de\s+suivi|anti[- ]?doublon(?:s)?)\b"
     r")"
 )
 

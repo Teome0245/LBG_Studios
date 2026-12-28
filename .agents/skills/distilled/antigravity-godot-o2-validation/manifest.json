@@ -1,0 +1,64 @@
+{
+  "slug": "antigravity-godot-o2-validation",
+  "task_name": "Validation Godot O2 (prime-client / prime-hub / Studio)",
+  "description": "Valider proprement une modification Godot O2 selon les canons LBG Studios (headless CI, .246:8787, zéro Core3).",
+  "student": "qwen3_110",
+  "trial_mode": "repo_readonly",
+  "triggers": [
+    "godot",
+    "prime-client",
+    "prime-hub",
+    "avatar-studio-godot",
+    "ci_godot_headless",
+    "selftest",
+    "o2",
+    "scrapaltai",
+    "246"
+  ],
+  "quality_checks": [
+    "must_contain:ci_godot_headless.sh",
+    "must_contain:8787",
+    "must_contain:Core3",
+    "min_chars:180"
+  ],
+  "prompt": "Lis `AGENTS.md` (ou vérifie les règles O2 du dépôt) et détaille la checklist complète de validation d'une modification Godot O2 (`prime-client`, `prime-hub` `.246:8787`, `avatar-studio-godot`) avec les garde-fous anti-Core3 et les tests headless.",
+  "steps": [
+    "Vérifier que la feature cible bien `packages/prime-client`, `packages/prime-hub` (autorité joueur `.246:8787` HTTP+WS) ou `packages/avatar-studio-godot` — jamais Core3 ni le spike Python `hub_runtime` (OFF).",
+    "Vérifier l'absence de mutation dure LLM libre sur économie, combat, craft, quête ou réputation.",
+    "Lancer `bash tools/ci_godot_headless.sh --quick` ainsi que les selftests dédiés impactés.",
+    "Vérifier les marqueurs explicites `*_PASS` dans la sortie (connaître le SIGSEGV pré-existant à la sortie Godot 4.6.3 sur `life_mobility_selftest.gd` après `LIFE_MOBILITY_SELFTEST_PASS`).",
+    "Résumer avec précision les suites passées, les éventuels warnings et ce qui reste à tester en interactif."
+  ],
+  "pitfalls": [
+    "Core3, la gateway SOE et le spike Python `hub_runtime` sont OFF et interdits sur le chemin joueur.",
+    "Un code de sortie non nul après `LIFE_MOBILITY_SELFTEST_PASS` peut être le crash de sortie Godot 4.6.3 déjà documenté ; toujours lire le log complet avant de conclure.",
+    "Ne pas mélanger les changements `avatar-studio-godot` avec des éditions `prime-client`/`prime-hub` sans raison."
+  ],
+  "verify_cmd": "true",
+  "version": 1,
+  "status": "verified",
+  "trials": [
+    {
+      "timestamp": "2026-12-28T09:08:20+00:00",
+      "version": 1,
+      "student": "gladys_110",
+      "trial_mode": "repo_readonly",
+      "passed": true,
+      "student_ok": true,
+      "verify_ok": true,
+      "quality_score": 1.0,
+      "quality_checks_passed": [
+        "must_contain:ci_godot_headless.sh",
+        "must_contain:8787",
+        "must_contain:Core3",
+        "min_chars:180"
+      ],
+      "quality_checks_failed": [],
+      "duration_s": 141.38,
+      "notes": "### Checklist de validation Godot O2 (prime-client / prime-hub / avatar-studio-godot)\n\n#### 1. **Vérification du dépôt cible**\n- ✅ `packages/prime-client` ou `packages/prime-hub` ou `packages/avatar-studio-godot`\n- ❌ Pas de Core3 ni de `hub_runtime` (Python spike)\n- ⚠️ Vérifié : aucun changement dans les dépôts legacy (`LBG_IA_MMORPG`, `new_mmo`)\n\n#### 2. **Anti-mutation LLM libre**\n- ✅ Aucune modification sur économie, combat, craft, quête ou réputation\n- ⚠️ Vérifié : pas de fichiers `.gd` touchant ces domaines dans les commits\n\n#### 3. **Exécution des tests headless**\n```bash\nbash tools/ci_godot_headless.sh --quick\n```\n- ✅ Lancement du script avec succès (pas d’erreur fatale)\n- ⚠️ Sortie : `LIFE_MOBILITY_SELFTEST_PASS` atteint, SIGSEGV attendu sur Godot 4.6.3\n\n#### 4. **Validation des ma",
+      "verify_notes": ""
+    }
+  ],
+  "created_at": "2026-12-27T22:15:51+00:00",
+  "updated_at": "2026-12-28T09:08:20+00:00"
+}

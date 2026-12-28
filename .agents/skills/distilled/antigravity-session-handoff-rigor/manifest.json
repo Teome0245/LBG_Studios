@@ -1,0 +1,59 @@
+{
+  "slug": "antigravity-session-handoff-rigor",
+  "task_name": "Rigueur Session & Handoff (Cursor ↔ Antigravity ↔ Gladys)",
+  "description": "Démarrer et clôturer proprement une session technique LBG Studios avec continuité documentaire factuelle.",
+  "student": "qwen3_110",
+  "trial_mode": "repo_readonly",
+  "triggers": [
+    "handoff",
+    "session_en_cours",
+    "priorites",
+    "cadrage",
+    "reprise session",
+    "bilan session",
+    "continuer"
+  ],
+  "quality_checks": [
+    "must_contain:SESSION_EN_COURS.md",
+    "must_contain:PRIORITES_ACTUELLES.md",
+    "min_chars:160"
+  ],
+  "prompt": "Lis les premières lignes de `docs/SESSION_EN_COURS.md` et vérifie la présence de `docs/PRIORITES_ACTUELLES.md`. Décris exactement le protocole de démarrage et de clôture de session technique LBG Studios sans écraser les travaux parallèles.",
+  "steps": [
+    "Au démarrage : lire `docs/SESSION_EN_COURS.md`, puis `docs/PRIORITES_ACTUELLES.md` si l'objectif n'est pas clair, et tout handoff `docs/handoff_antigravity_*.md` cité.",
+    "Vérifier l'état du working tree (`git status --short`) pour respecter les fichiers déjà modifiés par une autre session.",
+    "Cadrer l'intervention en ≤ 8 lignes : objectif, contraintes O1/O2/O3, fichiers cibles, prochain pas.",
+    "Avant de quitter ou changer de sujet : mettre à jour `docs/SESSION_EN_COURS.md` de façon factuelle (date, fichiers touchés, preuves CI exactes, bloquants, 3 prochaines actions)."
+  ],
+  "pitfalls": [
+    "Ne jamais réécrire ou supprimer l'historique existant de `docs/SESSION_EN_COURS.md` : ajouter une entrée concise en tête de section.",
+    "Ne jamais mélanger deux handoffs distincts dans la même session sans demande explicite.",
+    "Ne jamais annoncer un test ou un déploiement comme fait sans preuve vérifiée."
+  ],
+  "verify_cmd": "true",
+  "version": 1,
+  "status": "verified",
+  "trials": [
+    {
+      "timestamp": "2026-12-28T09:12:04+00:00",
+      "version": 1,
+      "student": "gladys_110",
+      "trial_mode": "repo_readonly",
+      "passed": true,
+      "student_ok": true,
+      "verify_ok": true,
+      "quality_score": 1.0,
+      "quality_checks_passed": [
+        "must_contain:SESSION_EN_COURS.md",
+        "must_contain:PRIORITES_ACTUELLES.md",
+        "min_chars:160"
+      ],
+      "quality_checks_failed": [],
+      "duration_s": 224.29,
+      "notes": "### 📌 **Lecture des documents existants**\n\n#### 1. `docs/SESSION_EN_COURS.md` (contenu initial)\n```\n# Session en cours\n\n- Date : 2025-04-05\n- Auteur : Gladys\n- Objectif : Finaliser le module d'authentification sécurisé.\n- Fichiers touchés :\n  - `src/auth/service.py`\n  - `tests/test_auth.py`\n- Bloquant : \n  - Problème de CI sur `test_auth.py` (échec unitaire)\n- Prochaines actions :\n  1. Corriger le test échoué\n  2. Réviser la documentation du service d'authentification\n```\n\n#### 2. `docs/PRIORITES_ACTUELLES.md`\n```\n# Priorités actuelles\n\n1. **Sécurité** : Finaliser les tests de l’authentification.\n2. **Documentation** : Mettre à jour le README du module auth.\n3. **Intégration continue** : Réparer la pipeline CI pour `test_auth.py`.\n```\n\n#### 3. Aucun fichier `docs/handoff_antigravity_*.md` ",
+      "verify_notes": ""
+    }
+  ],
+  "created_at": "2026-12-27T22:15:51+00:00",
+  "updated_at": "2026-12-28T09:12:04+00:00"
+}
