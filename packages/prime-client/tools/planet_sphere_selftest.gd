@@ -14,6 +14,25 @@ func _fail(msg: String) -> void:
 	quit(1)
 
 
+func _write_synthetic_vrm(abs_path: String, is_vrm1: bool) -> bool:
+	var ext_json := "{\"extensions\":{\"VRMC_vrm\":{}}}" if is_vrm1 else "{\"extensions\":{\"VRM\":{}}}"
+	var json_bytes: PackedByteArray = ext_json.to_utf8_buffer()
+	while json_bytes.size() % 4 != 0:
+		json_bytes.append(0x20)
+	var total_len: int = 12 + 8 + json_bytes.size()
+	var f := FileAccess.open(abs_path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_32(0x46546C67) # "glTF"
+	f.store_32(2)
+	f.store_32(total_len)
+	f.store_32(json_bytes.size())
+	f.store_32(0x4E4F534A) # "JSON"
+	f.store_buffer(json_bytes)
+	f.close()
+	return true
+
+
 func _init() -> void:
 	# 1. Catalogue 5 planètes canon + soleils/lunes/géante/anneau
 	var ids: Array[String] = PlanetCatalogRef.get_planet_ids()
@@ -72,29 +91,44 @@ func _init() -> void:
 		_fail("WorldGround3D doit désactiver les colliders BVH terrain (%s)" % str(wg._sphere_terrain.get_stats()))
 		return
 
-	if not wg._vrm_is_vrm1("res://assets/avatars/Compagnon.vrm"):
-		_fail("Compagnon.vrm doit être détecté VRM 1.0")
+	# Test synthétique GLB/VRM (indépendant des .vrm gitignorés sur GitHub Actions)
+	var ticks: int = Time.get_ticks_msec()
+	var tmp_v1 := "/tmp/lbg_selftest_vrm1_%d.vrm" % ticks
+	var tmp_v0 := "/tmp/lbg_selftest_vrm0_%d.vrm" % ticks
+	if not _write_synthetic_vrm(tmp_v1, true) or not _write_synthetic_vrm(tmp_v0, false):
+		_fail("Impossible de créer les fichiers VRM synthétiques de test")
 		return
-	if not wg._vrm_is_vrm1("res://assets/avatars/NeonNeko.vrm"):
-		_fail("NeonNeko.vrm doit être détecté VRM 1.0")
+	var syn_v1_ok: bool = wg._vrm_is_vrm1(tmp_v1)
+	var syn_v0_ok: bool = not wg._vrm_is_vrm1(tmp_v0)
+	DirAccess.remove_absolute(tmp_v1)
+	DirAccess.remove_absolute(tmp_v0)
+	if not syn_v1_ok:
+		_fail("VRM synthétique 1.0 doit être détecté VRM 1.0")
 		return
-	if wg._vrm_is_vrm1("res://assets/avatars/Greeny.vrm"):
-		_fail("Greeny.vrm doit être détecté VRM 0.x")
-		return
-	if wg._vrm_is_vrm1("res://assets/avatars/Mia.vrm"):
-		_fail("Mia.vrm doit être détecté VRM 0.x")
+	if not syn_v0_ok:
+		_fail("VRM synthétique 0.x doit être détecté VRM 0.x")
 		return
 
-	# Vérification VRM enfants & aînés (VRM 1.0 + sélection par lifecycle_stage + mapping os MPFB2)
-	for vpath in [
-		"res://assets/avatars/Child_Girl_Scrapaltai.vrm",
-		"res://assets/avatars/Child_Boy_Scrapaltai.vrm",
-		"res://assets/avatars/Elder_Woman_Scrapaltai.vrm",
-		"res://assets/avatars/Elder_Man_Scrapaltai.vrm",
+	# Vérifications optionnelles sur les vrais .vrm locaux (absents / gitignorés en CI)
+	for vcheck in [
+		{"path": "res://assets/avatars/Compagnon.vrm", "expect_v1": true},
+		{"path": "res://assets/avatars/NeonNeko.vrm", "expect_v1": true},
+		{"path": "res://assets/avatars/Greeny.vrm", "expect_v1": false},
+		{"path": "res://assets/avatars/Mia.vrm", "expect_v1": false},
+		{"path": "res://assets/avatars/Child_Girl_Scrapaltai.vrm", "expect_v1": true},
+		{"path": "res://assets/avatars/Child_Boy_Scrapaltai.vrm", "expect_v1": true},
+		{"path": "res://assets/avatars/Elder_Woman_Scrapaltai.vrm", "expect_v1": true},
+		{"path": "res://assets/avatars/Elder_Man_Scrapaltai.vrm", "expect_v1": true},
 	]:
-		if not wg._vrm_is_vrm1(vpath):
-			_fail("%s doit être détecté VRM 1.0" % vpath)
+		var vp: String = str(vcheck["path"])
+		if not FileAccess.file_exists(ProjectSettings.globalize_path(vp)):
+			continue
+		var expect_v1: bool = bool(vcheck["expect_v1"])
+		if wg._vrm_is_vrm1(vp) != expect_v1:
+			_fail("%s doit être détecté VRM %s" % [vp, "1.0" if expect_v1 else "0.x"])
 			return
+
+	# Sélection logique par lifecycle_stage (toujours testée, même sans .vrm)
 	var child_pick: String = wg._pick_vrm_path_for_entity(42, "npc", "child")
 	if not child_pick.contains("Child_"):
 		_fail("Sélection child invalide : %s" % child_pick)
@@ -103,15 +137,16 @@ func _init() -> void:
 	if not elder_pick.contains("Elder_"):
 		_fail("Sélection elder invalide : %s" % elder_pick)
 		return
-	var child_tmpl: Node3D = wg._get_or_load_vrm_template(child_pick)
-	if child_tmpl == null:
-		_fail("Impossible de charger le VRM enfant %s" % child_pick)
-		return
-	var child_skel: Skeleton3D = child_tmpl.find_child("*Skeleton3D*", true, false) as Skeleton3D
-	var child_bones: Dictionary = wg._extract_vrm_bones(child_skel)
-	if int(child_bones.get("l_arm", -1)) < 0 or int(child_bones.get("r_arm", -1)) < 0 or int(child_bones.get("l_leg", -1)) < 0 or int(child_bones.get("r_leg", -1)) < 0:
-		_fail("Mapping os MPFB2 incomplet sur %s : %s" % [child_pick, str(child_bones)])
-		return
+	if FileAccess.file_exists(ProjectSettings.globalize_path(child_pick)):
+		var child_tmpl: Node3D = wg._get_or_load_vrm_template(child_pick)
+		if child_tmpl == null:
+			_fail("Impossible de charger le VRM enfant %s" % child_pick)
+			return
+		var child_skel: Skeleton3D = child_tmpl.find_child("*Skeleton3D*", true, false) as Skeleton3D
+		var child_bones: Dictionary = wg._extract_vrm_bones(child_skel)
+		if int(child_bones.get("l_arm", -1)) < 0 or int(child_bones.get("r_arm", -1)) < 0 or int(child_bones.get("l_leg", -1)) < 0 or int(child_bones.get("r_leg", -1)) < 0:
+			_fail("Mapping os MPFB2 incomplet sur %s : %s" % [child_pick, str(child_bones)])
+			return
 
 	if wg.get_current_planet_id() != "scrapaltai" or not wg._city_root.visible:
 		_fail("WorldGround3D doit démarrer sur Scrapaltaï avec LostHeavenCity3D visible")

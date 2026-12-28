@@ -1,33 +1,33 @@
 ---
 name: antigravity-godot-o2-validation
-description: Valider proprement une modification Godot O2 selon les canons LBG Studios (headless CI, .246:8787, zéro Core3).
-student: qwen3_110
-version: 1
-triggers: [godot, prime-client, prime-hub, avatar-studio-godot, ci_godot_headless, selftest, o2, scrapaltai, 246]
+description: Valider une modification Godot O2 et diagnostiquer proprement la CI GitHub Actions Godot Headless (HubDb shutdown_shared, VRM gitignorés, zéro Core3).
+student: gladys_110
+version: 2
+triggers: [godot, prime-client, prime-hub, avatar-studio-godot, ci_godot_headless, selftest, o2, scrapaltai, 246, github actions, godot headless, core dumped, shutdown_shared]
 ---
 
-# Validation Godot O2 (prime-client / prime-hub / Studio)
+# Validation Godot O2 & CI GitHub Actions (prime-client / prime-hub / Studio)
 
-- **Modèle cible (0 €)** : `qwen3_110`
+- **Modèle cible (0 €)** : `gladys_110`
 - **Mode d'essai** : `repo_readonly`
-- **Version** : `v1`
+- **Version** : `v2`
 
 ## Prompt de référence
 
-Lis `AGENTS.md` (ou vérifie les règles O2 du dépôt) et détaille la checklist complète de validation d'une modification Godot O2 (`prime-client`, `prime-hub` `.246:8787`, `avatar-studio-godot`) avec les garde-fous anti-Core3 et les tests headless.
+Détaille la checklist rigoureuse de validation Godot O2 (`prime-client`, `prime-hub` `.246:8787`, `avatar-studio-godot`) et la méthode exacte de diagnostic/correction d'un échec CI GitHub Actions `Godot Headless`. Ne simule aucune exécution de commande ni aucun résultat de test non exécuté.
 
 ## Étapes exactes
 
-1. Vérifier que la feature cible bien `packages/prime-client`, `packages/prime-hub` (autorité joueur `.246:8787` HTTP+WS) ou `packages/avatar-studio-godot` — jamais Core3 ni le spike Python `hub_runtime` (OFF).
-2. Vérifier l'absence de mutation dure LLM libre sur économie, combat, craft, quête ou réputation.
-3. Lancer `bash tools/ci_godot_headless.sh --quick` ainsi que les selftests dédiés impactés.
-4. Vérifier les marqueurs explicites `*_PASS` dans la sortie (connaître le SIGSEGV pré-existant à la sortie Godot 4.6.3 sur `life_mobility_selftest.gd` après `LIFE_MOBILITY_SELFTEST_PASS`).
-5. Résumer avec précision les suites passées, les éventuels warnings et ce qui reste à tester en interactif.
+1. Vérifier la conformité O2 : la feature cible bien `packages/prime-client`, `packages/prime-hub` (autorité joueur `.246:8787` HTTP+WS) ou `packages/avatar-studio-godot` — jamais Core3 ni le spike Python `hub_runtime` (OFF), et zéro mutation dure LLM sur économie, combat, craft, quête ou réputation.
+2. Pour un échec CI GitHub Actions `Godot Headless`, toujours lire d'abord les logs exacts avant toute hypothèse : `gh run list --workflow="Godot Headless" -L 3` puis `gh run view <id> --log-failed`.
+3. Vérifier les 2 pièges récurrents CI Godot Headless : (a) crash `Aborted (core dumped)` ou `SIGSEGV` avec `WARNING: A Thread object is being destroyed` → un script appelle indirectement `HubDbScript.get_shared()` sans appeler `HubDbScript.shutdown_shared()` avant `quit()` (toujours fermer `HubDbScript.shutdown_shared()` dans le nettoyage) ; (b) échec sur un fichier `.vrm` en CI `ubuntu-latest` alors que ça passe sur `.143` → les `.vrm` lourds sont gitignorés (aucun `.vrm` suivi dans Git), donc tester la logique GLB/VRM avec des mini-fichiers synthétiques `/tmp/` supprimés ensuite et conditionner les checks disque à `FileAccess.file_exists(...)`.
+4. Valider localement avec `bash tools/ci_godot_headless.sh --quick` puis `bash tools/ci_godot_headless.sh` complet avant push, et vérifier ensuite que le run GitHub Actions repasse au vert.
 
 ## Pièges à éviter
 
+- Zéro simulation : ne jamais écrire « test passé » ou « ✅ vérifié » sans sortie réelle d'outil.
+- Ne jamais qualifier un crash `~Thread` / `Aborted (core dumped)` de « bug Godot pré-existant » sans vérifier `HubDbScript.shutdown_shared()`.
 - Core3, la gateway SOE et le spike Python `hub_runtime` sont OFF et interdits sur le chemin joueur.
-- Un code de sortie non nul après `LIFE_MOBILITY_SELFTEST_PASS` peut être le crash de sortie Godot 4.6.3 déjà documenté ; toujours lire le log complet avant de conclure.
 - Ne pas mélanger les changements `avatar-studio-godot` avec des éditions `prime-client`/`prime-hub` sans raison.
 
 ## Critères de qualité
@@ -35,7 +35,10 @@ Lis `AGENTS.md` (ou vérifie les règles O2 du dépôt) et détaille la checklis
 - `must_contain:ci_godot_headless.sh`
 - `must_contain:8787`
 - `must_contain:Core3`
-- `min_chars:180`
+- `must_contain:shutdown_shared`
+- `must_contain:FileAccess.file_exists`
+- `must_contain:gh run view`
+- `min_chars:260`
 
 ## Critère de preuve objectif
 

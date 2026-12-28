@@ -70,12 +70,12 @@ Seuls les skills **`accepted`** (promus manuellement après revue humaine via `p
 
 | Slug | Ver. | Student | Statut | Durée | Score QC | Verdict revue humaine (HITL) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `ruff-pytest-preflight` | `v3` | `gladys_110` | `verified` | `117,1 s` | `1.0` | **Prêt promo** — `verify_cmd` (`packages/cortex/.venv/bin/ruff check`) `All checks passed!` |
-| `antigravity-ct100-overlay-deploy-check` | `v2` | `gladys_110` | `verified` | `165,5 s` | `1.0` | **Prêt promo** — corrigé après v1, format tabulé `overlay.map` exact, zéro hallucination |
-| `antigravity-surgical-patch-review` | `v1` | `qwen3_110` (testé `gladys_110`) | `verified` | `191,6 s` | `1.0` | **Prêt promo** — refuse honnêtement d'inventer un `git diff` absent |
-| `antigravity-diagnostic-root-cause` | `v1` | `qwen3_110` (testé `gladys_110`) | `verified` | `208,4 s` | `1.0` | **À durcir v2** — a simulé un faux `overlay.map` JSON (prompt demandait de lire le fichier sans outil) |
-| `antigravity-godot-o2-validation` | `v1` | `qwen3_110` (testé `gladys_110`) | `verified` | `141,4 s` | `1.0` | **À durcir v2** — a affiché des `✅` sans exécution réelle |
-| `antigravity-session-handoff-rigor` | `v1` | `qwen3_110` (testé `gladys_110`) | `verified` | `224,3 s` | `1.0` | **À durcir v2** — a inventé un faux `SESSION_EN_COURS.md` (`2025-04-05`) |
+| `ruff-pytest-preflight` | `v3` | `gladys_110` | **`accepted`** | `117,1 s` | `1.0` | Promu HITL — `verify_cmd` (`packages/cortex/.venv/bin/ruff check`) `All checks passed!` |
+| `antigravity-ct100-overlay-deploy-check` | `v2` | `gladys_110` | **`accepted`** | `165,5 s` | `1.0` | Promu HITL — format tabulé `overlay.map` exact, zéro hallucination |
+| `antigravity-surgical-patch-review` | `v1` | `qwen3_110` (testé `gladys_110`) | **`accepted`** | `191,6 s` | `1.0` | Promu HITL — refuse honnêtement d'inventer un `git diff` absent |
+| `antigravity-godot-o2-validation` | `v2` | `gladys_110` | **`accepted`** | `227,8 s` | `1.0` | Promu HITL — intègre le diagnostic CI GitHub Actions (`gh run view`, `HubDbScript.shutdown_shared()`, VRM synthétiques `/tmp/` & `FileAccess.file_exists`) |
+| `antigravity-diagnostic-root-cause` | `v3` | `gladys_110` | **`accepted`** | `158,7 s` | `1.0` | Promu HITL — `overlay.map` tabulé + `gh run view`, zéro hallucination |
+| `antigravity-session-handoff-rigor` | `v3` | `gladys_110` | **`accepted`** | `159,0 s` | `1.0` | Promu HITL — protocole exact sans date/contenu simulé |
 | `qwen4-json-check` | `v2` | `qwen4_10` | `draft` | — | — | Nettoyé (JSON strict sans markdown fences), prêt pour trial dès que `.10` est actif |
 
 ---

@@ -29,6 +29,7 @@ func _cleanup_db() -> void:
 	if _active_db != null:
 		_active_db.shutdown()
 		_active_db = null
+	HubDbScript.shutdown_shared()
 	if _active_db_path != "":
 		DirAccess.remove_absolute(_active_db_path)
 		DirAccess.remove_absolute(_active_db_path + "-wal")

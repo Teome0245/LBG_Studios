@@ -223,6 +223,14 @@ func shutdown() -> void:
 		exec_sync("PRAGMA wal_checkpoint(TRUNCATE);")
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _thread != null:
+		_stop = true
+		_job_sem.post()
+		_thread.wait_to_finish()
+		_thread = null
+
+
 func _worker() -> void:
 	while true:
 		if not _job_sem.try_wait():
