@@ -1,0 +1,185 @@
+{
+  "generated_at": "2026-12-27 22:13 UTC",
+  "cortex": {
+    "html": "docs/architecture/cortex_dependencies.html",
+    "stats": {
+      "node_count": 475,
+      "edge_count": 543,
+      "cycle_count": 5,
+      "cycle_node_count": 32,
+      "orphan_count": 210,
+      "max_fan_in": 43,
+      "max_fan_out": 37,
+      "total_loc": 113787,
+      "groups": {
+        "agents": 120,
+        "backend": 54,
+        "compagnon_ui": 5,
+        "infra_tools": 43,
+        "orchestrator": 153,
+        "other": 41,
+        "server_overlay": 59
+      }
+    },
+    "top_hotspots": [
+      {
+        "id": "orchestrator/team/models.py",
+        "label": "models",
+        "group": "orchestrator",
+        "fan_in": 43,
+        "fan_out": 0,
+        "loc": 46,
+        "in_cycle": false
+      },
+      {
+        "id": "orchestrator/team/__init__.py",
+        "label": "team/__init__",
+        "group": "orchestrator",
+        "fan_in": 34,
+        "fan_out": 2,
+        "loc": 11,
+        "in_cycle": true
+      },
+      {
+        "id": "orchestrator/services/__init__.py",
+        "label": "services/__init__",
+        "group": "orchestrator",
+        "fan_in": 14,
+        "fan_out": 0,
+        "loc": 1,
+        "in_cycle": false
+      },
+      {
+        "id": "orchestrator/services/action_proposal.py",
+        "label": "action_proposal",
+        "group": "orchestrator",
+        "fan_in": 11,
+        "fan_out": 3,
+        "loc": 1168,
+        "in_cycle": false
+      },
+      {
+        "id": "orchestrator/team/reason_llm.py",
+        "label": "reason_llm",
+        "group": "orchestrator",
+        "fan_in": 11,
+        "fan_out": 0,
+        "loc": 567,
+        "in_cycle": false
+      }
+    ],
+    "cycles_preview": [
+      [
+        "orchestrator/team/__init__.py",
+        "orchestrator/team/agent_mutator.py",
+        "orchestrator/team/autoconsult_workflow.py",
+        "orchestrator/team/evolution_sprint_workflow.py",
+        "orchestrator/team/failure_followup.py",
+        "orchestrator/team/feature_proposer.py",
+        "orchestrator/team/godot_followup.py",
+        "orchestrator/team/ide_cli_workflow.py",
+        "orchestrator/team/m9_map_followup.py",
+        "orchestrator/team/plan_ticket_closure.py",
+        "orchestrator/team/post_judge.py",
+        "orchestrator/team/qa_followup.py",
+        "orchestrator/team/roles.py",
+        "orchestrator/team/store.py",
+        "orchestrator/team/verify_chain.py"
+      ],
+      [
+        "compagnon_ui/server_overlay/llm_chat_phase.py",
+        "compagnon_ui/server_overlay/multi_block_dispatch.py",
+        "compagnon_ui/server_overlay/plan_submit.py",
+        "compagnon_ui/server_overlay/presence_brief.py",
+        "compagnon_ui/server_overlay/team_proxy.py",
+        "compagnon_ui/server_overlay/team_routing.py"
+      ],
+      [
+        "compagnon_ui/server_overlay/antigravity_bridge.py",
+        "compagnon_ui/server_overlay/gladys_agent_loop.py",
+        "compagnon_ui/server_overlay/gladys_dev_tools.py",
+        "compagnon_ui/server_overlay/morning_briefing.py",
+        "compagnon_ui/server_overlay/webhook_spool.py"
+      ],
+      [
+        "compagnon_ui/server_overlay/capability_forge.py",
+        "compagnon_ui/server_overlay/intent_forge.py",
+        "compagnon_ui/server_overlay/media_search.py",
+        "compagnon_ui/server_overlay/pending_actions.py"
+      ],
+      [
+        "orchestrator/introspection/laya_intent_classifier.py",
+        "orchestrator/introspection/llm_intent_classifier.py"
+      ]
+    ]
+  },
+  "prime_hub": {
+    "html": "docs/architecture/prime_hub_dependencies.html",
+    "stats": {
+      "node_count": 64,
+      "edge_count": 115,
+      "cycle_count": 0,
+      "cycle_node_count": 0,
+      "orphan_count": 1,
+      "max_fan_in": 34,
+      "max_fan_out": 45,
+      "total_loc": 20271,
+      "groups": {
+        "adapters": 2,
+        "core": 9,
+        "gameplay": 18,
+        "network_api": 6,
+        "other": 19,
+        "world_life": 10
+      }
+    },
+    "top_hotspots": [
+      {
+        "id": "scripts/hub_paths.gd",
+        "label": "HubPaths",
+        "group": "core",
+        "fan_in": 34,
+        "fan_out": 0,
+        "loc": 33,
+        "in_cycle": false
+      },
+      {
+        "id": "scripts/hub_db.gd",
+        "label": "HubDb",
+        "group": "core",
+        "fan_in": 8,
+        "fan_out": 1,
+        "loc": 360,
+        "in_cycle": false
+      },
+      {
+        "id": "scripts/hub_wiki.gd",
+        "label": "HubWiki",
+        "group": "world_life",
+        "fan_in": 5,
+        "fan_out": 1,
+        "loc": 292,
+        "in_cycle": false
+      },
+      {
+        "id": "scripts/hub_demographics.gd",
+        "label": "HubDemographics",
+        "group": "world_life",
+        "fan_in": 4,
+        "fan_out": 2,
+        "loc": 938,
+        "in_cycle": false
+      },
+      {
+        "id": "scripts/hub_auth.gd",
+        "label": "HubAuth",
+        "group": "network_api",
+        "fan_in": 3,
+        "fan_out": 2,
+        "loc": 196,
+        "in_cycle": false
+      }
+    ],
+    "cycles_preview": []
+  }
+}

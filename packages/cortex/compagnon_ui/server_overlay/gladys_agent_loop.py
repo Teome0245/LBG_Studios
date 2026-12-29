@@ -271,8 +271,22 @@ def _gladys_turbo_url() -> str:
     return urls[0] if urls else ""
 
 
+def _gladys_turbo_models() -> list[str]:
+    """Liste prioritaire de modèles Turbo GPU (ex. `cascade-3-30b-a3b,qwen4-35b-a3b-ud-iq3_xxs`)."""
+    raw = os.getenv("LBG_GLADYS_TURBO_MODEL", "").strip()
+    if not raw:
+        return []
+    models: list[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip()
+        if cleaned and cleaned not in models:
+            models.append(cleaned)
+    return models
+
+
 def _gladys_turbo_model() -> str:
-    return os.getenv("LBG_GLADYS_TURBO_MODEL", "").strip()
+    models = _gladys_turbo_models()
+    return models[0] if models else ""
 
 
 def _gladys_turbo_api_key() -> str:
@@ -318,7 +332,7 @@ async def _resolve_gladys_turbo() -> tuple[str, str] | None:
     if not turbo_urls or time.time() < _TURBO_COOLDOWN_UNTIL:
         return None
 
-    preferred = _gladys_turbo_model()
+    preferred_models = _gladys_turbo_models()
     probe_s = _gladys_turbo_probe_timeout_s()
     headers = _gladys_turbo_headers() or None
     last_reason = "aucune URL joignable"
@@ -357,20 +371,22 @@ async def _resolve_gladys_turbo() -> tuple[str, str] | None:
                 last_reason = f"aucun modèle exposé sur {turbo_url}"
                 continue
 
-            if preferred:
-                if preferred in available:
-                    return turbo_url, preferred
-                for m in available:
-                    if m.lower() == preferred.lower():
-                        return turbo_url, m
-                last_reason = f"modèle {preferred!r} absent sur {turbo_url}"
+            if preferred_models:
+                for pref in preferred_models:
+                    if pref in available:
+                        return turbo_url, pref
+                    for m in available:
+                        if m.lower() == pref.lower():
+                            return turbo_url, m
+                last_reason = f"modèles {preferred_models!r} absents sur {turbo_url}"
                 continue
 
-            # Sans modèle explicite : ne sélectionner automatiquement qu'un modèle explicitement "coder"
+            # Sans modèle explicite : sélectionner un modèle coder ou cascade-3
             for m in available:
-                if "coder" in m.lower():
+                low_m = m.lower()
+                if "coder" in low_m or "cascade-3" in low_m or "cascade3" in low_m:
                     return turbo_url, m
-            last_reason = f"aucun modèle coder sur {turbo_url}"
+            last_reason = f"aucun modèle coder/cascade3 sur {turbo_url}"
 
     _trip_gladys_turbo_cooldown(last_reason)
     return None
@@ -461,6 +477,12 @@ TOOL_GROUPS: dict[str, tuple[str, ...]] = {
     "reliability": (
         "cross_review_output",
         "action_ledger",
+        "read_file",
+        "search_tools",
+    ),
+    "sculta_3d": (
+        "forge_3d_prop_sculta",
+        "inspect_image",
         "read_file",
         "search_tools",
     ),
@@ -591,6 +613,19 @@ _MORNING_BRIEFING_RE = re.compile(
 _RELIABILITY_RE = re.compile(
     r"(?i)\b(?:cross_review(?:_output)?|relecture\s+crois[ée]e|second\s+mod[èe]le|action_ledger|liste\s+de\s+suivi|anti[- ]?doublon(?:s)?|v[eé]rifier\s+si\s+d[ée]j[àa]\s+(?:fait|relanc[ée]))\b"
 )
+_SCULTA_3D_RE = re.compile(
+    r"(?i)\b(?:sculta|forge_3d_prop_sculta|prop\s+sculta|sculta[- ]?pipe)\b"
+)
+
+
+def _should_enable_turbo_thinking(model_name: str, quality_thinking: bool = False) -> bool:
+    """Active le mode thinking pour Cascade-3 (requis pour son tool-calling Nemotron-H), le garde OFF sur Qwen4/LFM3."""
+    if quality_thinking:
+        return True
+    low = (model_name or "").strip().lower()
+    if any(tok in low for tok in ("cascade-3", "cascade3", "nemotron")):
+        return os.getenv("LBG_GLADYS_CASCADE3_THINKING", "1").strip().lower() not in ("0", "false", "no", "off")
+    return False
 
 
 # Mode LLM-First borné (<= 10 outils transverses pour éviter la confusion sur 4B-12B locaux)
@@ -706,6 +741,8 @@ def select_tools_for_prompt(
             matched_groups.append("morning_briefing")
         if _RELIABILITY_RE.search(probe_text) and "reliability" not in matched_groups:
             matched_groups.append("reliability")
+        if _SCULTA_3D_RE.search(probe_text) and "sculta_3d" not in matched_groups:
+            matched_groups.append("sculta_3d")
         if _LOCAL_CODER_TOOLS_RE.search(probe_text) and "local_coder" not in matched_groups:
             matched_groups.append("local_coder")
         if _VIDEO_PIPELINE_TOOLS_RE.search(probe_text) and "video_pipeline" not in matched_groups:
@@ -1179,7 +1216,9 @@ async def run_gladys_dev_agent(
             if _supports_llama_cache_prompt(active_url):
                 payload["cache_prompt"] = True
             if using_turbo:
-                payload["chat_template_kwargs"] = {"enable_thinking": quality_thinking}
+                payload["chat_template_kwargs"] = {
+                    "enable_thinking": _should_enable_turbo_thinking(active_model, quality_thinking)
+                }
             try:
                 resp = await _post_completion(active_url, payload, active_timeout_s, use_turbo_auth=using_turbo)
                 if resp.status_code != 200:

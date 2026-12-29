@@ -156,7 +156,11 @@ def test_overlay_map_and_tools_wiring() -> None:
     assert gal.requires_confirmation("forge_3d_prop_sculta", {"action": "build", "preset": "sci_fi_crate"}) is False
     assert gal.requires_confirmation("forge_3d_prop_sculta", {"action": "build", "preset": "sci_fi_crate", "install_prime_client": True}) is True
 
-    # Routage vers le groupe reliability
+    # Routage vers le groupe reliability + sculta_3d
     tools = gal.select_tools_for_prompt("Fais une relecture croisée et vérifie la liste de suivi anti-doublon")
     assert "cross_review_output" in tools
     assert "action_ledger" in tools
+
+    tools_combo = gal.select_tools_for_prompt("Liste les presets Sculta via forge_3d_prop_sculta et action_ledger")
+    assert "forge_3d_prop_sculta" in tools_combo
+    assert "action_ledger" in tools_combo

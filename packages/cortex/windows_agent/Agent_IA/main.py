@@ -1834,9 +1834,13 @@ async def get_llama_status():
 async def post_llama_switch(body: dict[str, Any]):
     if switch_llama_model is None:
         return {"ok": False, "error": "llama_lifecycle indisponible"}
-    profile = str((body or {}).get("profile") or "coder").strip().lower()
-    wait_s = float((body or {}).get("wait_s") or 35.0)
-    wait_s = max(5.0, min(wait_s, 90.0))
+    profile = str((body or {}).get("profile") or "cascade3").strip().lower()
+    raw_wait = (body or {}).get("wait_s")
+    if raw_wait is None:
+        wait_s = 240.0 if profile in ("cascade3", "qwen4") else 35.0
+    else:
+        wait_s = float(raw_wait)
+    wait_s = max(5.0, min(wait_s, 360.0))
     return switch_llama_model(profile=profile, wait_s=wait_s)
 
 

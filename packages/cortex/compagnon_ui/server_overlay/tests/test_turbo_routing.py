@@ -337,6 +337,46 @@ class GladysDevAgentTurboTests(unittest.TestCase):
         self.assertIsNone(res3)
         self.assertGreater(gal._TURBO_COOLDOWN_UNTIL, 0.0)
 
+    @patch("httpx.AsyncClient.get")
+    @patch.dict(
+        "os.environ",
+        {
+            "LBG_GLADYS_TURBO_URL": "http://192.168.0.10:8085/v1,http://192.168.0.10:8080/v1",
+            "LBG_GLADYS_TURBO_MODEL": "cascade-3-30b-a3b,qwen4-35b-a3b-ud-iq3_xxs",
+            "LBG_GLADYS_TURBO_ENABLED": "1",
+        },
+        clear=False,
+    )
+    def test_gladys_multi_model_priority_cascade3_then_qwen4_fallback(
+        self, mock_get: MagicMock
+    ) -> None:
+        # Cas 1 : :8085 sert cascade-3-30b-a3b -> sélectionné en priorité
+        r_8085 = MagicMock(status_code=200)
+        r_8085.json.return_value = {
+            "data": [{"id": "cascade3", "aliases": ["cascade-3-30b-a3b"]}]
+        }
+        mock_get.return_value = r_8085
+        res1 = asyncio.run(gal._resolve_gladys_turbo())
+        self.assertEqual(res1, ("http://192.168.0.10:8085/v1", "cascade-3-30b-a3b"))
+
+        # Cas 2 : :8085 down -> fallback :8080 sert qwen4-35b-a3b-ud-iq3_xxs
+        def _get_fallback(url: str, *args, **kwargs):
+            if ":8085/" in url:
+                raise ConnectionError("8085 off")
+            r = MagicMock(status_code=200)
+            r.json.return_value = {"data": [{"id": "qwen4-35b-a3b-ud-iq3_xxs"}]}
+            return r
+
+        mock_get.side_effect = _get_fallback
+        res2 = asyncio.run(gal._resolve_gladys_turbo())
+        self.assertEqual(res2, ("http://192.168.0.10:8080/v1", "qwen4-35b-a3b-ud-iq3_xxs"))
+
+    def test_should_enable_turbo_thinking_cascade3_vs_qwen4(self) -> None:
+        self.assertTrue(gal._should_enable_turbo_thinking("cascade-3-30b-a3b", False))
+        self.assertTrue(gal._should_enable_turbo_thinking("Nemotron-Labs-Cascade-3-30B-A3B", False))
+        self.assertFalse(gal._should_enable_turbo_thinking("qwen4-35b-a3b-ud-iq3_xxs", False))
+        self.assertTrue(gal._should_enable_turbo_thinking("qwen4-35b-a3b-ud-iq3_xxs", True))
+
 
 if __name__ == "__main__":
     unittest.main()

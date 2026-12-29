@@ -183,14 +183,22 @@ def build_reviewer_candidates() -> list[dict[str, Any]]:
         "LBG_GLADYS_TURBO_URL",
         "http://192.168.0.10:8085/v1,http://192.168.0.10:8080/v1",
     )
-    turbo_model = os.getenv("LBG_GLADYS_TURBO_MODEL", "qwen4-35b-a3b-ud-iq3_xxs")
+    turbo_models_raw = os.getenv(
+        "LBG_GLADYS_TURBO_MODEL",
+        "cascade-3-30b-a3b,qwen4-35b-a3b-ud-iq3_xxs",
+    )
+    turbo_models = [m.strip() for m in turbo_models_raw.split(",") if m.strip()] or ["cascade-3-30b-a3b"]
     turbo_key = os.getenv("LBG_GLADYS_TURBO_API_KEY", "").strip()
     for url in (u.strip().rstrip("/") for u in turbo_raw.split(",") if u.strip()):
+        if ":8080" in url and len(turbo_models) >= 2:
+            model_for_url = turbo_models[1]
+        else:
+            model_for_url = turbo_models[0]
         candidates.append(
             {
                 "name": f"turbo:{url}",
                 "url": url,
-                "model": turbo_model,
+                "model": model_for_url,
                 "api_key": turbo_key if ":8080" in url else "",
                 "is_ollama": False,
             }

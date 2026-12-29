@@ -51,6 +51,12 @@ MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "match_tokens": ("qwen4", "qwen-4"),
         "label": "Qwen4-35B-A3B MoE (moe7000_mtp_on : 39.25 tok/s moy., 41.13 code, ctx 49k)",
     },
+    "cascade3": {
+        "launcher": r"C:\llama_cpp\start_cascade3_win10.ps1",
+        "fallback_launcher": r"C:\llama_cpp\start_qwen4_win10.ps1",
+        "match_tokens": ("cascade-3", "cascade3", "nemotron-labs-cascade-3"),
+        "label": "Nemotron-Labs Cascade-3 30B-A3B Q4_0 (53.28 tok/s moy., 55.78 code, ctx 32k)",
+    },
 }
 
 
@@ -185,7 +191,7 @@ def _resolve_profile_launcher(profile: str) -> tuple[str | None, bool]:
 
 
 def switch_llama_model(
-    profile: str = "coder",
+    profile: str = "cascade3",
     *,
     base_url: str = DEFAULT_LLAMA_URL,
     comfy_url: str = DEFAULT_COMFYUI_URL,
@@ -193,7 +199,7 @@ def switch_llama_model(
     wait_s: float = 35.0,
     poll_s: float = 1.0,
 ) -> dict[str, Any]:
-    """Bascule automatiquement llama-server (:8085) vers le profil demandé (coder / qwen3 / gemma4 / inkling2 / qwen4)."""
+    """Bascule automatiquement llama-server (:8085) vers le profil demandé (cascade3 / qwen4 / coder / qwen3 / gemma4 / inkling2)."""
     prof = (profile or "").strip().lower()
     if prof not in MODEL_PROFILES:
         return {

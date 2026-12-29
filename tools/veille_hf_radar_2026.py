@@ -26,6 +26,9 @@ TRACKED_MODELS: tuple[tuple[str, str, str], ...] = (
     ("stt", "Reson8/Rumble-2-Flash", "STT réactif Compagnon"),
     ("video", "Wan-AI/Wan2.2-I2V-A14B", "Successeur Wan 2.1 VACE (.10:8188)"),
     ("llm", "unsloth/Qwen4-35B-A3B-GGUF", "Référence GGUF Qwen 4 (.10)"),
+    ("llm", "bartowski/Agent-Venus-35BA3B-GGUF", "Agentique/code/vision basé Qwen4 (.10 IQ2_XS 23,6 Go)"),
+    ("llm", "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF", "Debug long contexte / faible KV-cache (.10/.110 Q4_0 18,3 Go)"),
+    ("llm", "bpx03/Qwen4-35B-A3B-KF4-DenseINT8-QEngine", "Checkpoint QEngine v2.7.1 RTX (.10 small-VRAM 12 Go, 46 Go SSD)"),
     ("llm", "mistralai/NemoChonk-Nano-95B-A7B-Preview", "Mistral 5 Nano 95B-A7B officiel (veille taille ≤35B / IQ2)"),
     ("llm", "grokked-it/Mistral-5-Nano-95B-A7B-Preview-abliterated-GGUF", "Mistral 5 Nano ablitéré GGUF (test faisabilité RAM .10/.110)"),
     ("llm", "antirez/mistral-5-nano-gguf", "Mistral 5 Nano GGUF communautaire (antirez)"),
@@ -41,6 +44,12 @@ def estimate_hw_fit(kind: str, repo_id: str, siblings: list[dict[str, Any]] | No
         for s in (siblings or [])
         if str(s.get("rfilename") or "").lower().endswith(".gguf")
     ]
+    if "agent-venus-35ba3b" in low:
+        return ".10 (IQ2_XS 23,6 Go / IQ1_M 21,8 Go via --cpu-moe ; .110 très serré)"
+    if "cascade-3-30b-a3b" in low:
+        return ".10 & .110 (Q4_0 18,3 Go / IQ3_XS 19,1 Go, KV-cache très léger)"
+    if "qengine" in low:
+        return ".10 (mode small-VRAM 12 Go + streaming SSD, 46 Go ; 64 Go RAM rec.)"
     if "qwen4-35b-a3b" in low:
         return ".10 (32 Go RAM + 12 Go VRAM via --cpu-moe)"
     if "nemochonk-nano" in low or "mistral-5-nano" in low or "95b-a7b" in low:

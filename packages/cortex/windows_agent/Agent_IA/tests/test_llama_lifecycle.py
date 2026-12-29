@@ -237,10 +237,43 @@ def test_llama_status_parallel_and_fields() -> None:
     assert res["reachable"] is False
     assert res["comfyui_busy"] is True
     assert res["strata_active"] is False
-    assert "profiles" in res and "qwen4" in res["profiles"]
+    assert "profiles" in res and "qwen4" in res["profiles"] and "cascade3" in res["profiles"]
     m_info.assert_called_once()
     m_comfy.assert_called_once()
     m_strata.assert_called_once()
+
+
+def test_get_active_llama_info_detects_cascade3() -> None:
+    models_resp = MagicMock(status=200)
+    models_resp.__enter__.return_value = models_resp
+    models_resp.read.return_value = b'{"data": [{"id": "cascade3", "aliases": ["cascade-3-30b-a3b"]}]}'
+    props_resp = MagicMock(status=200)
+    props_resp.__enter__.return_value = props_resp
+    props_resp.read.return_value = b'{"model_path": "E:\\\\llama_models\\\\cascade3\\\\Nemotron-Labs-Cascade-3-30B-A3B-Q4_0.gguf"}'
+    with patch.object(ll.urllib.request, "urlopen", side_effect=[models_resp, props_resp]):
+        info = ll.get_active_llama_info()
+    assert info["reachable"] is True
+    assert info["active_profile"] == "cascade3"
+
+
+def test_switch_llama_model_to_cascade3() -> None:
+    fake_proc = MagicMock(pid=9103)
+    before = {"reachable": True, "active_profile": "qwen4", "model_path": "Qwen4-35B-A3B.gguf", "aliases": []}
+    after = {"reachable": True, "active_profile": "cascade3", "model_path": "Nemotron-Labs-Cascade-3-30B-A3B-Q4_0.gguf", "aliases": ["cascade-3-30b-a3b"]}
+    with (
+        patch.object(ll, "get_active_llama_info", side_effect=[before, after]),
+        patch.object(ll, "is_comfyui_busy", return_value=False),
+        patch.object(ll, "is_strata_active", return_value=False),
+        patch.object(ll, "_resolve_profile_launcher", return_value=(r"C:\llama_cpp\start_cascade3_win10.ps1", True)),
+        patch.object(ll, "stop_llama_server", return_value=True) as stop_mock,
+        patch.object(ll.subprocess, "Popen", return_value=fake_proc) as popen_mock,
+    ):
+        res = ll.switch_llama_model("cascade3", wait_s=5.0, poll_s=0.1)
+    assert res["ok"] is True
+    assert res["switched"] is True
+    assert res["active_profile"] == "cascade3"
+    stop_mock.assert_called_once()
+    popen_mock.assert_called_once()
 
 
 def test_strata_status_returns_flags() -> None:
